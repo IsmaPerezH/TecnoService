@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Recibo de Pago - {{ folio }}</title>
+  <style>
+    @page {
+      size: letter portrait;
+      margin: 8mm 12mm 0 12mm;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    body {
+      background-color: #ffffff;
+      color: #0f172a;
+      font-size: 11px;
+      line-height: 1.35;
+      -webkit-font-smoothing: antialiased;
+    }
+    .page-container {
+      width: 100%;
+      max-width: 195mm;
+      margin: 0 auto;
+      padding: 0;
+      display: block;
+    }
+    .recibo-card {
+      width: 100%;
+      border: 1px solid #1e293b;
+      border-radius: 4px;
+      padding: 8mm 10mm;
+      position: relative;
+      background: #ffffff;
+      margin: 0 0 6mm 0;
+      box-sizing: border-box;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .watermark {
+      position: absolute;
+      top: 6mm;
+      right: 10mm;
+      font-size: 9px;
+      font-weight: 700;
+      color: #0f172a;
+      background: #ffffff;
+      border: 1px solid #0f172a;
+      padding: 1px 6px;
+      border-radius: 2px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1.5px solid #0f172a;
+      padding-bottom: 5px;
+      margin-bottom: 7px;
+    }
+    .company-info h1 {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 0.2px;
+      margin-bottom: 2px;
+    }
+    .company-info p {
+      font-size: 9px;
+      color: #334155;
+      line-height: 1.25;
+    }
+    .receipt-info {
+      text-align: right;
+      padding-top: 14px;
+    }
+    .receipt-info .folio {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .receipt-info .fecha {
+      font-size: 9.5px;
+      color: #475569;
+      margin-top: 1px;
+    }
+    .grid-info {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 7px;
+      margin-bottom: 7px;
+    }
+    .info-box {
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 3px;
+      padding: 5px 8px;
+    }
+    .info-box h3 {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: #0f172a;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 2px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 1.5px;
+      font-size: 9.5px;
+    }
+    .info-label {
+      font-weight: 600;
+      color: #475569;
+    }
+    .info-val {
+      color: #0f172a;
+      text-align: right;
+    }
+    .mono-val {
+      font-family: "JetBrains Mono", Consolas, monospace;
+    }
+    .table-conceptos {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 7px;
+    }
+    .table-conceptos th {
+      background: #ffffff;
+      color: #0f172a;
+      font-weight: 700;
+      padding: 4px 6px;
+      font-size: 9px;
+      text-align: left;
+      border-top: 1px solid #0f172a;
+      border-bottom: 1px solid #0f172a;
+      letter-spacing: 0.3px;
+    }
+    .table-conceptos td {
+      padding: 5px 6px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 9.5px;
+      color: #0f172a;
+    }
+    .total-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #ffffff;
+      border: 1.5px solid #0f172a;
+      border-radius: 3px;
+      padding: 5px 10px;
+      margin-bottom: 7px;
+    }
+    .total-letras {
+      font-size: 8.5px;
+      color: #475569;
+      max-width: 65%;
+      line-height: 1.2;
+    }
+    .total-monto {
+      text-align: right;
+      font-size: 10px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .total-monto span {
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-left: 4px;
+    }
+    .signatures {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 8px;
+      text-align: center;
+    }
+    .signature-line {
+      width: 42%;
+      border-top: 1px solid #0f172a;
+      padding-top: 2px;
+      font-size: 8.5px;
+      color: #334155;
+    }
+    .footer-msg {
+      text-align: center;
+      font-size: 8px;
+      color: #64748b;
+      margin-top: 4px;
+      border-top: 1px dotted #cbd5e1;
+      padding-top: 3px;
+    }
+    .cut-line {
+      height: 6mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      color: #64748b;
+      border-top: 1px dashed #94a3b8;
+      margin: 3mm 0;
+    }
+    .btn-toggle {
+      background: transparent;
+      color: #64748b;
+      border: 1px solid #cbd5e1;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease-in-out;
+    }
+    .btn-toggle:hover {
+      color: #0f172a;
+      border-color: #94a3b8;
+    }
+    .btn-toggle.active {
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    @media print {
+      .no-print {
+        display: none !important;
+      }
+      @page {
+        size: letter portrait;
+        margin: 6mm 10mm 0 10mm;
+      }
+      html, body {
+        background-color: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .page-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        height: auto !important;
+      }
+      .recibo-card {
+        margin: 0 !important;
+        border: 1px solid #000000 !important;
+        box-shadow: none !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      .info-box, .total-container, table, th, td, div {
+        box-shadow: none !important;
+        text-shadow: none !important;
+        filter: none !important;
+      }
+      .info-box {
+        background: #ffffff !important;
+        border: 1px solid #64748b !important;
+      }
+      .total-container {
+        background: #ffffff !important;
+        border: 1.5px solid #000000 !important;
+      }
+      .watermark {
+        background: #ffffff !important;
+        border: 1px solid #000000 !important;
+        color: #000000 !important;
+      }
+      th {
+        background: #ffffff !important;
+        color: #000000 !important;
+        border-top: 1px solid #000000 !important;
+        border-bottom: 1px solid #000000 !important;
+      }
+      td {
+        border-bottom: 1px solid #cbd5e1 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Barra de acciones interactiva (se oculta al imprimir o si mostrar_barra es false) -->
+  {% if mostrar_barra %}
+  <div class="no-print" style="max-width: 195mm; margin: 0 auto 8px auto; background: #ffffff; color: #334155; padding: 6px 12px; border-radius: 6px; border: 1px solid #cbd5e1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+    <div style="font-size: 11px; font-weight: 500; color: #475569;">
+      Recibo de Pago &middot; Folio: <strong style="font-family: monospace; color: #0f172a;">{{ folio }}</strong>
+    </div>
+    <div style="display: flex; align-items: center; gap: 6px;">
+      <button id="btn-copia-1" type="button" onclick="cambiarModoCopias(1)" class="btn-toggle {% if copias == 1 %}active{% endif %}">
+        1 Copia (Recomendado)
+      </button>
+      <button id="btn-copia-2" type="button" onclick="cambiarModoCopias(2)" class="btn-toggle {% if copias == 2 %}active{% endif %}">
+        2 Copias (Doble con corte)
+      </button>
+      <button type="button" onclick="window.print()" style="background: #0f172a; color: #ffffff; border: 1px solid #0f172a; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+        <svg style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
+        Imprimir
+      </button>
+    </div>
+  </div>
+  {% endif %}
+
+  <div id="page-container" class="page-container">
+    
+    <!-- ==================== PARTE SUPERIOR: CLIENTE ==================== -->
+    <div class="recibo-card">
+      <div class="watermark">ORIGINAL: CLIENTE</div>
+      <div class="header">
+        <div class="company-info">
+          <h1>TECNO SERVICE EBEN-EZER</h1>
+          <p><strong>Titular:</strong> Levi Cruz Pimentel &nbsp;|&nbsp; <strong>RFC:</strong> CUPL901126IF7</p>
+          <p>Av. Insurgentes s/n, Secc. Primera, Villa Tejupam de la Unión, Oaxaca &nbsp;|&nbsp; Tel: 953 128 1949</p>
+          <p>Servicios de Telecomunicaciones e Internet de Alta Velocidad</p>
+        </div>
+        <div class="receipt-info">
+          <div class="folio">FOLIO: {{ folio }}</div>
+          <div class="fecha">Fecha: {{ fecha_pago }}</div>
+        </div>
+      </div>
+
+      <div class="grid-info">
+        <div class="info-box">
+          <h3>Datos del Suscriptor</h3>
+          <div class="info-row"><span class="info-label">Cliente:</span> <span class="info-val"><strong>{{ cliente_nombre }}</strong> (ID: {{ cliente_id }})</span></div>
+          <div class="info-row"><span class="info-label">Teléfono:</span> <span class="info-val mono-val">{{ cliente_telefono }}</span></div>
+          <div class="info-row"><span class="info-label">Dirección:</span> <span class="info-val">{{ cliente_direccion }}</span></div>
+          <div class="info-row"><span class="info-label">IP Asignada:</span> <span class="info-val mono-val">{{ ip_asignada }}</span></div>
+        </div>
+        <div class="info-box">
+          <h3>Detalle del Servicio</h3>
+          <div class="info-row"><span class="info-label">Plan IFT:</span> <span class="info-val">{{ plan_nombre }} (Folio: {{ folio_ift }})</span></div>
+          <div class="info-row"><span class="info-label">Velocidad:</span> <span class="info-val mono-val">{{ velocidad_bajada }}M Bajada / {{ velocidad_subida }}M Subida</span></div>
+          <div class="info-row"><span class="info-label">Período:</span> <span class="info-val">{{ periodo_inicio }} al {{ periodo_fin }}</span></div>
+          <div class="info-row"><span class="info-label">Método:</span> <span class="info-val" style="text-transform:uppercase;">{{ metodo_pago }}</span></div>
+        </div>
+      </div>
+
+      <table class="table-conceptos">
+        <thead>
+          <tr>
+            <th>CONCEPTO</th>
+            <th>PERÍODO CUBIERTO</th>
+            <th style="text-align:right;">IMPORTE</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Servicio Mensual de Acceso a Internet &mdash; {{ plan_nombre }}</td>
+            <td>Del {{ periodo_inicio }} al {{ periodo_fin }}</td>
+            <td style="text-align:right; font-family:'JetBrains Mono', Consolas, monospace; font-weight:700;">${{ "%.2f"|format(monto) }} MXN</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="total-container">
+        <div class="total-letras">Comprobante interno de recaudación sin validez fiscal. Conserve este documento para soporte y aclaraciones.</div>
+        <div class="total-monto">
+          TOTAL PAGADO: <span>${{ "%.2f"|format(monto) }} MXN</span>
+        </div>
+      </div>
+
+      <div class="signatures">
+        <div class="signature-line">Firma y Sello de Recepción (TSEE)<br><span style="font-size:7.5px; color:#64748b;">Cobrado por: {{ cajero_nombre }}</span></div>
+        <div class="signature-line">Firma de Conformidad del Cliente</div>
+      </div>
+      <div class="footer-msg">WhatsApp Soporte Técnico: 953 128 1949 &middot; Tecno Service Eben-Ezer &middot; Gracias por su puntualidad</div>
+    </div>
+
+    <!-- ==================== LÍNEA DE CORTE CENTRAL ==================== -->
+    <div id="cut-line" class="cut-line" {% if copias == 1 %}style="display:none;"{% endif %}>
+      - - - - - - - - - - - - - - - - - - - - - - - - - - - - LÍNEA DE CORTE (MEDIA CARTA) - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+    </div>
+
+    <!-- ==================== PARTE INFERIOR: TSEE COPIA ==================== -->
+    <div id="copia-tsee" class="recibo-card" {% if copias == 1 %}style="display:none;"{% endif %}>
+      <div class="watermark">COPIA: CONTROL TSEE</div>
+      <div class="header">
+        <div class="company-info">
+          <h1>TECNO SERVICE EBEN-EZER</h1>
+          <p><strong>Titular:</strong> Levi Cruz Pimentel &nbsp;|&nbsp; <strong>RFC:</strong> CUPL901126IF7</p>
+          <p>Av. Insurgentes s/n, Secc. Primera, Villa Tejupam de la Unión, Oaxaca &nbsp;|&nbsp; Tel: 953 128 1949</p>
+          <p>Servicios de Telecomunicaciones e Internet de Alta Velocidad</p>
+        </div>
+        <div class="receipt-info">
+          <div class="folio">FOLIO: {{ folio }}</div>
+          <div class="fecha">Fecha: {{ fecha_pago }}</div>
+        </div>
+      </div>
+
+      <div class="grid-info">
+        <div class="info-box">
+          <h3>Datos del Suscriptor</h3>
+          <div class="info-row"><span class="info-label">Cliente:</span> <span class="info-val"><strong>{{ cliente_nombre }}</strong> (ID: {{ cliente_id }})</span></div>
+          <div class="info-row"><span class="info-label">Teléfono:</span> <span class="info-val mono-val">{{ cliente_telefono }}</span></div>
+          <div class="info-row"><span class="info-label">Dirección:</span> <span class="info-val">{{ cliente_direccion }}</span></div>
+          <div class="info-row"><span class="info-label">IP Asignada:</span> <span class="info-val mono-val">{{ ip_asignada }}</span></div>
+        </div>
+        <div class="info-box">
+          <h3>Detalle del Servicio</h3>
+          <div class="info-row"><span class="info-label">Plan IFT:</span> <span class="info-val">{{ plan_nombre }} (Folio: {{ folio_ift }})</span></div>
+          <div class="info-row"><span class="info-label">Velocidad:</span> <span class="info-val mono-val">{{ velocidad_bajada }}M Bajada / {{ velocidad_subida }}M Subida</span></div>
+          <div class="info-row"><span class="info-label">Período:</span> <span class="info-val">{{ periodo_inicio }} al {{ periodo_fin }}</span></div>
+          <div class="info-row"><span class="info-label">Método:</span> <span class="info-val" style="text-transform:uppercase;">{{ metodo_pago }} {% if referencia %}(Ref: {{ referencia }}){% endif %}</span></div>
+        </div>
+      </div>
+
+      <table class="table-conceptos">
+        <thead>
+          <tr>
+            <th>CONCEPTO</th>
+            <th>PERÍODO CUBIERTO</th>
+            <th style="text-align:right;">IMPORTE</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Servicio Mensual de Acceso a Internet &mdash; {{ plan_nombre }}</td>
+            <td>Del {{ periodo_inicio }} al {{ periodo_fin }}</td>
+            <td style="text-align:right; font-family:'JetBrains Mono', Consolas, monospace; font-weight:700;">${{ "%.2f"|format(monto) }} MXN</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="total-container">
+        <div class="total-letras">Copia de archivo contable interno para arqueo de caja y control operativo.</div>
+        <div class="total-monto">
+          TOTAL COBRADO: <span>${{ "%.2f"|format(monto) }} MXN</span>
+        </div>
+      </div>
+
+      <div class="signatures">
+        <div class="signature-line">Firma del Cajero Responsable<br><span style="font-size:7.5px; color:#64748b;">{{ cajero_nombre }}</span></div>
+        <div class="signature-line">Firma de Conformidad del Cliente</div>
+      </div>
+      <div class="footer-msg">Registro capturado en Tecno Service Eben-Ezer &middot; Operación interna asegurada</div>
+    </div>
+
+  </div>
+
+  <script>
+    function cambiarModoCopias(num) {
+      const cutLine = document.getElementById('cut-line');
+      const copiaTsee = document.getElementById('copia-tsee');
+      const btn1 = document.getElementById('btn-copia-1');
+      const btn2 = document.getElementById('btn-copia-2');
+
+      if (num === 1) {
+        if (cutLine) cutLine.style.display = 'none';
+        if (copiaTsee) copiaTsee.style.display = 'none';
+        if (btn1) btn1.className = 'btn-toggle active';
+        if (btn2) btn2.className = 'btn-toggle';
+      } else {
+        if (cutLine) cutLine.style.display = 'flex';
+        if (copiaTsee) copiaTsee.style.display = 'block';
+        if (btn1) btn1.className = 'btn-toggle';
+        if (btn2) btn2.className = 'btn-toggle active';
+      }
+    }
+  </script>
+  {% if autoprint %}
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        window.focus();
+        window.print();
+      }, 250);
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

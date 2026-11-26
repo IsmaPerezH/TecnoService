@@ -1,0 +1,32 @@
+﻿# Entorno virtual de Python (nunca al repositorio)
+venv/
+.venv/
+env/
+
+# Variables de entorno con datos sensibles (contrasenas, claves JWT)
+.env
+*.env
+
+# Cache de Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyc
+.pytest_cache/
+
+# Archivos generados por WeasyPrint (recibos PDF)
+recibos/
+contratos/
+media/
+
+# Alembic: version actual de la BD (se regenera)
+alembic/versions/__pycache__/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# Logs
+*.log
+logs/

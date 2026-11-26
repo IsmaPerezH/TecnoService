@@ -1,0 +1,67 @@
+# Python y Backend
+backend/venv/
+backend/.venv/
+backend/env/
+backend/__pycache__/
+backend/*/__pycache__/
+backend/*/*/__pycache__/
+backend/*/*/*/__pycache__/
+*.py[cod]
+*$py.class
+backend/.pytest_cache/
+
+# Variables de entorno y archivos locales
+backend/.env
+*.env
+!.env.example
+backend/recibos/*.pdf
+backend/data/*.json
+backend/data/*.tmp
+
+# Node.js y Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Bases de datos locales
+*.sqlite
+*.sqlite3
+*.db
+pgdata/
+
+# Editores y SO
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs y documentos pesados
+*.log
+logs/
+*.docx
+!libros/**/*.docx
+docs/*.docx
+docs/*.pdf
+
+# Scripts batch y archivos Markdown innecesarios
+*.bat
+GEMINI.md
+frontend/README.md
+
+# Backups y sesiones
+backups/
+backup_*.sql
+FILE/
+*.rsc
+**/tsee_auth_info/
+recibos_generados/

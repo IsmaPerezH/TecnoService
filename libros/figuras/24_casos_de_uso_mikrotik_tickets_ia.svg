@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540">
+  <style>
+  text { font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif; fill: #333333; }
+  .h-title { font-size: 13.5px; font-weight: 700; fill: #1f2937; }
+  .title { font-size: 11.5px; font-weight: 600; fill: #1f2937; }
+  .sub { font-size: 10.5px; fill: #333333; }
+  .small { font-size: 9.8px; fill: #4b5563; }
+  .italic { font-size: 9.8px; fill: #4b5563; font-style: italic; }
+  .mono { font-family: Consolas, 'Courier New', monospace; font-size: 10px; fill: #1f2937; }
+  .mono-sm { font-family: Consolas, 'Courier New', monospace; font-size: 9.3px; fill: #333333; }
+  .pk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .fk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .uk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+
+  /* Exact Mermaid default theme colors from DOCUMENTO_REQUISITOS_Y_DISENO.docx */
+  .box { fill: #ececff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-head { fill: #e0e0ff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-accent { fill: #ececff; stroke: #7c5cbd; stroke-width: 1.4; rx: 3; ry: 3; }
+  .box-warn { fill: #fff8dc; stroke: #b59b45; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-ok { fill: #ececff; stroke: #9370db; stroke-width: 1.35; rx: 3; ry: 3; }
+  .diamond { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .lane-bg { fill: #ffffff; stroke: #b8a9df; stroke-width: 1; }
+  .lane-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.15; }
+  .sys-bound { fill: #fafaff; stroke: #9370db; stroke-width: 1.3; rx: 5; ry: 5; }
+  .pkg-bound { fill: #fdfdff; stroke: #9370db; stroke-width: 1.15; stroke-dasharray: 5,3; rx: 4; ry: 4; }
+  .uc { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .solid { stroke: #333333; stroke-width: 1.2; fill: none; }
+  .assoc { stroke: #4b5563; stroke-width: 1.15; fill: none; }
+  .dashed { stroke: #4b5563; stroke-width: 1.15; stroke-dasharray: 5,3; fill: none; }
+  .lifeline { stroke: #9370db; stroke-width: 1.2; fill: none; }
+  .act-bar { fill: #ececff; stroke: #9370db; stroke-width: 1.1; }
+  .pill { fill: #ffffff; opacity: 0.95; }
+  .tbl-border { fill: #ffffff; stroke: #9370db; stroke-width: 1.25; rx: 2; ry: 2; }
+  .tbl-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .tbl-div { stroke: #c8bef0; stroke-width: 0.9; }
+</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="open-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9370db" stroke-width="1.4"/>
+    </marker>
+    <marker id="crows-many" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 6 L 11 1 M 0 6 L 11 6 M 0 6 L 11 11 M 0 2 L 0 10" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+    <marker id="crows-one" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 4 1 L 4 11 M 8 1 L 8 11" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="540" fill="#ffffff"/>
+  <text class="h-title" x="480" y="22" text-anchor="middle">Casos de Uso Detallados — MikroTik (MOD-03), Tickets/RBAC (MOD-07) y Agente IA (MOD-09)</text>
+
+  <!-- Paquete MOD-03 -->
+  <rect class="pkg-bound" x="170" y="38" width="300" height="235"/>
+  <text class="title" x="320" y="55" text-anchor="middle">MOD-03: Integración MikroTik RouterOS</text>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="86" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="82" text-anchor="middle" font-weight="700">CU-15</text>
+          <text class="sub" x="320" y="95" text-anchor="middle">Suspender en Lista morosos</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="128" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="124" text-anchor="middle" font-weight="700">CU-16</text>
+          <text class="sub" x="320" y="137" text-anchor="middle">Reactivar Servicio (< 1 s)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="170" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="166" text-anchor="middle" font-weight="700">CU-19</text>
+          <text class="sub" x="320" y="179" text-anchor="middle">Corte Masivo tras 5 Días Gracia</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="212" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="208" text-anchor="middle" font-weight="700">CU-17</text>
+          <text class="sub" x="320" y="221" text-anchor="middle">Ajustar Simple Queue / Plan</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="252" rx="128" ry="18"/>
+          <text class="mono-sm" x="320" y="248" text-anchor="middle" font-weight="700">CU-18</text>
+          <text class="sub" x="320" y="261" text-anchor="middle">Sincronizar Estado y Tráfico</text>
+        </g>
+
+  <!-- Paquete MOD-09 -->
+  <rect class="pkg-bound" x="170" y="285" width="300" height="235"/>
+  <text class="title" x="320" y="302" text-anchor="middle">MOD-09: Agente Conversacional IA</text>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="334" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="330" text-anchor="middle" font-weight="700">CU-26</text>
+          <text class="sub" x="320" y="343" text-anchor="middle">Consultar Métricas en Lenguaje Natural</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="376" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="372" text-anchor="middle" font-weight="700">CU-27</text>
+          <text class="sub" x="320" y="385" text-anchor="middle">Diagnosticar Conectividad de Suscriptor</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="418" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="414" text-anchor="middle" font-weight="700">CU-28</text>
+          <text class="sub" x="320" y="427" text-anchor="middle">Ejecutar Acción en Router con Confirmación</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="460" rx="128" ry="19"/>
+          <text class="mono-sm" x="320" y="456" text-anchor="middle" font-weight="700">CU-29</text>
+          <text class="sub" x="320" y="469" text-anchor="middle">Generar Resumen Operativo Diario</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="320" cy="500" rx="128" ry="18"/>
+          <text class="mono-sm" x="320" y="496" text-anchor="middle" font-weight="700">CU-30</text>
+          <text class="sub" x="320" y="509" text-anchor="middle">Auditar Historial del Agente IA</text>
+        </g>
+
+  <!-- Paquete MOD-07 y MOD-05/08 -->
+  <rect class="pkg-bound" x="500" y="38" width="305" height="482"/>
+  <text class="title" x="652" y="55" text-anchor="middle">MOD-05 / MOD-07 / MOD-08: Soporte, RBAC y Portal</text>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="90" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="86" text-anchor="middle" font-weight="700">CU-23</text>
+          <text class="sub" x="652" y="99" text-anchor="middle">Gestionar Usuarios y Roles (RBAC)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="138" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="134" text-anchor="middle" font-weight="700">CU-24</text>
+          <text class="sub" x="652" y="147" text-anchor="middle">Consultar Bitácora LOGS_AUDITORIA</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="190" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="186" text-anchor="middle" font-weight="700">CU-22</text>
+          <text class="sub" x="652" y="199" text-anchor="middle">Iniciar Sesión con JWT y Bcrypt</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="240" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="236" text-anchor="middle" font-weight="700">CU-25</text>
+          <text class="sub" x="652" y="249" text-anchor="middle">Cambiar Contraseña de Acceso</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="292" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="288" text-anchor="middle" font-weight="700">CU-21</text>
+          <text class="sub" x="652" y="301" text-anchor="middle">Asignar, Comentar y Cerrar Ticket</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="344" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="340" text-anchor="middle" font-weight="700">MOD-05</text>
+          <text class="sub" x="652" y="353" text-anchor="middle">Registrar Orden, Equipo MAC y Venta</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="396" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="392" text-anchor="middle" font-weight="700">CU-20</text>
+          <text class="sub" x="652" y="405" text-anchor="middle">Crear Ticket de Soporte Técnico</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="448" rx="132" ry="20"/>
+          <text class="mono-sm" x="652" y="444" text-anchor="middle" font-weight="700">MOD-08</text>
+          <text class="sub" x="652" y="457" text-anchor="middle">Consultar Portal de Autoservicio</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="652" cy="496" rx="132" ry="19"/>
+          <text class="mono-sm" x="652" y="492" text-anchor="middle" font-weight="700">MOD-06</text>
+          <text class="sub" x="652" y="505" text-anchor="middle">Enviar Notificación por WhatsApp</text>
+        </g>
+
+  <!-- Actores -->
+  
+    <g>
+      <circle cx="75" cy="102" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="109.5" x2="75" y2="130" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="62" y1="117" x2="88" y2="117" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="130" x2="65" y2="145" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="130" x2="85" y2="145" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="75" y="159" text-anchor="middle">Sistema Cron</text>
+    <text class="small" x="75" y="171" text-anchor="middle">(APScheduler)</text></g>
+  
+    <g>
+      <circle cx="75" cy="377" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="384.5" x2="75" y2="405" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="62" y1="392" x2="88" y2="392" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="405" x2="65" y2="420" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="75" y1="405" x2="85" y2="420" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="75" y="434" text-anchor="middle">Superusuario</text>
+    <text class="small" x="75" y="446" text-anchor="middle">(Exclusivo IA/RBAC)</text></g>
+  
+    <g>
+      <circle cx="888" cy="217" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="224.5" x2="888" y2="245" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="875" y1="232" x2="901" y2="232" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="245" x2="878" y2="260" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="245" x2="898" y2="260" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="888" y="274" text-anchor="middle">Técnico / Admin</text>
+    <text class="small" x="888" y="286" text-anchor="middle">(Operación)</text></g>
+  
+    <g>
+      <circle cx="888" cy="407" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="414.5" x2="888" y2="435" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="875" y1="422" x2="901" y2="422" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="435" x2="878" y2="450" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="888" y1="435" x2="898" y2="450" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="888" y="464" text-anchor="middle">Cliente</text>
+    <text class="small" x="888" y="476" text-anchor="middle">(Suscriptor)</text></g>
+
+  <!-- Asociaciones Sistema Cron -->
+  <line class="assoc" x1="112" y1="112" x2="192" y2="86"/>
+  <line class="assoc" x1="112" y1="122" x2="192" y2="128"/>
+  <line class="assoc" x1="112" y1="132" x2="192" y2="170"/>
+  <path class="assoc" d="M 75 182 L 75 278 L 485 278 L 485 496 L 520 496"/>
+
+  <!-- Asociaciones Superusuario -->
+  <line class="assoc" x1="112" y1="368" x2="192" y2="212"/>
+  <line class="assoc" x1="112" y1="376" x2="192" y2="252"/>
+  <line class="assoc" x1="112" y1="384" x2="192" y2="334"/>
+  <line class="assoc" x1="112" y1="392" x2="192" y2="376"/>
+  <line class="assoc" x1="112" y1="400" x2="192" y2="418"/>
+  <line class="assoc" x1="112" y1="408" x2="192" y2="460"/>
+  <line class="assoc" x1="112" y1="416" x2="192" y2="500"/>
+  <!-- Canal ortogonal superior hacia CU-23 y CU-24 sin cruzar elipses -->
+  <path class="assoc" d="M 112 360 L 148 360 L 148 278 L 485 278 L 485 90 L 520 90"/>
+  <path class="assoc" d="M 485 138 L 520 138"/>
+
+  <!-- Asociaciones Técnico / Admin -->
+  <line class="assoc" x1="850" y1="215" x2="784" y2="190"/>
+  <line class="assoc" x1="850" y1="228" x2="784" y2="240"/>
+  <line class="assoc" x1="850" y1="240" x2="784" y2="292"/>
+  <line class="assoc" x1="850" y1="252" x2="784" y2="344"/>
+  <line class="assoc" x1="850" y1="264" x2="784" y2="396"/>
+
+  <!-- Asociaciones Cliente -->
+  <line class="assoc" x1="850" y1="415" x2="784" y2="396"/>
+  <line class="assoc" x1="850" y1="435" x2="784" y2="448"/>
+</svg>

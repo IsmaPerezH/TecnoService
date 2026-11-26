@@ -1,0 +1,4 @@
+node_modules
+npm-debug.log
+.git
+tsee_auth_info

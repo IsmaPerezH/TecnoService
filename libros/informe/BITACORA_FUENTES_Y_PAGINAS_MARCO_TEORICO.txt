@@ -1,0 +1,1235 @@
+====================================================================================================
+BITÁCORA DE FUENTES, FRAGMENTOS TEXTUALES Y PÁGINAS EXACTAS — CAPÍTULO II (MARCO TEÓRICO)
+PROYECTO: IMPLEMENTACIÓN DE UNA PLATAFORMA DE GESTIÓN DE CLIENTES, PAGOS Y SOPORTE TÉCNICO
+          CON AUTOMATIZACIÓN DE RED Y ASISTENTE CONVERSACIONAL PARA TECNO SERVICE EBEN-EZER
+====================================================================================================
+Nota: Este archivo registra, tema por tema conforme se avanza, los fragmentos textuales exactos
+copiados/parafraseados de los libros en "C:\Users\Isma\Music\TECNO-SERVICE\libros\referencias\"
+(indicando página del archivo PDF y página impresa del libro) o la URL exacta si es fuente web.
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.1: PROVEEDORES DE SERVICIOS DE INTERNET (WISP Y FTTH)
+----------------------------------------------------------------------------------------------------
+
+1) REFERENCIA [1]: A. S. Tanenbaum y D. J. Wetherall, "Redes de computadoras", 5.ª ed.,
+   Ciudad de México: Pearson Educación, 2012.
+   Archivo en carpeta: libros/referencias/[01] Tanenbaum & Wetherall - Redes de Computadoras (5ta Edicion).pdf
+
+   • Sobre ISP, Punto de Presencia (POP), red troncal y acceso inalámbrico fijo:
+     - Página del archivo PDF: 80
+     - Página impresa del libro: 54 (Capítulo 1, Sección 1.5.1)
+     - Fragmento textual exacto del libro:
+       "La tecnología inalámbrica también se utiliza para acceder a Internet... para los teléfonos
+       móviles y los suscriptores fijos que se encuentren en el área de cobertura. Ahora podemos
+       mover los paquetes entre el hogar y el ISP. A la ubicación en la que los paquetes entran a la
+       red del ISP para que se les dé servicio le llamamos el POP (Punto De Presencia, del inglés
+       Point Of Presence) del ISP... Las redes de ISP pueden ser de alcance regional, nacional o
+       internacional. Ya hemos visto que su arquitectura está compuesta de líneas de transmisión de
+       larga distancia que interconectan enrutadores en los POP de las distintas ciudades a las que
+       los ISP dan servicio. A este equipo se le denomina la red troncal (backbone) del ISP."
+
+   • Sobre el estándar inalámbrico IEEE 802.11 (WiFi):
+     - Página del archivo PDF: 43
+     - Página impresa del libro: 17 (Capítulo 1, Sección 1.2.3)
+     - Fragmento textual exacto del libro:
+       "Casi luego de que las computadoras portátiles hicieron su aparición, muchos usuarios
+       percibieron las ventajas de conectarlas a la oficina mediante una red inalámbrica. Por ende,
+       diversos grupos comenzaron a trabajar en la forma de lograr esta meta. El método más práctico
+       es equipar tanto la oficina como las computadoras portátiles con transmisores y receptores
+       de radio de onda corta que les permitan comunicarse. Este trabajo condujo con rapidez hacia
+       un estándar para las redes LAN inalámbricas llamado IEEE 802.11, mejor conocido como WiFi."
+
+   • Sobre Fibra para el Hogar (FTTH), Red Óptica Pasiva (PON), divisores ópticos y GPON:
+     - Páginas del archivo PDF: 156 y 157
+     - Páginas impresas del libro: 130 y 131 (Capítulo 2, Sección 2.6.3 "Fibra para el hogar")
+     - Fragmentos textuales exactos del libro:
+       * (p. 130 impresa / p. 156 PDF): "Para proveer servicios de red más rápidos y mejores, las
+         compañías telefónicas están actualizando los lazos locales en cada oportunidad mediante la
+         instalación de fibra óptica en todo el camino hasta las casas y oficinas. Al resultado se
+         le conoce como FTTH (Fibra para el Hogar, del inglés Fiber To The Home)... Al igual que su
+         antecesor, el lazo local de cables de cobre, el lazo local de fibra óptica es pasivo. Esto
+         significa que no se requiere equipo energizado para amplificar o procesar las señales de
+         alguna otra forma... En el sentido del flujo descendente hay divisores ópticos que dividen
+         la señal que proviene de la oficina final, de modo que llegue a todas las casas."
+       * (p. 131 impresa / p. 157 PDF): "Esta arquitectura se llama PON (Red Óptica Pasiva, del
+         inglés Passive Optical Network)... Incluso con la división, gracias al tremendo ancho de
+         banda y a la baja atenuación de la fibra óptica, las PON pueden ofrecer altas tasas de
+         transmisión a los usuarios a través de distancias de hasta 20 km... Las GPON (PON con
+         capacidad de Gigabit, del inglés Gigabit-capable PONs) vienen del mundo de las
+         telecomunicaciones, por lo que se definen mediante un estándar de la ITU."
+
+2) REFERENCIA [2]: J. F. Kurose y K. W. Ross, "Redes de computadoras: un enfoque descendente",
+   7.ª ed., Madrid: Pearson Educación, 2017.
+   Archivo en carpeta: libros/referencias/[06] Kurose & Ross - Redes de Computadoras Un Enfoque Descendente (7ma Edicion).pdf
+
+   • Sobre FTTH, arquitectura PON y equipos ONT y OLT:
+     - Páginas del archivo PDF: 38 y 39
+     - Páginas impresas del libro: 13 y 14 (Capítulo 1, Sección 1.2.1 "Redes de acceso")
+     - Fragmento textual exacto del libro:
+       "Como su nombre sugiere, el concepto en que se basa FTTH es muy simple: proporcionar una ruta
+       de fibra óptica directa hasta la vivienda desde la central telefónica... Hay disponibles dos
+       arquitecturas de distribución de fibra óptica que llevan a cabo esta separación: las redes
+       ópticas activas (AON, Active Optical Network) y las redes ópticas pasivas (PON, Passive
+       Optical Network)... Cada vivienda dispone de una terminación de red óptica (ONT, Optical
+       Network Terminator), que se conecta a un distribuidor del vecindario mediante un cable de
+       fibra óptica dedicado. El distribuidor combina una cierta cantidad de viviendas (normalmente
+       menos de 100) en un único cable de fibra óptica compartido, que se conecta a una terminación
+       de línea óptica (OLT, Optical Line Terminator) en la central... La OLT, que realiza la
+       conversión de señales ópticas en eléctricas, se conecta a Internet a través de un router...
+       En los domicilios, los usuarios conectan su router doméstico (normalmente un router
+       inalámbrico) con la ONT y acceden a Internet a través de este router."
+
+   • Sobre propagación en canales de radio terrestre (obstáculos e interferencias):
+     - Página del archivo PDF: 43
+     - Página impresa del libro: 18 (Capítulo 1, Sección 1.2.2 "Medios físicos")
+     - Fragmento textual exacto del libro:
+       "Las consideraciones ambientales determinan la pérdida del camino y la atenuación por sombra
+       (que disminuyen la intensidad de la señal a medida que recorre una distancia y rodea/atraviesa
+       los objetos que obstruyen su camino), la atenuación multicamino (debido a la reflexión de la
+       señal en los objetos que interfieren) y las interferencias (debidas a otras transmisiones y a
+       señales electromagnéticas en general)."
+
+3) REFERENCIA [3]: W. Stallings, "Comunicaciones y redes de computadores", 7.ª ed.,
+   Madrid: Pearson Prentice Hall, 2004.
+   Archivo en carpeta: libros/referencias/[02] William Stallings - Comunicaciones y Redes de Computadores (7ma Edicion).pdf
+
+   • Sobre medios guiados (fibra óptica) vs. medios no guiados (inalámbricos con antenas):
+     - Páginas del archivo PDF: 122 y 132
+     - Páginas impresas del libro: 96 y 106 (Capítulo 4 "Medios de transmisión")
+     - Fragmentos textuales exactos del libro:
+       * (p. 96 impresa / p. 122 PDF): "Los medios de transmisión se pueden clasificar como guiados
+         y no guiados. Los medios guiados proporcionan un camino físico a través del cual se propaga
+         la señal; entre éstos están el par trenzado, el cable coaxial y la fibra óptica. Los medios
+         no guiados utilizan una antena para transmitir a través del aire, el vacío o el agua."
+       * (p. 106 impresa / p. 132 PDF): "Atenuación menor: la atenuación es significativamente menor
+         en las fibras ópticas que en los cables coaxiales y pares trenzados... Aislamiento
+         electromagnético: los sistemas de fibra óptica no se ven afectados por los efectos de
+         campos electromagnéticos exteriores. Estos sistemas no son vulnerables a interferencias,
+         ruido impulsivo o diafonía."
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.2: MARCO REGULATORIO DE TELECOMUNICACIONES EN MÉXICO
+----------------------------------------------------------------------------------------------------
+
+4) REFERENCIA [4]: Congreso General de los Estados Unidos Mexicanos, "Decreto por el que se expide
+   la Ley en Materia de Telecomunicaciones y Radiodifusión y se abroga la Ley Federal de
+   Telecomunicaciones y Radiodifusión", Diario Oficial de la Federación (DOF), 16 de julio de 2025
+   (Edición Vespertina).
+   Archivo en carpeta: libros/referencias/[05] DOF - Ley en Materia de Telecomunicaciones y Radiodifusion (2025).pdf (92 páginas)
+
+   • Sobre la abrogación de la LFTR 2014 y la transición del IFT a la Comisión Reguladora de
+     Telecomunicaciones:
+     - Página del archivo PDF: 89
+     - Página impresa del DOF: 381 (Artículos Transitorios Quinto, Sexto y Octavo)
+     - Fragmento textual exacto de la Ley:
+       "Quinto... A partir del día siguiente a aquel en que se integre el Pleno de la Comisión
+       Reguladora de Telecomunicaciones, cualquier referencia al Instituto Federal de
+       Telecomunicaciones en la normativa federal o local se entenderá hecha a la Comisión
+       Reguladora de Telecomunicaciones... Sexto. Al día siguiente a aquel en que se integre el
+       Pleno de la Comisión Reguladora de Telecomunicaciones, se abroga la Ley Federal de
+       Telecomunicaciones y Radiodifusión, publicada en el Diario Oficial de la Federación el 14 de
+       julio de 2014."
+
+   • Sobre las figuras de Comercializadora y Concesión única:
+     - Páginas del archivo PDF: 2, 51 y 52
+     - Páginas impresas del DOF: 294, 343 y 344 (Artículo 3, fracciones XV, XVI y XVII; Artículos 159 y 163)
+     - Fragmentos textuales exactos de la Ley:
+       * (p. 2 PDF / p. 294 DOF, Art. 3): "XV. Comercializadora: Toda persona que proporciona
+         servicios de telecomunicaciones a usuarios finales mediante el uso de capacidad de una o
+         varias redes públicas de telecomunicaciones sin tener el carácter de concesionario en los
+         términos de esta Ley; XVI. Comisión: Comisión Reguladora de Telecomunicaciones; XVII.
+         Concesión única: Acto administrativo mediante el cual la Comisión confiere el derecho para
+         prestar de manera convergente, todo tipo de servicios públicos de telecomunicaciones o
+         radiodifusión."
+       * (p. 51 PDF / p. 343 DOF, Art. 159): "Artículo 159. Se requiere autorización de la Comisión
+         para: I. Establecer y operar o explotar una comercializadora de servicios de
+         telecomunicaciones sin tener el carácter de concesionario."
+       * (p. 52 PDF / p. 344 DOF, Art. 163): "Artículo 163. Las comercializadoras de servicios de
+         telecomunicaciones podrán: I. Acceder a los servicios mayoristas ofrecidos por los
+         concesionarios; II. Comercializar servicios propios o revender los servicios y capacidad
+         que previamente hayan contratado con algún concesionario que opere redes públicas de
+         telecomunicaciones."
+
+   • Sobre el uso de bandas de espectro libre (sin necesidad de concesión):
+     - Página del archivo PDF: 18
+     - Página impresa del DOF: 310 (Artículo 54 / clasificación de espectro, fracción II)
+     - Fragmento textual exacto de la Ley:
+       "II. Espectro libre: Son aquellas bandas de frecuencias de acceso libre, que pueden ser
+       utilizadas por el público en general, bajo los lineamientos o especificaciones que establezca
+       la Comisión, sin necesidad de concesión o autorización."
+
+   • Sobre el registro electrónico de tarifas y el respeto a los precios y condiciones ofrecidas:
+     - Páginas del archivo PDF: 61 y 62
+     - Páginas impresas del DOF: 353 y 354 (Artículos 189, 196 y 197)
+     - Fragmentos textuales exactos de la Ley:
+       * (p. 61 PDF / p. 353 DOF, Art. 189): "Artículo 189. Los concesionarios y los autorizados
+         contemplados en la fracción I del artículo 159 de la Ley están obligados a informar y
+         respetar los precios, tarifas, garantías, penalidades, compensaciones, cantidades, calidad,
+         medidas, intereses, cargos, términos, plazos, fechas, modalidades, reservaciones y demás
+         condiciones de la prestación del servicio conforme a las cuales se hubiera ofrecido,
+         obligado o convenido con el usuario o suscriptor."
+       * (p. 62 PDF / p. 354 DOF, Arts. 196 y 197): "Artículo 196. Los concesionarios del servicio de
+         telecomunicaciones para uso comercial o para uso social fijarán libremente las tarifas a los
+         usuarios de los servicios que presten. Artículo 197. Los concesionarios del servicio de
+         telecomunicaciones para uso comercial o para uso social deberán presentar solicitud
+         electrónica de registro de sus tarifas a los usuarios, previo a su entrada en vigor. Dicha
+         solicitud deberá contener la descripción del servicio que se presta, reglas de aplicación y,
+         en su caso, penalidades conforme a los formatos que establezca la Comisión."
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.3: DIRECCIONAMIENTO IPV4, ARP Y MÉTODOS DE PROVISIÓN
+----------------------------------------------------------------------------------------------------
+
+5) REFERENCIA [2]: J. F. Kurose y K. W. Ross, "Redes de computadoras: un enfoque descendente",
+   7.ª ed., Madrid: Pearson Educación, 2017.
+   Archivo en carpeta: libros/referencias/[06] Kurose & Ross - Redes de Computadoras Un Enfoque Descendente (7ma Edicion).pdf
+
+   • Sobre direccionamiento IPv4 de 32 bits, subredes y notación CIDR (a.b.c.d/x):
+     - Página del archivo PDF: 306
+     - Página impresa del libro: 281 (Capítulo 4, Sección 4.3.3 "Direccionamiento IPv4")
+     - Fragmento textual exacto del libro:
+       "La estrategia de asignación de direcciones en Internet se conoce como enrutamiento entre
+       dominios sin clase (CIDR, Classless Interdomain Routing) [RFC 4632]. CIDR generaliza la
+       noción de direccionamiento de subred. Al igual que sucede con el direccionamiento de subredes,
+       la dirección IP de 32 bits se divide en dos partes y de nuevo se expresa en notación decimal
+       con puntos como a.b.c.d/x, donde x indica el número de bits de la primera parte de la
+       dirección. Los x bits más significativos de una dirección en el formato a.b.c.d/x constituyen
+       la parte de red de la dirección IP y a menudo se los denomina prefijo."
+
+   • Sobre traducción de direcciones de red (NAT) y direccionamiento en redes privadas:
+     - Página del archivo PDF: 312
+     - Página impresa del libro: 287 (Capítulo 4, Sección 4.3.4 "Traducción de direcciones de red (NAT)")
+     - Fragmento textual exacto del libro:
+       "Afortunadamente, existe una forma más simple de asignar direcciones que ha encontrado un uso
+       cada vez más amplio en escenarios de este tipo: la traducción de direcciones de red (NAT,
+       Network Address Translation)... El direccionamiento dentro de la red doméstica es exactamente
+       como hemos visto anteriormente (las cuatro interfaces de la red tienen la misma dirección de
+       subred 10.0.0/24)."
+
+   • Sobre direcciones físicas MAC, el protocolo ARP y la tabla ARP en los routers:
+     - Páginas del archivo PDF: 412, 413 y 415
+     - Páginas impresas del libro: 387, 388 y 390 (Capítulo 6, Sección 6.4.1 "Direccionamiento de la capa de enlace y ARP")
+     - Fragmentos textuales exactos del libro:
+       * (p. 387 impresa / p. 412 PDF): "También nos ocuparemos del Protocolo de resolución de
+         direcciones (ARP, Address Resolution Protocol), que proporciona un mecanismo para traducir
+         las direcciones IP en direcciones de la capa de enlace... En realidad, no son los hosts ni
+         los routers los que tienen asignadas direcciones de la capa de enlace, sino que las
+         direcciones de la capa de enlace se asignan a sus adaptadores (es decir, sus interfaces de
+         red)."
+       * (p. 388 impresa / p. 413 PDF): "Para la mayoría de las redes LAN (incluyendo las redes
+         Ethernet y las redes LAN inalámbricas 802.11), la dirección MAC tiene una longitud de 6
+         bytes, lo que proporciona 2^48 direcciones MAC posibles. Estas direcciones de 6 bytes suelen
+         expresarse en notación hexadecimal... nunca puede haber dos adaptadores con la misma
+         dirección."
+       * (p. 390 impresa / p. 415 PDF): "Un módulo ARP en el host emisor toma como entrada cualquier
+         dirección IP de la misma LAN y devuelve la dirección MAC correspondiente... Cada host o
+         router tiene en su memoria una tabla ARP, que contiene las correspondencias entre las
+         direcciones IP y las direcciones MAC."
+
+6) REFERENCIA [1]: A. S. Tanenbaum y D. J. Wetherall, "Redes de computadoras", 5.ª ed.,
+   Ciudad de México: Pearson Educación, 2012.
+   Archivo en carpeta: libros/referencias/[01] Tanenbaum & Wetherall - Redes de Computadoras (5ta Edicion).pdf
+
+   • Sobre el Protocolo Punto a Punto (PPP), autenticación de enlace y configuración de red:
+     - Páginas del archivo PDF: 238 y 240
+     - Páginas impresas del libro: 212 y 214 (Capítulo 3, Sección 3.5.1 "PPP: el Protocolo Punto a Punto")
+     - Fragmento textual exacto del libro:
+       "PPP (Protocolo Punto a Punto, del inglés Point-to-Point Protocol), que se utiliza para
+       transmitir paquetes a través de los enlaces de comunicación... Figura 3-25. Diagrama de
+       estado para activar y desactivar un enlace PPP: ESTABLECER -> AUTENTIFICAR (Autentificación
+       exitosa) -> Configuración NCP -> ABRIR -> TERMINAR."
+
+7) REFERENCIA [5] (Fuente web oficial): MikroTik, "MikroTik RouterOS Documentation: ARP and PPPoE",
+   Riga, Letonia: MikroTik, 2026.
+   URLs oficiales:
+   - https://help.mikrotik.com/docs/display/ROS/ARP
+   - https://help.mikrotik.com/docs/display/ROS/PPPoE
+   • Contenido técnico fundamentado:
+     Configuración de interfaces en modo arp=reply-only para permitir tráfico únicamente a las
+     parejas estáticas IP-MAC dadas de alta en la tabla ARP del router, y operación del servidor
+     PPPoE (Point-to-Point Protocol over Ethernet) mediante secretos de usuario (/ppp/secret) y
+     perfiles de velocidad (/ppp/profile).
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.4: SISTEMA OPERATIVO MIKROTIK ROUTEROS
+----------------------------------------------------------------------------------------------------
+
+8) REFERENCIA [5] (Fuente web oficial): MikroTik, "MikroTik RouterOS Documentation",
+   Riga, Letonia: MikroTik, 2026.
+   URLs oficiales:
+   - Descripción general: https://help.mikrotik.com/docs/display/ROS/RouterOS
+   - Colas (Simple Queues, Queue Tree y PCQ): https://help.mikrotik.com/docs/display/ROS/Queues
+   - Cortafuegos y listas de direcciones (Filter / Address-list): https://help.mikrotik.com/docs/display/ROS/Filter
+   - Interfaz API (TCP 8728 y 8729): https://help.mikrotik.com/docs/display/ROS/API
+   - Configuración y respaldo (/system/backup y /export): https://help.mikrotik.com/docs/display/ROS/Configuration+Management
+   • Contenido técnico fundamentado:
+     * RouterOS como sistema operativo basado en el núcleo Linux para equipos RouterBOARD y x86,
+       administrable mediante WinBox, WebFig, terminal SSH y API.
+     * Control de ancho de banda individual mediante Simple Queues (parámetros target, max-limit,
+       limit-at, burst-limit) y jerárquico por grupos mediante Queue Tree combinado con colas PCQ
+       (Per Connection Queue) que dividen o limitan equitativamente la velocidad por dirección IP.
+     * Filtrado de paquetes mediante las cadenas input, forward y output, junto con listas dinámicas
+       (/ip/firewall/address-list) para bloquear el acceso a internet de direcciones IP suspendidas
+       sin borrar su configuración, permitiendo excepciones hacia servidores internos.
+     * Protocolo API sobre puerto TCP 8728 (o 8729 con TLS) basado en intercambio de palabras y
+       sentencias de comando, y generación de respaldos mediante /system/backup/save (.backup) y
+       /export (.rsc).
+
+9) REFERENCIA [2]: J. F. Kurose y K. W. Ross, "Redes de computadoras: un enfoque descendente",
+   7.ª ed., Madrid: Pearson Educación, 2017.
+   Archivo en carpeta: libros/referencias/[06] Kurose & Ross - Redes de Computadoras Un Enfoque Descendente (7ma Edicion).pdf
+
+   • Sobre cortafuegos (firewalls), filtrado por listas de direcciones IP y tabla de conexiones:
+     - Páginas del archivo PDF: 566 y 568
+     - Páginas impresas del libro: 537 y 539 (Capítulo 8, Sección 8.9.1 "Cortafuegos")
+     - Fragmentos textuales exactos del libro:
+       * (p. 537 impresa / p. 566 PDF): "Una política de filtrado puede estar basada en una
+         combinación de direcciones y números de puerto. Por ejemplo, un router de filtrado podría
+         reenviar todos los datagramas... excepto aquellos que se dirigen y proceden de una
+         dirección incluida en una lista de direcciones IP especificadas."
+       * (p. 539 impresa / p. 568 PDF): "Los filtros con memoria del estado resuelven este problema
+         almacenando la información de todas las conexiones TCP activas en una tabla de conexiones."
+
+10) REFERENCIA [6] (Fuente web oficial): Ł. Kostka, "librouteros: Python implementation of MikroTik
+    RouterOS API", v3.2.1, 2023.
+    URL oficial: https://librouteros.readthedocs.io/en/latest/api.html
+    • Contenido técnico fundamentado:
+      Librería en lenguaje Python que implementa el protocolo binario de la API de RouterOS sobre
+      sockets TCP nativos, permitiendo abrir sesión autenticada, enviar rutas de comandos (como
+      /queue/simple, /ip/firewall/address-list, /ip/arp o /ppp/secret) y recibir las respuestas en
+      estructuras de diccionario para automatizar altas, cambios de plan, cortes y reconexiones.
+
+11) REFERENCIA [1]: A. S. Tanenbaum y D. J. Wetherall, "Redes de computadoras", 5.ª ed.,
+    Ciudad de México: Pearson Educación, 2012.
+    Archivo en carpeta: libros/referencias/[01] Tanenbaum & Wetherall - Redes de Computadoras (5ta Edicion).pdf
+
+    • Sobre mensajes ICMP Echo / Echo Reply (utilería ping) para verificar si un equipo está activo:
+      - Páginas del archivo PDF: 425 y 426
+      - Páginas impresas del libro: 399 y 400 (Capítulo 5, Sección 5.6.3 "ICMP")
+      - Fragmento textual exacto del libro:
+        "Echo and echo reply (Eco y respuesta de eco). Verifica si una máquina está viva... Los
+        mensajes ECHO y ECHO REPLY se usan para ver si un destino determinado se puede alcanzar y
+        está activo, por ejemplo, mediante la ejecución de la utilería ping."
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.5: BASES DE DATOS RELACIONALES Y POSTGRESQL 16
+----------------------------------------------------------------------------------------------------
+
+12) REFERENCIA [7]: A. Silberschatz, H. F. Korth y S. Sudarshan, "Fundamentos de bases de datos",
+    5.ª ed., Madrid: McGraw-Hill Interamericana, 2006.
+    Archivo en carpeta: libros/referencias/[10] Silberschatz, Korth & Sudarshan - Fundamentos de Bases de Datos (5ta Edicion).pdf
+
+    • Sobre claves primarias estables para identificar cada fila de forma única:
+      - Páginas del archivo PDF: 57 y 58
+      - Páginas impresas del libro: 34 y 35 (Capítulo 2, Sección 2.1 "La estructura de las bases de datos relacionales")
+      - Fragmento textual exacto del libro:
+        "Una superclave es un conjunto de uno o varios atributos que, considerados conjuntamente,
+        permiten identificar de manera unívoca una tupla de la relación... La clave primaria debe
+        escogerse de manera que los valores de sus atributos no se modifiquen nunca, o muy rara vez."
+
+    • Sobre índices secundarios e índices de árbol B+ para acelerar consultas:
+      - Páginas del archivo PDF: 431 y 432
+      - Páginas impresas del libro: 408 y 409 (Capítulo 12, Sección 12.3 "Archivos de índices de árbol B+")
+      - Fragmento textual exacto del libro:
+        "Los índices secundarios mejoran el rendimiento de las consultas que usan claves que no son
+        la de búsqueda del índice con agrupación... Los nodos internos del árbol B+ forman un índice
+        multinivel (disperso) sobre los nodos hoja."
+
+    • Sobre transacciones y las cuatro propiedades ACID:
+      - Páginas del archivo PDF: 530 y 531
+      - Páginas impresas del libro: 507 y 508 (Capítulo 15 "Transacciones", Sección 15.1)
+      - Fragmentos textuales exactos del libro:
+        * (p. 507 impresa / p. 530 PDF): "Se llama transacción a una colección de operaciones que
+          forman una única unidad lógica de trabajo. Un sistema de base de datos debe asegurar que
+          la ejecución de las transacciones se realice adecuadamente a pesar de la existencia de
+          fallos—o se ejecuta la transacción completa o no se ejecuta en absoluto... Atomicidad. O
+          bien todas las operaciones de la transacción se realizan adecuadamente en la base de datos
+          o ninguna de ellas. Consistencia. La ejecución aislada de la transacción... conserva la
+          consistencia de la base de datos."
+        * (p. 508 impresa / p. 531 PDF): "Aislamiento. Aunque se ejecuten varias transacciones
+          concurrentemente, el sistema garantiza que para cada par de transacciones Ti y Tj... cada
+          transacción ignora al resto de las transacciones que se ejecuten concurrentemente en el
+          sistema. Durabilidad. Tras la finalización con éxito de una transacción, los cambios
+          realizados en la base de datos permanecen, incluso si hay fallos en el sistema. Estas
+          propiedades a menudo reciben el nombre de propiedades ACID."
+
+13) REFERENCIA [8]: R. Elmasri y S. B. Navathe, "Fundamentos de sistemas de bases de datos",
+    5.ª ed., Madrid: Pearson Educación, 2007.
+    Archivo en carpeta: libros/referencias/[11] Elmasri & Navathe - Fundamentos de Sistemas de Bases de Datos (5ta Edicion).pdf
+
+    • Sobre relaciones como tablas, tuplas como filas y atributos como columnas:
+      - Página del archivo PDF: 152
+      - Página impresa del libro: 126 (Capítulo 5, Sección 5.1)
+      - Fragmento textual exacto del libro:
+        "Mostramos la relación como una tabla en la que cada tupla aparece como una fila y cada
+        atributo como un encabezamiento de columna que indica la interpretación que habrá que dar a
+        cada uno de los valores de la misma."
+
+    • Sobre integridad de entidad e integridad referencial (claves foráneas / foreign keys):
+      - Páginas del archivo PDF: 159 y 160
+      - Páginas impresas del libro: 133 y 134 (Capítulo 5, Sección 5.2.4 "Integridad de entidad, integridad referencial y foreign keys")
+      - Fragmentos textuales exactos del libro:
+        * (p. 133 impresa / p. 159 PDF): "Las restricciones de integridad de entidad declaran que el
+          valor de ninguna clave principal puede ser NULL. Esto se debe a que dicha clave se emplea
+          para identificar tuplas individuales en una relación."
+        * (p. 134 impresa / p. 160 PDF): "Las restricciones de integridad referencial suelen
+          originarse a partir de las relaciones entre las entidades... designamos Dno como una
+          foreign key de EMPLEADO que hace referencia a la relación DEPARTAMENTO. Esto implica que
+          un valor de Dno en cualquier tupla t1 de la relación EMPLEADO debe coincidir con otro de la
+          clave principal."
+
+    • Sobre Primera, Segunda y Tercera Forma Normal (1FN, 2FN y 3FN):
+      - Páginas del archivo PDF: 327, 330 y 331
+      - Páginas impresas del libro: 301, 304 y 305 (Capítulo 10, Secciones 10.3 y 10.4)
+      - Fragmentos textuales exactos del libro:
+        * (p. 301 impresa / p. 327 PDF, 1FN): "Afirma que el dominio de un atributo sólo debe
+          incluir valores atómicos (simples, indivisibles) y que el valor de cualquier atributo en
+          una tupla debe ser un valor simple del dominio de ese atributo."
+        * (p. 304 impresa / p. 330 PDF, 2FN): "Un esquema de relación R está en 2FN si todo atributo
+          no primo A en R es completa y funcionalmente dependiente de la clave principal de R."
+        * (p. 305 impresa / p. 331 PDF, 3FN): "En general, diseñaremos nuestro esquema de relaciones
+          de forma que no tengan ni dependencias parciales ni transitivas porque causan las anomalías
+          de actualización."
+
+14) REFERENCIA [9] (Fuente web oficial): The PostgreSQL Global Development Group, "PostgreSQL 16
+    Documentation", 2024.
+    URLs oficiales:
+    - Bloqueo explícito a nivel de fila (SELECT ... FOR UPDATE): https://www.postgresql.org/docs/16/explicit-locking.html (Sección 13.3)
+    - Tipos de datos de red nativos (inet, cidr, macaddr): https://www.postgresql.org/docs/16/datatype-net-types.html (Sección 8.9)
+    - Índices parciales (CREATE INDEX ... WHERE): https://www.postgresql.org/docs/16/indexes-partial.html (Sección 11.8)
+    • Contenido técnico fundamentado:
+      Control de concurrencia multiversión (MVCC) con bloqueos explícitos a nivel de fila para
+      impedir escrituras simultáneas conflictivas; almacenamiento y validación nativa de direcciones
+      IPv4/IPv6 (inet), bloques de subred (cidr) y direcciones físicas (macaddr); e índices únicos
+      parciales que restringen duplicados únicamente sobre filas que satisfacen un filtro WHERE.
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.6: GESTIÓN DE RELACIÓN CON EL CLIENTE (CRM) E INVENTARIO OPERATIVO
+----------------------------------------------------------------------------------------------------
+
+15) REFERENCIA [10]: D. Prior, F. Buttle y S. Maklan, "Customer Relationship Management: Concepts,
+    Applications and Technologies", 5.ª ed., Londres: Routledge, 2024 (Capítulo 1, manuscrito aceptado).
+    Archivo en carpeta: libros/referencias/[13] Buttle & Maklan - Customer Relationship Management (CRM Concepts and Technologies).pdf (21 páginas)
+
+    • Sobre definición de CRM como sistema integrado que abarca ventas, soporte y servicio en campo:
+      - Página del archivo PDF: 2 (Capítulo 1 "An Introduction to CRM")
+      - Fragmento textual exacto del documento:
+        "CRM is an integrated information system that is used to plan, schedule, and control the
+        pre-sales and post-sales activities in an organisation. CRM embraces all aspects of dealing
+        with prospects and customers, including the call centre, sales force, marketing, technical
+        support, and field service."
+
+    • Sobre CRM operativo (automatización de procesos, gestión de contactos y casos):
+      - Páginas del archivo PDF: 5 y 6
+      - Fragmentos textuales exactos del documento:
+        * (p. 5 PDF): "Operational CRM aims to improve the efficiency and effectiveness of
+          customer-facing business processes and their integration between different corporate
+          divisions or teams, particularly through automation."
+        * (p. 6 PDF): "Contact management: Maintains records of communications from and to
+          potential, current, and previous customers... Case (incident or issue) management: Upon
+          receipt of a customer enquiry, creates a record of a customer issue and generates a
+          workflow to coordinate its resolution."
+
+    • Sobre CRM analítico como apoyo a las decisiones operativas:
+      - Página del archivo PDF: 11
+      - Fragmento textual exacto del documento:
+        "Analytical CRM has become an essential part of many CRM implementations. Operational CRM
+        struggles to reach full effectiveness without analytical information about customers."
+
+16) REFERENCIA [11]: L. J. Gitman, "Principios de administración financiera", 11.ª ed.,
+    Ciudad de México: Pearson Educación, 2007.
+    Archivo en carpeta: libros/referencias/[15] Gitman - Principios de Administracion Financiera (11ma Edicion).pdf
+
+    • Sobre equilibrio de niveles de inventario para evitar exceso de capital parado o faltantes:
+      - Página del archivo PDF: 559
+      - Página impresa del libro: 519 (Capítulo 13 "Administración del capital de trabajo y de activos corrientes")
+      - Fragmento textual exacto del libro:
+        "La disposición general del administrador financiero hacia los niveles de inventario es
+        mantenerlos bajos para tener la seguridad de que el dinero de la empresa no se está
+        invirtiendo de manera imprudente en recursos excesivos. Por otro lado, el administrador de
+        marketing preferiría tener grandes niveles de inventario de los productos terminados de la
+        empresa. Esto garantizaría que todos los pedidos se surtieran con rapidez."
+
+    • Sobre punto de pedido y existencia de seguridad (stock mínimo):
+      - Página del archivo PDF: 561
+      - Página impresa del libro: 521
+      - Fragmento textual exacto del libro:
+        "punto de pedido: Punto en el que se vuelve a pedir inventario, expresado en días de tiempo
+        de entrega x uso diario. existencia de seguridad: Inventario adicional que se mantiene para
+        evitar la escasez de artículos importantes."
+
+    • Sobre integración electrónica entre ventas e inventario disponible:
+      - Página del archivo PDF: 563
+      - Página impresa del libro: 523
+      - Fragmento textual exacto del libro:
+        "Debido a que se conocen todos los recursos disponibles (humanos y materiales), el sistema
+        elimina los retrasos en la producción y los costos de controles."
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.7: SOPORTE TÉCNICO Y GESTIÓN DE INCIDENCIAS
+----------------------------------------------------------------------------------------------------
+
+17) REFERENCIA [12] (Compendio / estándar impreso de referencia): AXELOS, "ITIL Foundation: ITIL 4
+    Edition", Londres, Reino Unido: TSO (The Stationery Office), 2019, ISBN: 978-0-11-331607-6.
+    Nota: No está almacenado como PDF local; es estándar internacional de gestión de servicios TI
+    (Capítulo 5, Secciones 5.2.5 "Incident management" y 5.2.14 "Service desk").
+
+    • Definición oficial de incidente y propósito de la gestión de incidentes (Sección 5.2.5):
+      - Fragmento oficial verificado:
+        "Incident: An unplanned interruption to a service, or reduction in the quality of a
+        service."
+        "The purpose of the incident management practice is to minimize the negative impact of
+        incidents by restoring normal service operation as quickly as possible."
+
+    • Propósito oficial de la mesa de servicio (Service Desk, Sección 5.2.14):
+      - Fragmento oficial verificado:
+        "The purpose of the service desk practice is to capture demand for incident resolution and
+        service requests. It should also be the entry point and single point of contact for the
+        service provider with all of its users."
+
+18) REFERENCIA [10]: D. Prior, F. Buttle y S. Maklan, "Customer Relationship Management: Concepts,
+    Applications and Technologies", 5.ª ed., Londres: Routledge, 2024 (Capítulo 1, manuscrito aceptado).
+    Archivo en carpeta: libros/referencias/[13] Buttle & Maklan - Customer Relationship Management (CRM Concepts and Technologies).pdf
+
+    • Sobre herramientas de automatización de servicio (tickets, asignación, comunicación y niveles de servicio):
+      - Página del archivo PDF: 6 (Table 0-3 "Operational CRM – some applications: Service automation tools/apps")
+      - Fragmentos textuales exactos del documento:
+        * "Case (incident or issue) management: Upon receipt of a customer enquiry, creates a
+          record of a customer issue and generates a workflow to coordinate its resolution."
+        * "Customer communications management: Includes mechanisms to receive customer messages
+          and to convey information to the customer (such as status updates)."
+        * "Queuing and routing: The system uses algorithms to identify the most efficient set of
+          steps necessary to resolve the customer issue and subsequently allocates the issue (or
+          parts thereof) to appropriate resources."
+        * "Service level management: Monitors different service levels according to a set of
+          pre-determined standards (i.e., 'service standards'), identifies any deviations, and
+          recommends remedies."
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.8: GESTIÓN DE PAGOS, COBRANZA Y COMPROBANTES
+----------------------------------------------------------------------------------------------------
+
+19) REFERENCIA [11]: L. J. Gitman, "Principios de administración financiera", 11.ª ed.,
+    Ciudad de México: Pearson Educación, 2007.
+    Archivo en carpeta: libros/referencias/[15] Gitman - Principios de Administracion Financiera (11ma Edicion).pdf
+
+    • Sobre supervisión de cuentas por cobrar, periodo promedio de cobro y calendario de vencimientos:
+      - Página del archivo PDF: 572
+      - Página impresa del libro: 532 (Capítulo 13 "Capital de trabajo y administración de activos corrientes")
+      - Fragmento textual exacto del libro:
+        "Conocer este periodo promedio de cobro permite a la empresa determinar si existe un
+        problema general con las cuentas por cobrar... Un calendario de vencimientos clasifica las
+        cuentas por cobrar en grupos según el momento en que se generaron... El propósito del
+        calendario de vencimientos es permitir a la empresa detectar los problemas."
+
+    • Sobre técnicas progresivas de cobro, recordatorios escalonados y acuerdos para extender el pago:
+      - Página del archivo PDF: 573
+      - Página impresa del libro: 533 (Tabla 13.4 "Técnicas populares de cobro")
+      - Fragmentos textuales exactos del libro:
+        * "A medida que una cuenta se vence cada vez más, el esfuerzo de cobro se vuelve más
+          personal e intenso."
+        * "Cartas: Después de cierto número de días, la empresa envía una carta formal recordando
+          al cliente la cuenta vencida. Si la cuenta no se paga en cierto periodo después de que se
+          envió esta carta, se envía una segunda carta más exigente."
+        * "Llamadas telefónicas: ... Si éste tiene una excusa razonable, se pueden realizar
+          arreglos para extender el periodo de pago."
+
+20) REFERENCIA [13]: Cámara de Diputados del H. Congreso de la Unión, "Código Fiscal de la
+    Federación", arts. 29 y 29-A, Diario Oficial de la Federación, última reforma DOF 09-04-2026.
+    Archivo en carpeta: libros/referencias/[16] Camara de Diputados - Codigo Fiscal de la Federacion (CFF Arts 29 y 29-A).pdf (377 páginas)
+
+    • Sobre la expedición obligatoria de CFDI a través del SAT y proveedores autorizados de certificación:
+      - Páginas del archivo PDF: 55 y 57 (Artículos 29 y certificación PAC)
+      - Fragmentos textuales exactos de la Ley:
+        * (p. 55 PDF, Art. 29): "Cuando las leyes fiscales establezcan la obligación de expedir
+          comprobantes fiscales por los actos o actividades que realicen, por los ingresos que se
+          perciban o por las retenciones de contribuciones que efectúen, los contribuyentes deberán
+          emitirlos mediante documentos digitales a través de la página de Internet del Servicio de
+          Administración Tributaria."
+        * (p. 57 PDF): "III. Incorporen el sello digital del Servicio de Administración Tributaria...
+          Los particulares que obtengan la autorización para operar como proveedores de
+          certificación de comprobantes fiscales digitales por Internet..."
+
+    • Sobre los requisitos obligatorios de un CFDI y operaciones con el público en general:
+      - Páginas del archivo PDF: 57 y 58 (Artículo 29-A, fracciones I a V)
+      - Fragmento textual exacto de la Ley:
+        "Artículo 29-A. Los comprobantes fiscales digitales a que se refiere el artículo 29 de este
+        Código, deberán contener los siguientes requisitos: I. La clave del Registro Federal de
+        Contribuyentes, nombre o razón social de quien los expida y el régimen fiscal... II. El
+        número de folio y el sello digital del Servicio de Administración Tributaria... III. El
+        lugar y fecha de expedición. IV. La clave del Registro Federal de Contribuyentes, nombre o
+        razón social; así como el código postal del domicilio fiscal de la persona a favor de quien
+        se expida... Cuando no se cuente con la clave del registro federal de contribuyentes... se
+        señalará la clave genérica... considerándose la operación como celebrada con el público en
+        general."
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.9: ARQUITECTURA DE SOFTWARE
+----------------------------------------------------------------------------------------------------
+
+21) REFERENCIA [14]: R. S. Pressman, "Ingeniería del software: un enfoque práctico", 7.ª ed.,
+    Ciudad de México: McGraw-Hill Interamericana, 2010.
+    Archivo en carpeta: libros/referencias/[26] Pressman - Ingenieria del Software Un Enfoque Practico (7ma Edicion).pdf (810 páginas)
+
+    • Sobre qué es un estilo arquitectónico (componentes, conectores y restricciones):
+      - Página del archivo PDF: 244
+      - Página impresa del libro: 212 (Capítulo 9 "Diseño de la arquitectura", Sección 9.3 "Estilos arquitectónicos")
+      - Fragmento textual exacto del libro:
+        "Cada estilo describe una categoría de sistemas que incluye 1) un conjunto de componentes
+        (como una base de datos o módulos de cómputo) que realizan una función requerida por el
+        sistema, 2) un conjunto de conectores que permiten la 'comunicación, coordinación y
+        cooperación' entre los componentes, 3) restricciones que definen cómo se integran los
+        componentes para formar el sistema."
+
+    • Sobre la taxonomía de estilos arquitectónicos (centrada en datos, flujo de datos, llamar y regresar, orientada a objetos y en capas):
+      - Páginas del archivo PDF: 245, 246 y 247
+      - Páginas impresas del libro: 213, 214 y 215 (Capítulo 9, Sección 9.3.1 "Breve taxonomía de estilos de arquitectura")
+      - Fragmentos textuales exactos del libro:
+        * (p. 213 impresa / p. 245 PDF): "Arquitecturas centradas en los datos. En el centro de esta
+          arquitectura se halla un almacenamiento de datos (como un archivo o base de datos) al que
+          acceden con frecuencia otros componentes que actualizan, agregan, eliminan o modifican los
+          datos... Las arquitecturas centradas en datos promueven la integrabilidad."
+        * (p. 214 impresa / p. 246 PDF): "Arquitecturas de llamar y regresar. Este estilo
+          arquitectónico permite obtener una estructura de programa que es relativamente fácil de
+          modificar y escalar... Arquitecturas de llamada de procedimiento remoto: Los componentes
+          están distribuidos a través de computadoras múltiples en una red... Arquitecturas
+          orientadas a objetos: Los componentes de un sistema incluyen datos y las operaciones que
+          deben aplicarse para manipularlos."
+        * (pp. 214-215 impresas / pp. 246-247 PDF): "Arquitecturas en capas. Se define un número de
+          capas diferentes... En la capa externa, los componentes atienden las operaciones de la
+          interfaz de usuario. En la interna, los componentes realizan la interfaz con el sistema
+          operativo. Las capas intermedias proveen servicios de utilerías y funciones de software de
+          aplicación... Por ejemplo, en muchas aplicaciones de bases de datos se combina un estilo
+          en capas (apropiado para la mayoría de sistemas) con una arquitectura centrada en datos."
+
+22) REFERENCIA [15]: R. C. Martin, "Arquitectura limpia: Guía para especialistas en la estructura
+    y el diseño de software", Madrid: Anaya Multimedia, 2018.
+    Archivo en carpeta: libros/referencias/[17] Martin - Arquitectura Limpia (Clean Architecture en Espanol).pdf (444 páginas)
+
+    • Sobre separación entre reglas de negocio e interfaz de usuario, y la Regla de Dependencia:
+      - Páginas del archivo PDF: 204 y 205 (Capítulo 22 "La arquitectura limpia")
+      - Fragmentos textuales exactos del libro:
+        * (p. 204 PDF): "Todos logran esta separación dividiendo el software en capas. Cada uno
+          tiene al menos una capa para reglas comerciales y otra capa para interfaces de usuario y
+          sistema. Independiente de la UI. La interfaz de usuario puede cambiar fácilmente, sin
+          cambiar el resto del sistema."
+        * (p. 205 PDF): "La regla primordial que hace que esta arquitectura funcione es la regla de
+          dependencia: Las dependencias del código fuente deben apuntar sólo hacia adentro, hacia
+          políticas de nivel superior... El software en la capa de casos de uso contiene reglas
+          comerciales específicas de la aplicación."
+
+23) REFERENCIA [16]: B. Lubanovic, "FastAPI: Modern Python Web Development", Sebastopol, CA:
+    O'Reilly Media, 2024.
+    Archivo en carpeta: libros/referencias/[19] Lubanovic - FastAPI Modern Python Web Development.pdf (281 páginas)
+
+    • Sobre el patrón cliente-servidor web, estilo RESTful, verbos HTTP CRUD, códigos de estado y formato JSON:
+      - Páginas del archivo PDF: 22, 23, 24 y 27 (páginas impresas 5, 6, 7 y 10, Capítulo 1)
+      - Fragmentos textuales exactos del libro:
+        * (p. 23 PDF / p. 6 impresa): "It's called RESTful, with these characteristics: Uses HTTP
+          and client-server protocol; Stateless (each connection is independent); Cacheable;
+          Resource-based... A web service provides an endpoint—a distinct URL and HTTP verb...
+          POST Create (write), PUT Modify completely (replace), PATCH Modify partially (update),
+          GET get (read, retrieve), DELETE delete."
+        * (p. 24 PDF / p. 7 impresa): "200s Success, 300s Redirection, 400s Client error, 500s
+          Server error... JSON is the default web service input and output."
+        * (p. 27 PDF / p. 10 impresa): "The layers talk to one another via APIs... The Web layer is
+          the one that users see, via client applications and APIs. We're usually talking about a
+          RESTful web interface, with URLs, and JSON-encoded requests and responses."
+
+24) REFERENCIA [17] (Fuente web oficial): Meta Open Source, "Documentación de React: La biblioteca
+    para interfaces de usuario web y nativas", 2024.
+    URL oficial: https://es.react.dev/
+    • Contenido técnico fundamentado:
+      Modelo de aplicaciones web de una sola página (Single Page Application, SPA) basadas en
+      componentes que actualizan dinámicamente la vista en el navegador mediante consumo de APIs,
+      frente al modelo tradicional multipágina renderizado en el servidor.
+
+25) REFERENCIA [18] (Fuente web oficial): Docker Inc., "Docker Documentation: Overview and
+    Architecture", Docker Docs, 2024.
+    URL oficial: https://docs.docker.com/get-started/overview/ y https://docs.docker.com/storage/volumes/
+    • Contenido técnico fundamentado:
+      Diferencia arquitectónica entre máquinas virtuales tradicionales (que emulan un sistema
+      operativo invitado completo sobre un hipervisor) y contenedores ligeros (que aíslan procesos
+      y dependencias compartiendo el núcleo del sistema operativo anfitrión), junto con el uso de
+      volúmenes persistentes.
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.10: SEGURIDAD DE LA INFORMACIÓN Y PROTECCIÓN DE DATOS
+(2.10.1 Autenticación y control de acceso; 2.10.2 Protección de datos personales — LFPDPPP)
+----------------------------------------------------------------------------------------------------
+
+26) REFERENCIA [8]: R. Elmasri y S. B. Navathe, "Fundamentos de sistemas de bases de datos",
+    5.ª ed., Madrid: Pearson Addison Wesley, 2007.
+    Archivo en carpeta: libros/referencias/[11] Elmasri & Navathe - Fundamentos de Sistemas de Bases de Datos (5ta Edicion).pdf (1012 páginas)
+
+    • Sobre objetivos de seguridad (integridad, disponibilidad y confidencialidad), medidas de
+      control, cifrado, auditoría de operaciones de actualización y Control de Acceso Basado
+      en Roles (RBAC):
+      - Páginas del archivo PDF: 708, 709, 711, 718 y 719 (páginas impresas 682, 683, 685,
+        692 y 693, Capítulo 23 "Seguridad en las bases de datos")
+      - Fragmentos textuales exactos del libro:
+        * (p. 708 PDF / p. 682 impresa): "Las amenazas a las bases de datos tienen como
+          consecuencia la pérdida o la degradación de todos o de algunos de los siguientes
+          objetivos de seguridad comúnmente aceptados: integridad, disponibilidad y
+          confidencialidad."
+        * (p. 709 PDF / p. 683 impresa): "Existen cuatro medidas de control principales que se
+          utilizan para proporcionar seguridad a los datos en las bases de datos. Son las
+          siguientes: Control de accesos. Control de inferencias. Control de flujo. Cifrado de
+          datos."
+        * (p. 709 PDF / p. 683 impresa): "Una última medida de seguridad es el cifrado de datos,
+          que se utiliza para proteger datos confidenciales (como los números de las tarjetas de
+          crédito) que sean transmitidos a través de algún tipo de red de comunicación. El
+          cifrado se puede utilizar también para proporcionar protección adicional a partes
+          confidenciales de la base de datos."
+        * (p. 711 PDF / p. 685 impresa): "El sistema de base de datos también debe seguir el
+          rastro de todas las operaciones en la base de datos que un usuario determinado realice
+          durante cada sesión... Es particularmente importante seguir el rastro a las
+          operaciones de actualización que se realicen sobre la base de datos, de modo que el
+          DBA pueda determinar qué usuario provocó el daño en el caso de que la base de datos
+          sea modificada de forma malintencionada... A un registro de una base de datos que se
+          utilice principalmente para propósitos de seguridad se le llama, a veces, registro de
+          auditoría."
+        * (p. 718 PDF / p. 692 impresa, Sección 23.3.2): "El Control de acceso basado en roles
+          (RBAC) surgió en muy poco tiempo en los años 90 como tecnología probada para la
+          gestión y el reforzamiento de la seguridad en sistemas empresariales a gran escala. La
+          idea básica es que los permisos están asociados a roles y a los usuarios se les asignan
+          los roles apropiados."
+        * (p. 719 PDF / p. 693 impresa, Sección 23.3.2): "Los modelos RBAC tienen varias
+          características interesantes, como la flexibilidad, la neutralidad en las políticas, un
+          mejor soporte para la gestión de la seguridad y de la administración, y otros aspectos
+          que los hacen candidatos adecuados para el desarrollo de aplicaciones web seguras."
+
+27) REFERENCIA [16]: B. Lubanovic, "FastAPI: Modern Python Web Development", Sebastopol, CA:
+    O'Reilly Media, 2024.
+    Archivo en carpeta: libros/referencias/[19] Lubanovic - FastAPI Modern Python Web Development.pdf (281 páginas)
+
+    • Sobre autenticación vs. autorización, resúmenes criptográficos de contraseñas (hash) y
+      fichas JWT (RFC 7519):
+      - Páginas del archivo PDF: 160, 161, 162, 168, 171, 176 y 177 (páginas impresas 143,
+        144, 145, 151, 154, 159 y 160, Capítulo 11 "Authentication and Authorization")
+      - Fragmentos textuales exactos del libro:
+        * (p. 160 PDF / p. 143 impresa): "Almost any sizable web service eventually needs to deal
+          with the following: Authentication (authn) Who are you? Authorization (authz) What do
+          you want?"
+        * (p. 161 PDF / p. 144 impresa): "If your site needs authentication or authorization,
+          access to it should be encrypted (using HTTPS instead of HTTP), to prevent attackers
+          from extracting secret data from plain text."
+        * (p. 162 PDF / p. 145 impresa): "JavaScript Web Tokens (JWT) An encoding format
+          containing cryptographically signed user information."
+        * (p. 168 PDF / p. 151 impresa): "A User object contains an arbitrary name plus a hash
+          string (the hashed password, not the original plain-text password), and is what’s
+          saved in the database."
+        * (p. 171 PDF / p. 154 impresa): Ejemplo de uso de algoritmos de hash adaptativos como
+          `bcrypt` (`CryptContext(schemes=["bcrypt"])`) para verificar la contraseña sin
+          almacenarla en texto plano.
+        * (p. 176 PDF / p. 159 impresa): "A JWT is an encoding scheme, not an authentication
+          method. The low-level details are defined in RFC 7519... A JWT is a readable string
+          with three dot-separated sections: Header: Encryption algorithm used, and token type;
+          Payload: ...; Signature: ... Each section consists of a JSON string, encoded in Base
+          64 URL format... JWT avoids a database lookup, but this also means that you can’t
+          detect a revoked authorization directly."
+        * (p. 177 PDF / p. 160 impresa): "Authentication handles the who (identity), and
+          authorization handles the what: which resources (web endpoints) are you allowed to
+          access, and in what way?"
+
+28) REFERENCIA [19]: Á. Gómez Vieites, "Enciclopedia de la seguridad informática", 2.ª ed.,
+    Madrid: Ra-Ma, 2011.
+    Archivo en carpeta: libros/referencias/[21] Gomez Vieites - Enciclopedia de la Seguridad Informatica (2da Edicion).pdf (801 páginas)
+
+    • Nota de verificación del archivo:
+      El archivo PDF consta de páginas escaneadas como imagen sin capa de texto OCR; se registra
+      como referencia bibliográfica complementaria de la biblioteca de consulta del autor sobre
+      principios de seguridad informática, cifrado de credenciales almacenadas y controles de
+      acceso.
+
+29) REFERENCIA [20]: Congreso General de los Estados Unidos Mexicanos, "Ley Federal de
+    Protección de Datos Personales en Posesión de los Particulares", publicada en el Diario
+    Oficial de la Federación el 20 de marzo de 2025, última reforma publicada DOF 14-11-2025.
+    Archivo en carpeta: libros/referencias/[22] DOF - Ley Federal de Proteccion de Datos Personales en Posesion de los Particulares (LFPDPPP).pdf (24 páginas)
+
+    • Sobre aviso de privacidad, principios de tratamiento, medidas de seguridad y derechos ARCO:
+      - Páginas del archivo PDF: 2, 3, 4, 6 y 7 (Artículos 2, 5, 6, 7, 18, 21, 22, 23, 24 y 26)
+      - Fragmentos textuales exactos de la Ley:
+        * (p. 2 PDF, Artículo 2, fracc. I): "Aviso de Privacidad: Documento a disposición de la
+          persona titular de la información de forma física, electrónica o en cualquier otro
+          formato generado por el responsable, a partir del momento en el cual se recaben sus
+          datos personales, con el objeto de informarle los propósitos del tratamiento de los
+          mismos..."
+        * (p. 2 PDF, Artículo 2, fracc. VII): "Derechos ARCO: Derechos de acceso, rectificación,
+          cancelación y oposición al tratamiento de datos personales;"
+        * (p. 3 PDF, Artículo 5): "El responsable deberá observar los principios de licitud,
+          finalidad, lealtad, consentimiento, calidad, proporcionalidad, información y
+          responsabilidad en el tratamiento de datos personales."
+        * (p. 4 PDF, Artículo 7): "Todo tratamiento de datos personales estará sujeto al
+          consentimiento de la persona titular, salvo las excepciones previstas por la presente
+          Ley."
+        * (p. 6 PDF, Artículo 18): "Todo responsable deberá establecer y mantener medidas de
+          seguridad administrativas, técnicas y físicas que permitan proteger los datos
+          personales contra daño, pérdida, alteración, destrucción o el uso, acceso o tratamiento
+          no autorizado."
+        * (p. 6 PDF, Artículo 21): "Cualquier persona titular o, en su caso, su representante
+          legal, podrá ejercer los derechos ARCO previstos en la presente Ley."
+        * (p. 7 PDF, Artículo 22): "La persona titular tendrá derecho a acceder a sus datos
+          personales que obren en posesión del responsable..."
+        * (p. 7 PDF, Artículo 23): "La persona titular tendrá derecho a solicitar la
+          rectificación o corrección de sus datos personales, cuando resulten ser inexactos,
+          incompletos o no se encuentren actualizados."
+        * (p. 7 PDF, Artículo 24): "La persona titular tendrá en todo momento el derecho a
+          solicitar la cancelación de sus datos personales de los archivos, registros,
+          expedientes y sistemas del responsable..."
+        * (p. 7 PDF, Artículo 26): "La persona titular tendrá derecho en todo momento y por
+          causa legítima a oponerse al tratamiento de sus datos o exigir que se cese en el
+          mismo..."
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.11: ASISTENTES CONVERSACIONALES Y MENSAJERÍA AUTOMATIZADA
+(2.11.1 Modelos de lenguaje y RAG; 2.11.2 Mensajería automatizada)
+----------------------------------------------------------------------------------------------------
+
+30) REFERENCIA [21]: E. Adamopoulou y L. Moussiades, "Chatbots: History, technology, and
+    applications", Machine Learning with Applications, vol. 2, art. 100006, pp. 1-18, dic. 2020.
+    Archivo en carpeta: libros/referencias/[23] Adamopoulou & Moussiades - Chatbots History, Technology and Applications (Elsevier).pdf (18 páginas)
+
+    • Sobre definición de chatbot, enfoques de respuesta, arquitectura general, atención 24/7 y
+      debilidades en comprensión y privacidad:
+      - Páginas del archivo PDF (= páginas impresas del artículo): 1, 4, 5, 8, 9, 10, 12, 13 y 14
+      - Fragmentos textuales exactos del artículo:
+        * (p. 1): "According to the dictionary, a chatbot is 'A computer program designed to
+          simulate conversation with human users, especially over the Internet'... It uses
+          Natural Language Processing (NLP) and sentiment analysis to communicate in human
+          language by text or oral speech with humans or other chatbots."
+        * (p. 4): "The Response Generation method separates chatbots into Rule-based, Retrieval
+          based, and Generative based chatbots... A Human-mediated chatbot utilizes human
+          computation in at least one part of it."
+        * (p. 4): "Rule-based chatbots match the user input to a rule pattern and select a
+          predefined answer from a set of responses with the use of Pattern Matching algorithms."
+        * (p. 8): "While Generative-based chatbots are useful for involving a person in informal
+          open-domain conversations, they are not ideal for closed-domain communications in
+          which Ruled-based chatbots are suitable. Hybrid chatbots use a Retrieval-based
+          approach and a Generative approach to respond to user input if there is no match to
+          any of the rules."
+        * (p. 9): "The proposed architecture consists of a User Interface Component, a User
+          Message Analysis Component, a Dialog Management Component, a Backend, and a Response
+          Generation Component."
+        * (p. 10): "The Dialog Management Component controls and updates the conversation context.
+          It keeps the current intent and the identified entities until that point of the
+          conversation."
+        * (p. 13): "Privacy and data security must be maintained, especially when it comes to
+          authentication and payment systems where confidential, sensitive, or financial details
+          are accessed."
+        * (p. 13): "Despite their spectacular development, chatbots often fail to recognize the
+          intent of their interlocutor. It is probably their most important weakness that
+          manifests itself quite often."
+        * (p. 14): "Many companies use chatbots to support customers... Customer care is
+          available 24 h a day..."
+
+31) REFERENCIA [22]: P. Lewis et al., "Retrieval-Augmented Generation for Knowledge-Intensive
+    NLP Tasks", en Advances in Neural Information Processing Systems (NeurIPS), vol. 33,
+    pp. 9459-9474, 2020.
+    URL oficial verificada: https://proceedings.neurips.cc/paper/2020/hash/6b493230205f780e1bc26945df7481e5-Abstract.html
+    • Contenido técnico fundamentado:
+      Define el paradigma de Generación Aumentada por Recuperación (Retrieval-Augmented
+      Generation, RAG), que combina la memoria paramétrica de un modelo de lenguaje con una
+      memoria no paramétrica (índice de documentos o repositorio de conocimiento externo) para
+      recuperar información actualizada de dominio antes de generar la respuesta, reduciendo
+      fabricaciones (alucinaciones) sin reentrenar los pesos del modelo.
+
+32) REFERENCIA [23]: OWASP Foundation, "OWASP LLM and GenAI Security Solutions Reference Guide
+    Q2/Q3'25", OWASP GenAI Security Project, 2025.
+    Archivo en carpeta: libros/referencias/[24] OWASP - GenAI Security Project Solutions Reference Guide (2025).pdf (101 páginas)
+
+    • Sobre arquitecturas basadas en LLMs, aplicaciones agénticas, RAG, uso de herramientas y
+      controles de seguridad (guardrails, privilegio mínimo y supervisión humana):
+      - Páginas del archivo PDF: 10, 11, 12, 13, 20, 30, 32 y 39 (páginas impresas 9, 10, 11,
+        12, 19, 29, 31 y 38)
+      - Fragmentos textuales exactos de la guía:
+        * (p. 10 PDF / p. 9 impresa): "Four major categories of LLM Application Architecture
+          emerged; Prompt-centric, AI Agents, Plug-ins/extensions, and complex generative AI
+          application where the LLM plays a key role in a larger application use case."
+        * (p. 11 PDF / p. 10 impresa): "Prompt-based applications face security risks like
+          prompt injection attacks and data leakage from poorly crafted prompts."
+        * (p. 12 PDF / p. 11 impresa): "Agentic Applications: These applications leverage Large
+          Language Models (LLMs) to autonomously or semi-autonomously perform tasks, make
+          decisions, and interact with users or other systems... Robust authentication,
+          authorization, encryption, monitoring, and fail-safe mechanisms are essential to
+          mitigate these security risks. Observability and Traceability solutions... must be
+          considered to ensure real-time corrections using a humans-in-the-loop process can be
+          enforced."
+        * (p. 20 PDF / p. 19 impresa): Incluye "Retrieval Augmented Generation (RAG)" dentro de
+          Data Augmentation para adaptar el LLM al dominio, "improving both accuracy and user
+          experience with fewer instances of hallucination."
+        * (p. 30 PDF / p. 29 impresa): "Wire plugins for each external API (e.g., MCP) and
+          enforce input/output schemas... Harden agent loop logic against infinite loops, unsafe
+          function routing, and unauthorized self-modification."
+        * (p. 32 PDF / p. 31 impresa): "Apply least-privilege IAM roles to every agent... Apply
+          runtime guardrails (e.g., LLM firewalls, tool allowlists) before production traffic is
+          enabled... Enable human-in-the-loop (HITL) override thresholds on high-risk or
+          ambiguous actions."
+        * (p. 39 PDF / p. 38 impresa): "LLM guardrails are protective mechanisms designed to
+          ensure that large language models (LLMs) operate within defined ethical, legal, and
+          functional boundaries."
+
+33) REFERENCIA [24] (Fuente web oficial): Meta Platforms, Inc., "WhatsApp Cloud API
+    Documentation: Webhooks and Architecture", Meta for Developers, 2025.
+    URL oficial verificada: https://developers.facebook.com/docs/whatsapp/cloud-api/
+    • Contenido técnico fundamentado:
+      Arquitectura orientada a eventos de canales de mensajería automatizada: recepción de
+      mensajes entrantes y notificaciones de estado mediante webhooks HTTPS con cargas JSON
+      firmadas con HMAC-SHA256, respuesta rápida HTTP 200 OK y procesamiento asíncrono mediante
+      colas con control de idempotencia por identificador único de mensaje (wamid), en contraste
+      con pasarelas cliente multidispositivo basadas en sesiones WebSocket persistentes.
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.12: CALIDAD Y PRUEBAS DE SOFTWARE
+----------------------------------------------------------------------------------------------------
+
+34) REFERENCIA [14] (ampliación de páginas verificadas): R. S. Pressman, "Ingeniería del
+    software: un enfoque práctico", 7.ª ed., Ciudad de México: McGraw-Hill Interamericana, 2010.
+    Archivo en carpeta: libros/referencias/[26] Pressman - Ingenieria del Software Un Enfoque Practico (7ma Edicion).pdf (810 páginas)
+
+    • Sobre factores de calidad (McCall e ISO 9126), control de calidad y aseguramiento de la
+      calidad (Capítulo 14):
+      - Páginas del archivo PDF: 374, 375 y 383 (páginas impresas 342, 343 y 351)
+      - Fragmentos textuales exactos del libro:
+        * (p. 342 impresa / p. 374 PDF): "McCall, Richards y Walters [McC77] proponen una
+          clasificación útil de los factores que afectan la calidad del software... se centran en
+          tres aspectos importantes del producto de software: sus características operativas, su
+          capacidad de ser modificado y su adaptabilidad a nuevos ambientes."
+        * (p. 343 impresa / p. 375 PDF): "El estándar ISO 9126 se desarrolló con la intención de
+          identificar los atributos clave del software de cómputo. Este sistema identifica seis
+          atributos clave de la calidad: Funcionalidad... Confiabilidad... Usabilidad...
+          Eficiencia... Facilidad de recibir mantenimiento... Portabilidad..."
+        * (p. 351 impresa / p. 383 PDF): "El control de calidad incluye un conjunto de acciones
+          de ingeniería de software que ayudan a asegurar que todo producto del trabajo cumpla
+          sus metas de calidad... El aseguramiento de la calidad establece la infraestructura de
+          apoyo a los métodos sólidos de la ingeniería de software, la administración racional de
+          proyectos y las acciones de control de calidad... además, el aseguramiento de la
+          calidad consiste en un conjunto de funciones de auditoría y reportes para evaluar la
+          eficacia y completitud de las acciones de control de calidad."
+
+    • Sobre verificación y validación (V&V), niveles estratégicos de prueba y pruebas de
+      regresión, humo, aceptación y sistema (Capítulo 17):
+      - Páginas del archivo PDF: 416, 418, 421, 422, 423, 424, 426, 427, 431, 432, 433, 434 y 435
+        (páginas impresas 384, 386, 389, 390, 391, 392, 394, 395, 399, 400, 401, 402 y 403)
+      - Fragmentos textuales exactos del libro:
+        * (p. 384 impresa / p. 416 PDF): "La verificación se refiere al conjunto de tareas que
+          garantizan que el software implementa correctamente una función específica. La
+          validación es un conjunto diferente de tareas que aseguran que el software que se
+          construye sigue los requerimientos del cliente. Boehm [Boe81] afirma esto de esta
+          forma: Verificación: '¿Construimos el producto correctamente?' Validación: '¿Construimos
+          el producto correcto?'"
+        * (p. 386 impresa / p. 418 PDF): "La prueba de unidad comienza en el vértice de la
+          espiral y se concentra en cada unidad (por ejemplo, componente, clase o un objeto de
+          contenido de una webapp)... La prueba avanza al moverse hacia afuera a lo largo de la
+          espiral, hacia la prueba de integración, donde el enfoque se centra en el diseño y la
+          construcción de la arquitectura del software. Al dar otra vuelta hacia afuera de la
+          espiral, se encuentra la prueba de validación, donde los requerimientos establecidos
+          como parte de su modelado se validan confrontándose con el software que se construyó.
+          Finalmente, se llega a la prueba del sistema, donde el software y otros elementos del
+          sistema se prueban como un todo."
+        * (p. 391 impresa / p. 423 PDF): "Puesto que un componente no es un programa
+          independiente, con frecuencia debe desarrollarse software controlador y/o de resguardo
+          para cada prueba de unidad... Los representantes (en inglés stubs) sirven para sustituir
+          módulos que están subordinados al (invocados por el) componente que se va a probar."
+        * (p. 392 impresa / p. 424 PDF): "Las pruebas de integración son una técnica sistemática
+          para construir la arquitectura del software mientras se llevan a cabo pruebas para
+          descubrir errores asociados con la interfaz."
+        * (p. 394 impresa / p. 426 PDF): "En el contexto de una estrategia de prueba de
+          integración, la prueba de regresión es la nueva ejecución de algún subconjunto de
+          pruebas que ya se realizaron a fin de asegurar que los cambios no propagaron efectos
+          colaterales no deseados."
+        * (p. 395 impresa / p. 427 PDF): "La prueba de humo es un enfoque de prueba de
+          integración... Se diseña una serie de pruebas para exponer los errores que evitarán a
+          la construcción realizar adecuadamente su función."
+        * (p. 400 impresa / p. 432 PDF): "Cuando se construye software a la medida para un
+          cliente, se realiza una serie de pruebas de aceptación a fin de permitir al cliente
+          validar todos los requerimientos. Realizada por el usuario final en lugar de por los
+          ingenieros de software..."
+        * (pp. 401-403 impresas / pp. 433-435 PDF): Pruebas del sistema (recuperación, seguridad,
+          esfuerzo, rendimiento y despliegue).
+
+    • Sobre pruebas de caja blanca y caja negra, partición de equivalencia y valor de frontera
+      (Capítulo 18):
+      - Páginas del archivo PDF: 446, 455, 457 y 458 (páginas impresas 414, 423, 425 y 426)
+      - Fragmentos textuales exactos del libro:
+        * (p. 414 impresa / p. 446 PDF): "La prueba de caja negra se refiere a las pruebas que se
+          llevan a cabo en la interfaz del software. Una prueba de caja negra examina algunos
+          aspectos fundamentales de un sistema con poca preocupación por la estructura lógica
+          interna del software. La prueba de caja blanca del software se basa en el examen
+          cercano de los detalles de procedimiento. Las rutas lógicas a través del software y las
+          colaboraciones entre componentes se ponen a prueba al revisar conjuntos específicos de
+          condiciones y/o bucles."
+        * (p. 423 impresa / p. 455 PDF): "Las pruebas de caja negra, también llamadas pruebas de
+          comportamiento, se enfocan en los requerimientos funcionales del software... Las
+          pruebas de caja negra no son una alternativa para las técnicas de caja blanca. En vez de
+          ello, es un enfoque complementario..."
+        * (p. 425 impresa / p. 457 PDF): "La partición de equivalencia es un método de prueba de
+          caja negra que divide el dominio de entrada de un programa en clases de datos de los
+          que pueden derivarse casos de prueba."
+        * (p. 426 impresa / p. 458 PDF): "El análisis de valor de frontera es una técnica de
+          diseño de casos de prueba que complementan la partición de equivalencia. En lugar de
+          seleccionar algún elemento de una clase de equivalencia, el BVA conduce a la selección
+          de casos de prueba en los 'bordes' de la clase."
+
+35) REFERENCIA [25] (Estándar internacional oficial): International Organization for
+    Standardization, "ISO/IEC 25010:2023 Systems and software engineering — Systems and software
+    Quality Requirements and Evaluation (SQuaRE) — Product quality model", 2.ª ed., Ginebra:
+    ISO, nov. 2023.
+    URL oficial verificada: https://www.iso.org/standard/78176.html
+    • Contenido técnico fundamentado:
+      Actualización del modelo clásico ISO 9126 perteneciente a la familia SQuaRE. Estructura la
+      calidad del producto en nueve características principales: adecuación funcional, eficiencia
+      de desempeño, compatibilidad, capacidad de interacción (usabilidad), fiabilidad, seguridad,
+      mantenibilidad, flexibilidad (portabilidad) y protección operativa (safety).
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.13: ESTADO DEL ARTE
+----------------------------------------------------------------------------------------------------
+
+36) REFERENCIA [26] (Artículo regional en Oaxaca, SciELO México): M. Vásquez Ramos, D. Soto
+    Hernández y R. Rentería Gaeta, "Acción pública y telefonía comunitaria para la inclusión
+    digital de comunidades rurales indígenas: el caso de San Pedro el Alto, Zimatlán, Oaxaca",
+    PAAKAT: Revista de Tecnología y Sociedad, vol. 12, n.º 22, mar.-ago. 2022,
+    doi: 10.32870/pk.a12n22.674.
+    • Contenido verificado (consulta web SciELO México / UDG):
+      Documenta el impacto de la orografía accidentada y la dispersión poblacional en zonas
+      rurales de Oaxaca sobre la ausencia de grandes operadores comerciales, así como los retos
+      administrativos, técnicos y de sostenibilidad financiera que enfrentan las redes de
+      conectividad locales.
+
+37) REFERENCIA [27] (Proyecto nacional en el TecNM): A. Cuevas Aldana, C. J. Sampayo Rodríguez,
+    A. Hernández Luna y H. Hernández Cabrera, "Aplicación web construida con el framework Laravel
+    integrada a routers MikroTik para administrar clientes, corte de ventas y generar fichas
+    hotspot", Revista de Investigación en Tecnologías de la Información (RITI), vol. 13, n.º 30,
+    pp. 42-59, 2025, doi: 10.36825/RITI.13.30.004.
+    Repositorio Institucional asociado: https://rinacional.tecnm.mx/jspui/handle/TecNM/12520
+    (Trabajo de diseño previo RITI 2024: doi 10.36825/RITI.12.26.001).
+    • Contenido verificado (consulta web RI-TecNM / RITI):
+      Desarrollo mexicano en el ámbito del Tecnológico Nacional de México (ITS Huauchinango)
+      que integra una aplicación web en Laravel con RouterOS API de MikroTik para administrar
+      clientes, realizar cortes de venta y generar fichas hotspot en máquinas expendedoras. Su
+      alcance se centra en redes hotspot prepago sin incluir mesa de ayuda por tickets, control
+      de inventario general en mostrador ni asistente conversacional con IA sobre RAG.
+
+38) REFERENCIA [28] (Plataforma comercial mexicana): WispHub, "Sistema de administración y
+    facturación en la nube para WISP e ISP", WispHub, 2025.
+    URL oficial verificada: https://wisphub.net/
+    • Datos verificados en línea:
+      Empresa de origen en el sureste de México; plataforma SaaS en la nube. Modelo de pago en
+      USD basado en el total de clientes registrados (gratis hasta 30 clientes; $20 USD/mes de
+      31 a 200; $50 USD/mes de 201 a 800; $80 USD/mes para 801 en adelante). Integra routers
+      MikroTik (PPPoE, Simple Queues, PCQ, Hotspot, avisos en navegador y corte/reconexión
+      automática), facturación electrónica CFDI 4.0 México mediante timbres prepagados, tickets
+      de soporte con firma digital, inventario de equipos y avisos por WhatsApp, SMS o correo;
+      para bots conversacionales de IA/OCR en WhatsApp requiere conectar herramientas externas
+      de terceros vía API y opera sobre código cerrado en nube externa.
+
+39) REFERENCIA [29] (Plataforma comercial mexicana): Index Datacom, "I-WISP Manager:
+    Administración integral para proveedores de internet", Index Datacom, 2025.
+    URL oficial verificada: https://i-wisp.com.mx/
+    • Datos verificados en línea:
+      Plataforma SaaS desarrollada en México con tarifas en pesos mexicanos (prueba de 30 días;
+      plan inicial Steel hasta 600 conexiones alrededor de $599 MXN/mes con distribuidores
+      autorizados y plan Platinum hasta 10,000 conexiones alrededor de $3,949 MXN + IVA/mes).
+      Exige un enrutador MikroTik como núcleo de red e integra OLTs FTTH, mapas, cobranza con
+      pasarelas mexicanas (OXXO Pay, Conekta, OpenPay, Mercado Pago), tickets, inventario de
+      almacén y aplicaciones móviles para clientes y técnicos; código propietario alojado en nube
+      externa, límite de cuentas administrativas en planes iniciales y sin asistente
+      conversacional basado en LLM/RAG.
+
+40) REFERENCIA [30] (Plataforma comercial latinoamericana): Mikrowisp S.A.C., "Sistema de gestión
+    de clientes y facturación para proveedores de internet", Mikrowisp, 2025.
+    URL oficial verificada: https://www.mikrowisp.net/
+    • Datos verificados en línea:
+      Sistema OSS/BSS de origen peruano instalable en servidor propio Linux Debian o VPS bajo
+      licencia mensual según volumen de clientes activos. Integra MikroTik (API, Simple Queues,
+      PCQ, QueueTree, PPPoE, Hotspot, RADIUS), facturación electrónica compatible con el SAT en
+      México vía Facturapi, portal web/PWA y app para técnicos, tickets por departamento e
+      integración con WhatsApp API o bots de terceros; mantiene código cerrado y dependencia de
+      licenciamiento mensual continuo.
+
+41) REFERENCIA [31] (Plataforma empresarial internacional): Splynx, "ISP Framework: Billing,
+    Network Management and CRM for ISPs", Splynx, 2025.
+    URL oficial verificada: https://splynx.com/
+    • Datos verificados en línea:
+      Plataforma europea (en nube o autoalojada) con licenciamiento escalonado por suscriptor
+      activo (tarifa base aproximada desde $0.55 USD por suscriptor/mes y piso de entrada
+      cercano a $255 USD/mes más alojamiento opcional o módulo TR-069/ACS). Incluye servidor
+      RADIUS integrado, API MikroTik, CRM, inventario, tickets, bandeja de WhatsApp y módulo de
+      IA para resúmenes y apoyo de redacción a agentes con OpenAI o Gemini; su costo mínimo en
+      dólares y la ausencia de timbrado CFDI 4.0 nativo dificultan su adopción en pequeños
+      operadores rurales mexicanos.
+
+42) REFERENCIA [32] (Plataforma ligada a fabricante): Ubiquiti Inc., "UISP Network and CRM
+    Documentation", Ubiquiti Help Center, 2025.
+    URL oficial verificada: https://help.uisp.com/
+    • Datos verificados en línea:
+      Suite gratuita en despliegue autoalojado (alojamiento en nube oficial bajo suscripción) con
+      facturación recurrente, portal de cliente y tickets básicos. Diseñada nativamente para
+      enrutadores Ubiquiti; controlar cortes y anchos de banda en MikroTik exige plugins PHP de
+      la comunidad (restringidos en UISP Cloud) o RADIUS externo, y carece de soporte CFDI
+      México, inventario de tienda en mostrador y asistente conversacional con IA.
+
+43) REFERENCIA [33] (Proyecto de código abierto): HotspotBilling (I. Maksum), "PHPNuxBill: Open
+    Source PHP MikroTik Hotspot and PPPoE Billing System", GitHub, 2025.
+    URL oficial verificada: https://github.com/hotspotbilling/phpnuxbill
+    • Datos verificados en línea:
+      Sistema de código abierto en PHP 8.2+ y MySQL/MariaDB sin costo de licencia. Se conecta
+      mediante API MikroTik y FreeRADIUS para gestionar Hotspot (vouchers) y clientes PPPoE, con
+      avisos por WhatsApp y Telegram; orientado principalmente a prepago y fichas sin módulos
+      completos de tickets de soporte, inventario físico en mostrador, CFDI ni agente IA con RAG.
+
+• Nota adicional verificada sobre repositorios nacionales/regionales:
+  - Repositorio BUAP (2023): "Modelo de negocio para empresa proveedora de servicio de internet
+    inalámbrico", tesis de licenciatura, https://hdl.handle.net/20.500.12371/19196 (aborda
+    viabilidad de mercado y diseño de enlaces WISP con MikroTik sin desarrollo de software).
+  - Búsqueda en catálogo abierto de UTM (utm.mx): trabajos centrados en redes LAN, captura de
+    paquetes y enlaces inalámbricos sin plataformas integradas de gestión, cobranza e IA.
+
+
+----------------------------------------------------------------------------------------------------
+NOTA DE CONTROL SOBRE TEMAS 2.13 Y 2.14 (CONSERVACIÓN DEL TEXTO ORIGINAL DE REPORTE.DOCX)
+----------------------------------------------------------------------------------------------------
+Por instrucción expresa del autor, las secciones 2.13 (Estado del arte, Tabla III) y 2.14
+(Selección del stack tecnológico / Selección de tecnologías, Tablas IV, V y VI) se conservan tal
+como fueron planteadas desde el principio en REPORTE.docx (las fuentes de sistemas gestores de
+bases de datos, frameworks de backend y tecnologías de frontend ya se encuentran documentadas en
+las referencias [7], [8], [9], [15], [16] y [17] de esta bitácora).
+
+
+----------------------------------------------------------------------------------------------------
+TEMA 2.15: METODOLOGÍA DE DESARROLLO DE SOFTWARE
+----------------------------------------------------------------------------------------------------
+
+44) REFERENCIA [14] (ampliación de páginas verificadas): R. S. Pressman, "Ingeniería del
+    software: un enfoque práctico", 7.ª ed., Ciudad de México: McGraw-Hill Interamericana, 2010.
+    Archivo en carpeta: libros/referencias/[26] Pressman - Ingenieria del Software Un Enfoque Practico (7ma Edicion).pdf (810 páginas)
+
+    • Sobre modelos de proceso secuencial (cascada), incremental, prototipado evolutivo, modelo
+      en espiral y desarrollo ágil Scrum (Capítulos 2 y 3):
+      - Páginas del archivo PDF: 66, 67, 68, 69, 70, 71, 72 y 102 (páginas impresas 34, 35, 36,
+        37, 38, 39, 40 y 70)
+      - Fragmentos textuales exactos del libro:
+        * (p. 34 impresa / p. 66 PDF): "El modelo de la cascada, a veces llamado ciclo de vida
+          clásico, sugiere un enfoque sistemático y secuencial para el desarrollo del software,
+          que comienza con la especificación de los requerimientos por parte del cliente y avanza
+          a través de planeación, modelado, construcción y despliegue, para concluir con el apoyo
+          del software terminado... Es raro que los proyectos reales sigan el flujo secuencial
+          propuesto por el modelo... A menudo, es difícil para el cliente enunciar en forma
+          explícita todos los requerimientos."
+        * (p. 36 impresa / p. 68 PDF): "El modelo de proceso incremental se centra en que en
+          cada incremento se entrega un producto que ya opera. Los primeros incrementos son
+          versiones desnudas del producto final, pero proporcionan capacidad que sirve al usuario
+          y también le dan una plataforma de evaluación... El desarrollo incremental es útil en
+          particular cuando no se dispone de personal para la implementación completa del
+          proyecto en el plazo establecido por el negocio."
+        * (pp. 37-38 impresas / pp. 69-70 PDF): "El paradigma de hacer prototipos comienza con
+          comunicación... Se planea rápidamente una iteración para hacer el prototipo, y se lleva
+          a cabo el modelado (en forma de un 'diseño rápido')... Éste se entrega y es evaluado
+          por los participantes, que dan retroalimentación para mejorar los requerimientos...
+          Aunque algunos prototipos se construyen para ser 'desechables', otros son evolutivos;
+          es decir, poco a poco se transforman en el sistema real."
+        * (pp. 39-40 impresas / pp. 71-72 PDF): "Propuesto en primer lugar por Barry Boehm
+          [Boe88], el modelo espiral es un modelo evolutivo del proceso del software y se acopla
+          con la naturaleza iterativa de hacer prototipos con los aspectos controlados y
+          sistémicos del modelo de cascada... El modelo de desarrollo espiral es un generador de
+          modelo de proceso impulsado por el riesgo... El primer circuito alrededor de la
+          espiral da como resultado el desarrollo de una especificación del producto; las vueltas
+          sucesivas se usan para desarrollar un prototipo y, luego, versiones cada vez más
+          sofisticadas del software."
+        * (p. 70 impresa / p. 102 PDF): Sobre Scrum: "Retraso: lista de prioridades de los
+          requerimientos o características del proyecto que dan al cliente un valor del
+          negocio... Sprints: consiste en unidades de trabajo que se necesitan para alcanzar un
+          requerimiento definido en el retraso que debe ajustarse en una caja de tiempo
+          predefinida (lo común son 30 días)... Demostraciones preliminares: entregar el
+          incremento de software al cliente de modo que la funcionalidad que se haya
+          implementado pueda demostrarse al cliente y éste pueda evaluarla."
+
+45) REFERENCIA [34] (Artículo científico original): B. W. Boehm, "A Spiral Model of Software
+    Development and Enhancement", Computer, vol. 21, n.º 5, pp. 61-72, mayo de 1988,
+    doi: 10.1109/2.59.
+    • Contenido fundamentado:
+      Artículo seminal donde se formula el modelo de proceso en espiral guiado por el riesgo
+      (risk-driven approach), integrando ciclos iterativos de especificación, análisis de
+      alternativas y riesgos, prototipado, desarrollo, verificación y planificación de la
+      siguiente iteración.
+
+
+----------------------------------------------------------------------------------------------------
+CONSOLIDACIÓN FINAL APROBADA: 26 REFERENCIAS DEFINITIVAS EN FORMATO IEEE ([1] A [26])
+----------------------------------------------------------------------------------------------------
+Tras depurar las fuentes redundantes (AXELOS ITIL 4, Gómez Vieites sin OCR, Lewis et al.,
+ISO/IEC 25010 web y Boehm 1988 ya expuesto en Pressman) e incorporar las referencias verificadas
+para la pasarela WebSocket Baileys ([22]) y las cuatro plataformas comerciales del Estado del Arte
+([23] a [26]), el informe completo queda respaldado por 26 referencias verificadas en orden
+correlativo de aparición:
+
+[1]  A. S. Tanenbaum y D. J. Wetherall, Redes de computadoras, 5.ª ed. Ciudad de México, México:
+     Pearson Educación, 2012. (Temas 2.1, 2.3, 2.4)
+[2]  J. F. Kurose y K. W. Ross, Redes de computadoras: un enfoque descendente, 7.ª ed. Madrid,
+     España: Pearson Educación, 2017. (Temas 2.1, 2.3, 2.4)
+[3]  W. Stallings, Comunicaciones y redes de computadores, 7.ª ed. Madrid, España: Pearson
+     Prentice Hall, 2004. (Tema 2.1)
+[4]  Congreso General de los Estados Unidos Mexicanos, «Decreto por el que se expide la Ley en
+     Materia de Telecomunicaciones y Radiodifusión y se abroga la Ley Federal de Telecomunicaciones
+     y Radiodifusión», Diario Oficial de la Federación, Ciudad de México, México, 16 jul. 2025.
+     (Tema 2.2)
+[5]  MikroTik, MikroTik RouterOS Documentation. Riga, Letonia: MikroTik, 2026. [En línea].
+     Disponible en: https://help.mikrotik.com/docs/display/ROS/ (Temas 2.3, 2.4)
+[6]  Ł. Kostka, librouteros: Python implementation of MikroTik RouterOS API, v3.2.1, 2023. [En línea].
+     Disponible en: https://librouteros.readthedocs.io/ (Temas 2.4, 2.14)
+[7]  A. Silberschatz, H. F. Korth y S. Sudarshan, Fundamentos de bases de datos, 5.ª ed. Madrid,
+     España: McGraw-Hill Interamericana, 2006. (Temas 2.5, 2.14)
+[8]  R. Elmasri y S. B. Navathe, Fundamentos de sistemas de bases de datos, 5.ª ed. Madrid, España:
+     Pearson Addison Wesley, 2007. (Temas 2.5, 2.10, 2.14)
+[9]  The PostgreSQL Global Development Group, PostgreSQL 16 Documentation, 2024. [En línea].
+     Disponible en: https://www.postgresql.org/docs/16/ (Temas 2.5, 2.14)
+[10] D. Prior, F. Buttle y S. Maklan, Customer Relationship Management: Concepts, Applications and
+     Technologies, 5.ª ed. Londres, Reino Unido: Routledge, 2024. (Temas 2.6, 2.7)
+[11] L. J. Gitman, Principios de administración financiera, 11.ª ed. Ciudad de México, México:
+     Pearson Educación, 2007. (Temas 2.6, 2.8)
+[12] Cámara de Diputados del H. Congreso de la Unión, «Código Fiscal de la Federación (arts. 29 y
+     29-A)», Diario Oficial de la Federación, Ciudad de México, México, última reforma: 9 abr.
+     2026. (Tema 2.8)
+[13] R. S. Pressman, Ingeniería del software: un enfoque práctico, 7.ª ed. Ciudad de México, México:
+     McGraw-Hill Interamericana, 2010. (Temas 2.9, 2.12, 2.15 y Cap. III)
+[14] R. C. Martin, Arquitectura limpia: Guía para especialistas en la estructura y el diseño de
+     software. Madrid, España: Anaya Multimedia, 2018. (Temas 2.9, 2.14)
+[15] B. Lubanovic, FastAPI: Modern Python Web Development. Sebastopol, CA, EE. UU.: O'Reilly
+     Media, 2024. (Temas 2.9, 2.10, 2.14)
+[16] Meta Open Source, Documentación de React: La biblioteca para interfaces de usuario web y
+     nativas, 2024. [En línea]. Disponible en: https://es.react.dev/ (Temas 2.9, 2.14)
+[17] Docker Inc., Docker Documentation: Overview and Architecture, Docker Docs, 2024. [En línea].
+     Disponible en: https://docs.docker.com/ (Tema 2.9)
+[18] Congreso General de los Estados Unidos Mexicanos, «Ley Federal de Protección de Datos Personales
+     en Posesión de los Particulares», Diario Oficial de la Federación, Ciudad de México, México,
+     20 mar. 2025 (última reforma: 14 nov. 2025). (Tema 2.10)
+[19] E. Adamopoulou y L. Moussiades, «Chatbots: History, technology, and applications», Machine
+     Learning with Applications, vol. 2, art. n.º 100006, pp. 1–18, dic. 2020, doi:
+     10.1016/j.mlwa.2020.100006. (Tema 2.11)
+[20] OWASP Foundation, OWASP LLM and GenAI Security Solutions Reference Guide Q2/Q3'25, OWASP
+     GenAI Security Project, 2025. [En línea]. Disponible en: https://genai.owasp.org/ (Tema 2.11)
+[21] Meta Platforms, Inc., WhatsApp Cloud API Documentation: Webhooks and Architecture, Meta for
+     Developers, 2025. [En línea]. Disponible en: https://developers.facebook.com/docs/whatsapp/cloud-api/
+     (Tema 2.11)
+
+[22] WhiskeySockets, Baileys: Lightweight full-featured TypeScript/JavaScript WhatsApp Web API,
+     v6.7.9, GitHub, 2025. [En línea]. Disponible en: https://github.com/WhiskeySockets/Baileys
+     (Temas 2.11, 2.13)
+[23] Mikrowisp S.A.C., Sistema de gestión de clientes y facturación para proveedores de internet,
+     Mikrowisp, 2025. [En línea]. Disponible en: https://www.mikrowisp.net/ (Tema 2.13)
+[24] WispHub, Sistema de administración y facturación en la nube para WISP e ISP, WispHub, 2025.
+     [En línea]. Disponible en: https://wisphub.net/ (Tema 2.13)
+[25] Splynx, ISP Framework: Billing, Network Management and CRM for ISPs, Splynx, 2025. [En línea].
+     Disponible en: https://splynx.com/ (Tema 2.13)
+[26] Ubiquiti Inc., UISP Network and CRM Documentation, Ubiquiti Help Center, 2025. [En línea].
+     Disponible en: https://help.uisp.com/ (Tema 2.13)

@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="890" height="340" viewBox="0 0 890 340">
+  <style>
+  text { font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif; fill: #333333; }
+  .h-title { font-size: 13.5px; font-weight: 700; fill: #1f2937; }
+  .title { font-size: 11.5px; font-weight: 600; fill: #1f2937; }
+  .sub { font-size: 10.5px; fill: #333333; }
+  .small { font-size: 9.8px; fill: #4b5563; }
+  .italic { font-size: 9.8px; fill: #4b5563; font-style: italic; }
+  .mono { font-family: Consolas, 'Courier New', monospace; font-size: 10px; fill: #1f2937; }
+  .mono-sm { font-family: Consolas, 'Courier New', monospace; font-size: 9.3px; fill: #333333; }
+  .pk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .fk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .uk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+
+  /* Exact Mermaid default theme colors from DOCUMENTO_REQUISITOS_Y_DISENO.docx */
+  .box { fill: #ececff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-head { fill: #e0e0ff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-accent { fill: #ececff; stroke: #7c5cbd; stroke-width: 1.4; rx: 3; ry: 3; }
+  .box-warn { fill: #fff8dc; stroke: #b59b45; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-ok { fill: #ececff; stroke: #9370db; stroke-width: 1.35; rx: 3; ry: 3; }
+  .diamond { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .lane-bg { fill: #ffffff; stroke: #b8a9df; stroke-width: 1; }
+  .lane-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.15; }
+  .sys-bound { fill: #fafaff; stroke: #9370db; stroke-width: 1.3; rx: 5; ry: 5; }
+  .pkg-bound { fill: #fdfdff; stroke: #9370db; stroke-width: 1.15; stroke-dasharray: 5,3; rx: 4; ry: 4; }
+  .uc { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .solid { stroke: #333333; stroke-width: 1.2; fill: none; }
+  .assoc { stroke: #4b5563; stroke-width: 1.15; fill: none; }
+  .dashed { stroke: #4b5563; stroke-width: 1.15; stroke-dasharray: 5,3; fill: none; }
+  .lifeline { stroke: #9370db; stroke-width: 1.2; fill: none; }
+  .act-bar { fill: #ececff; stroke: #9370db; stroke-width: 1.1; }
+  .pill { fill: #ffffff; opacity: 0.95; }
+  .tbl-border { fill: #ffffff; stroke: #9370db; stroke-width: 1.25; rx: 2; ry: 2; }
+  .tbl-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .tbl-div { stroke: #c8bef0; stroke-width: 0.9; }
+</style>
+  <rect width="890" height="340" fill="#ffffff"/>
+  <text class="h-title" x="445" y="24" text-anchor="middle">Cronograma de Ejecución por Iteraciones — Residencia Profesional (16 Semanas)</text>
+  <rect class="tbl-border" x="20" y="34" width="847" height="276"/>
+  <rect class="tbl-hdr" x="20" y="34" width="847" height="24"/>
+  <text class="title" x="225" y="50" text-anchor="middle">Fase / Incremento Funcional del Sistema TSEE</text>
+  <line x1="435" y1="34" x2="435" y2="310" stroke="#9370db" stroke-width="1.2"/>
+  <rect x="435" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="448.5" y="51" text-anchor="middle">S1</text><rect x="462" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="475.5" y="51" text-anchor="middle">S2</text><rect x="489" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="502.5" y="51" text-anchor="middle">S3</text><rect x="516" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="529.5" y="51" text-anchor="middle">S4</text><rect x="543" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="556.5" y="51" text-anchor="middle">S5</text><rect x="570" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="583.5" y="51" text-anchor="middle">S6</text><rect x="597" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="610.5" y="51" text-anchor="middle">S7</text><rect x="624" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="637.5" y="51" text-anchor="middle">S8</text><rect x="651" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="664.5" y="51" text-anchor="middle">S9</text><rect x="678" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="691.5" y="51" text-anchor="middle">S10</text><rect x="705" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="718.5" y="51" text-anchor="middle">S11</text><rect x="732" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="745.5" y="51" text-anchor="middle">S12</text><rect x="759" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="772.5" y="51" text-anchor="middle">S13</text><rect x="786" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="799.5" y="51" text-anchor="middle">S14</text><rect x="813" y="58" width="27" height="252" fill="#f8fafc" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="826.5" y="51" text-anchor="middle">S15</text><rect x="840" y="58" width="27" height="252" fill="#ffffff" stroke="#e2e8f0" stroke-width="0.8"/><text class="mono-sm" x="853.5" y="51" text-anchor="middle">S16</text><line x1="20" y1="58" x2="867" y2="58" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="76">Iteración 0: Diagnóstico de red, levantamiento de requerimientos y reglas IFT</text><rect x="438" y="64" width="48" height="16" rx="3" ry="3" fill="#475569" opacity="0.88"/><line x1="20" y1="86" x2="867" y2="86" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="104">Iteración 1: Diseño de BD PostgreSQL (20 tablas en 3FN), Docker y RBAC JWT</text><rect x="465" y="92" width="75" height="16" rx="3" ry="3" fill="#334155" opacity="0.88"/><line x1="20" y1="114" x2="867" y2="114" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="132">Iteración 2: Padrón unificado de clientes, sectores, planes y mapa GPS Leaflet</text><rect x="519" y="120" width="75" height="16" rx="3" ry="3" fill="#1e293b" opacity="0.88"/><line x1="20" y1="142" x2="867" y2="142" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="160">Iteración 3: Caja y cobranza transaccional, recibos PDF (WeasyPrint) y corte fijo</text><rect x="573" y="148" width="102" height="16" rx="3" ry="3" fill="#334155" opacity="0.88"/><line x1="20" y1="170" x2="867" y2="170" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="188">Iteración 4: Integración API MikroTik RouterOS (colas simples, ARP y lista morosos)</text><rect x="627" y="176" width="102" height="16" rx="3" ry="3" fill="#1d4ed8" opacity="0.88"/><line x1="20" y1="198" x2="867" y2="198" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="216">Iteración 5: Órdenes de instalación, equipos con MACADDR y kardex de inventario</text><rect x="681" y="204" width="75" height="16" rx="3" ry="3" fill="#334155" opacity="0.88"/><line x1="20" y1="226" x2="867" y2="226" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="244">Iteración 6: Notificaciones WhatsApp (Evolution API) y cron nocturno APScheduler</text><rect x="735" y="232" width="75" height="16" rx="3" ry="3" fill="#1e293b" opacity="0.88"/><line x1="20" y1="254" x2="867" y2="254" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="272">Iteración 7: Sistema de tickets, Portal de Autoservicio y Agente IA (RAG + Tools)</text><rect x="762" y="260" width="75" height="16" rx="3" ry="3" fill="#4338ca" opacity="0.88"/><line x1="20" y1="282" x2="867" y2="282" stroke="#cbd5e1" stroke-width="0.9"/><text class="sub" x="28" y="300">Iteración 8: Pruebas integrales, migración del padrón Excel y puesta en marcha</text><rect x="816" y="288" width="48" height="16" rx="3" ry="3" fill="#15803d" opacity="0.88"/>
+</svg>

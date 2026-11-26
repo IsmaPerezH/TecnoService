@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440">
+  <style>
+  text { font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif; fill: #333333; }
+  .h-title { font-size: 13.5px; font-weight: 700; fill: #1f2937; }
+  .title { font-size: 11.5px; font-weight: 600; fill: #1f2937; }
+  .sub { font-size: 10.5px; fill: #333333; }
+  .small { font-size: 9.8px; fill: #4b5563; }
+  .italic { font-size: 9.8px; fill: #4b5563; font-style: italic; }
+  .mono { font-family: Consolas, 'Courier New', monospace; font-size: 10px; fill: #1f2937; }
+  .mono-sm { font-family: Consolas, 'Courier New', monospace; font-size: 9.3px; fill: #333333; }
+  .pk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .fk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .uk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+
+  /* Exact Mermaid default theme colors from DOCUMENTO_REQUISITOS_Y_DISENO.docx */
+  .box { fill: #ececff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-head { fill: #e0e0ff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-accent { fill: #ececff; stroke: #7c5cbd; stroke-width: 1.4; rx: 3; ry: 3; }
+  .box-warn { fill: #fff8dc; stroke: #b59b45; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-ok { fill: #ececff; stroke: #9370db; stroke-width: 1.35; rx: 3; ry: 3; }
+  .diamond { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .lane-bg { fill: #ffffff; stroke: #b8a9df; stroke-width: 1; }
+  .lane-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.15; }
+  .sys-bound { fill: #fafaff; stroke: #9370db; stroke-width: 1.3; rx: 5; ry: 5; }
+  .pkg-bound { fill: #fdfdff; stroke: #9370db; stroke-width: 1.15; stroke-dasharray: 5,3; rx: 4; ry: 4; }
+  .uc { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .solid { stroke: #333333; stroke-width: 1.2; fill: none; }
+  .assoc { stroke: #4b5563; stroke-width: 1.15; fill: none; }
+  .dashed { stroke: #4b5563; stroke-width: 1.15; stroke-dasharray: 5,3; fill: none; }
+  .lifeline { stroke: #9370db; stroke-width: 1.2; fill: none; }
+  .act-bar { fill: #ececff; stroke: #9370db; stroke-width: 1.1; }
+  .pill { fill: #ffffff; opacity: 0.95; }
+  .tbl-border { fill: #ffffff; stroke: #9370db; stroke-width: 1.25; rx: 2; ry: 2; }
+  .tbl-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .tbl-div { stroke: #c8bef0; stroke-width: 0.9; }
+</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="open-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9370db" stroke-width="1.4"/>
+    </marker>
+    <marker id="crows-many" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 6 L 11 1 M 0 6 L 11 6 M 0 6 L 11 11 M 0 2 L 0 10" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+    <marker id="crows-one" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 4 1 L 4 11 M 8 1 L 8 11" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" fill="#ffffff"/>
+  <text class="h-title" x="480" y="22" text-anchor="middle">Diagrama de Funciones Cruzadas — Evaluación Nocturna, Tolerancia de 5 Días y Suspensión Automática</text>
+
+  <g>
+    <rect class="lane-bg" x="20" y="36" width="920" height="92"/>
+    <rect class="lane-hdr" x="20" y="36" width="140" height="92"/>
+    <text class="title" x="90" y="78" text-anchor="middle">APScheduler</text>
+    <text class="small" x="90" y="94" text-anchor="middle">(Tarea Cron 00:05 h)</text>
+
+    <rect class="lane-bg" x="20" y="128" width="920" height="104"/>
+    <rect class="lane-hdr" x="20" y="128" width="140" height="104"/>
+    <text class="title" x="90" y="176" text-anchor="middle">PostgreSQL 16</text>
+    <text class="small" x="90" y="192" text-anchor="middle">(CLIENTES / PAGOS)</text>
+
+    <rect class="lane-bg" x="20" y="232" width="920" height="96"/>
+    <rect class="lane-hdr" x="20" y="232" width="140" height="96"/>
+    <text class="title" x="90" y="276" text-anchor="middle">Evolution API</text>
+    <text class="small" x="90" y="292" text-anchor="middle">(Avisos WhatsApp)</text>
+
+    <rect class="lane-bg" x="20" y="328" width="920" height="92"/>
+    <rect class="lane-hdr" x="20" y="328" width="140" height="92"/>
+    <text class="title" x="90" y="370" text-anchor="middle">MikroTik RouterOS</text>
+    <text class="small" x="90" y="386" text-anchor="middle">(Cortafuegos Capa 3)</text>
+  </g>
+
+  <rect class="box-head" x="180" y="58" width="150" height="48"/>
+  <text class="title" x="255" y="78" text-anchor="middle">1. Disparo nocturno</text>
+  <text class="small" x="255" y="94" text-anchor="middle">Evalúa cartera activa</text>
+
+  <rect class="box" x="180" y="154" width="150" height="52"/>
+  <text class="title" x="255" y="174" text-anchor="middle">2. Consulta vencidos</text>
+  <text class="small" x="255" y="190" text-anchor="middle">Compara dia_corte vs fecha</text>
+
+  <polygon class="diamond" points="425,146 495,180 425,214 355,180"/>
+  <text class="small" x="425" y="176" text-anchor="middle">Días tras</text>
+  <text class="small" x="425" y="188" text-anchor="middle">vencimiento</text>
+
+  <rect class="box-warn" x="530" y="150" width="180" height="56"/>
+  <text class="title" x="620" y="170" text-anchor="middle">3a. Ventana de Gracia</text>
+  <text class="small" x="620" y="186" text-anchor="middle">Día 1 a 5: Estado en tolerancia</text>
+  <text class="small" x="620" y="199" text-anchor="middle">(Sin corte de navegación)</text>
+
+  <rect class="box" x="530" y="254" width="180" height="50"/>
+  <text class="title" x="620" y="274" text-anchor="middle">4a. Notificación preventiva</text>
+  <text class="small" x="620" y="290" text-anchor="middle">Día 0 y aviso 48h antes de corte</text>
+
+  <rect class="box-accent" x="745" y="150" width="175" height="56"/>
+  <text class="title" x="832" y="170" text-anchor="middle">3b. Excede 5 días (&gt;5)</text>
+  <text class="small" x="832" y="186" text-anchor="middle">Cambia estado a 'suspendido'</text>
+  <text class="small" x="832" y="199" text-anchor="middle">Conserva dia_corte original</text>
+
+  <rect class="box" x="745" y="348" width="175" height="52"/>
+  <text class="title" x="832" y="368" text-anchor="middle">4b. Corte en RouterOS</text>
+  <text class="mono-sm" x="832" y="384" text-anchor="middle">/ip/firewall/address-list</text>
+  <text class="mono-sm" x="832" y="395" text-anchor="middle">add list=morosos address=IP</text>
+
+  <rect class="box" x="745" y="254" width="175" height="50"/>
+  <text class="title" x="832" y="274" text-anchor="middle">5b. Aviso de suspensión</text>
+  <text class="small" x="832" y="290" text-anchor="middle">Informa saldo y reconexión</text>
+
+  <line class="solid" x1="255" y1="106" x2="255" y2="154" marker-end="url(#arrow)"/>
+  <line class="solid" x1="330" y1="180" x2="355" y2="180" marker-end="url(#arrow)"/>
+  <line class="solid" x1="495" y1="180" x2="530" y2="180" marker-end="url(#arrow)"/>
+  <text class="small" x="512" y="172" text-anchor="middle">1..5</text>
+  <line class="solid" x1="620" y1="206" x2="620" y2="254" marker-end="url(#arrow)"/>
+  <path class="solid" d="M 425 146 L 425 136 L 832 136 L 832 150" marker-end="url(#arrow)"/>
+  <text class="small" x="630" y="132" text-anchor="middle">&gt; 5 días naturales (Día 6 sin pago)</text>
+  <path class="solid" d="M 920 178 L 932 178 L 932 374 L 920 374" marker-end="url(#arrow)"/>
+  <line class="solid" x1="832" y1="348" x2="832" y2="304" marker-end="url(#arrow)"/>
+</svg>

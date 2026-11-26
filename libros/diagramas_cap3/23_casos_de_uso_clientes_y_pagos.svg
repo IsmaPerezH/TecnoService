@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520">
+  <style>
+  text { font-family: 'Trebuchet MS', 'Segoe UI', Arial, sans-serif; fill: #333333; }
+  .h-title { font-size: 13.5px; font-weight: 700; fill: #1f2937; }
+  .title { font-size: 11.5px; font-weight: 600; fill: #1f2937; }
+  .sub { font-size: 10.5px; fill: #333333; }
+  .small { font-size: 9.8px; fill: #4b5563; }
+  .italic { font-size: 9.8px; fill: #4b5563; font-style: italic; }
+  .mono { font-family: Consolas, 'Courier New', monospace; font-size: 10px; fill: #1f2937; }
+  .mono-sm { font-family: Consolas, 'Courier New', monospace; font-size: 9.3px; fill: #333333; }
+  .pk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .fk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+  .uk { font-family: Consolas, monospace; font-size: 9.5px; font-weight: 700; fill: #333333; }
+
+  /* Exact Mermaid default theme colors from DOCUMENTO_REQUISITOS_Y_DISENO.docx */
+  .box { fill: #ececff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-head { fill: #e0e0ff; stroke: #9370db; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-accent { fill: #ececff; stroke: #7c5cbd; stroke-width: 1.4; rx: 3; ry: 3; }
+  .box-warn { fill: #fff8dc; stroke: #b59b45; stroke-width: 1.25; rx: 3; ry: 3; }
+  .box-ok { fill: #ececff; stroke: #9370db; stroke-width: 1.35; rx: 3; ry: 3; }
+  .diamond { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .lane-bg { fill: #ffffff; stroke: #b8a9df; stroke-width: 1; }
+  .lane-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.15; }
+  .sys-bound { fill: #fafaff; stroke: #9370db; stroke-width: 1.3; rx: 5; ry: 5; }
+  .pkg-bound { fill: #fdfdff; stroke: #9370db; stroke-width: 1.15; stroke-dasharray: 5,3; rx: 4; ry: 4; }
+  .uc { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .solid { stroke: #333333; stroke-width: 1.2; fill: none; }
+  .assoc { stroke: #4b5563; stroke-width: 1.15; fill: none; }
+  .dashed { stroke: #4b5563; stroke-width: 1.15; stroke-dasharray: 5,3; fill: none; }
+  .lifeline { stroke: #9370db; stroke-width: 1.2; fill: none; }
+  .act-bar { fill: #ececff; stroke: #9370db; stroke-width: 1.1; }
+  .pill { fill: #ffffff; opacity: 0.95; }
+  .tbl-border { fill: #ffffff; stroke: #9370db; stroke-width: 1.25; rx: 2; ry: 2; }
+  .tbl-hdr { fill: #ececff; stroke: #9370db; stroke-width: 1.25; }
+  .tbl-div { stroke: #c8bef0; stroke-width: 0.9; }
+</style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155"/>
+    </marker>
+    <marker id="open-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#9370db" stroke-width="1.4"/>
+    </marker>
+    <marker id="crows-many" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 0 6 L 11 1 M 0 6 L 11 6 M 0 6 L 11 11 M 0 2 L 0 10" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+    <marker id="crows-one" viewBox="0 0 12 12" refX="10" refY="6" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 4 1 L 4 11 M 8 1 L 8 11" fill="none" stroke="#9370db" stroke-width="1.3"/>
+    </marker>
+  </defs>
+
+  <rect width="960" height="520" fill="#ffffff"/>
+  <text class="h-title" x="480" y="22" text-anchor="middle">Casos de Uso Detallados — Subsistemas de Gestión de Clientes (MOD-01) y Cobranza (MOD-02)</text>
+
+  <!-- Paquete MOD-01 -->
+  <rect class="pkg-bound" x="175" y="38" width="325" height="462"/>
+  <text class="title" x="337" y="56" text-anchor="middle">Paquete MOD-01: Gestión de Clientes</text>
+
+  <!-- Operativos (arriba) -->
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="92" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="88" text-anchor="middle" font-weight="700">CU-01</text>
+          <text class="sub" x="337" y="101" text-anchor="middle">Registrar Nuevo Cliente</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="144" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="140" text-anchor="middle" font-weight="700">CU-02</text>
+          <text class="sub" x="337" y="153" text-anchor="middle">Consultar y Filtrar Padrón</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="196" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="192" text-anchor="middle" font-weight="700">CU-03</text>
+          <text class="sub" x="337" y="205" text-anchor="middle">Editar Datos y Coordenadas GPS</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="248" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="244" text-anchor="middle" font-weight="700">CU-08</text>
+          <text class="sub" x="337" y="257" text-anchor="middle">Visualizar Mapa GPS (Leaflet)</text>
+        </g>
+  <!-- Superusuario (abajo) -->
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="310" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="306" text-anchor="middle" font-weight="700">CU-04</text>
+          <text class="sub" x="337" y="319" text-anchor="middle">Cambiar Estado del Servicio</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="362" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="358" text-anchor="middle" font-weight="700">CU-05</text>
+          <text class="sub" x="337" y="371" text-anchor="middle">Dar de Baja (Soft-Delete)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="414" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="410" text-anchor="middle" font-weight="700">CU-06</text>
+          <text class="sub" x="337" y="423" text-anchor="middle">Gestionar Planes de Internet IFT</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="337" cy="466" rx="138" ry="21"/>
+          <text class="mono-sm" x="337" y="462" text-anchor="middle" font-weight="700">CU-07</text>
+          <text class="sub" x="337" y="475" text-anchor="middle">Gestionar Sectores y Nodos</text>
+        </g>
+
+  <!-- Paquete MOD-02 -->
+  <rect class="pkg-bound" x="520" y="38" width="305" height="462"/>
+  <text class="title" x="672" y="56" text-anchor="middle">Paquete MOD-02: Pagos y Cobranza</text>
+
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="102" rx="136" ry="24"/>
+          <text class="mono-sm" x="672" y="93" text-anchor="middle" font-weight="700">CU-09</text>
+          <text class="sub" x="672" y="105" text-anchor="middle">Registrar Pago de Mensualidad</text>
+          <text class="sub" x="672" y="117" text-anchor="middle">(Bloqueo FOR UPDATE)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="174" rx="136" ry="22"/>
+          <text class="mono-sm" x="672" y="170" text-anchor="middle" font-weight="700">CU-10</text>
+          <text class="sub" x="672" y="183" text-anchor="middle">Emitir Recibo PDF (80mm / Carta)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="242" rx="136" ry="22"/>
+          <text class="mono-sm" x="672" y="238" text-anchor="middle" font-weight="700">CU-11</text>
+          <text class="sub" x="672" y="251" text-anchor="middle">Consultar Historial de Pagos</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="310" rx="136" ry="22"/>
+          <text class="mono-sm" x="672" y="306" text-anchor="middle" font-weight="700">CU-13</text>
+          <text class="sub" x="672" y="319" text-anchor="middle">Exportar Corte de Caja (Excel/PDF)</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="378" rx="136" ry="22"/>
+          <text class="mono-sm" x="672" y="374" text-anchor="middle" font-weight="700">CU-14</text>
+          <text class="sub" x="672" y="387" text-anchor="middle">Consultar Clientes con Adeudo</text>
+        </g>
+  
+        <g>
+          <ellipse class="uc" cx="672" cy="454" rx="136" ry="22"/>
+          <text class="mono-sm" x="672" y="450" text-anchor="middle" font-weight="700">CU-12</text>
+          <text class="sub" x="672" y="463" text-anchor="middle">Cancelar Pago con Motivo Forense</text>
+        </g>
+
+  <!-- Actores: Admin Operativo arriba-izquierda y derecha, Superusuario abajo-izquierda -->
+  
+    <g>
+      <circle cx="78" cy="147" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="154.5" x2="78" y2="175" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="65" y1="162" x2="91" y2="162" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="175" x2="68" y2="190" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="175" x2="88" y2="190" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="78" y="204" text-anchor="middle">Admin Operativo</text>
+    <text class="small" x="78" y="216" text-anchor="middle">(Ventanilla / Padrón)</text></g>
+  
+    <g>
+      <circle cx="78" cy="367" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="374.5" x2="78" y2="395" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="65" y1="382" x2="91" y2="382" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="395" x2="68" y2="410" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="78" y1="395" x2="88" y2="410" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="78" y="424" text-anchor="middle">Superusuario</text>
+    <text class="small" x="78" y="436" text-anchor="middle">(Admin General)</text></g>
+  
+    <g>
+      <circle cx="892" cy="222" r="7.5" fill="#ececff" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="892" y1="229.5" x2="892" y2="250" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="879" y1="237" x2="905" y2="237" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="892" y1="250" x2="882" y2="265" stroke="#9370db" stroke-width="1.4"/>
+      <line x1="892" y1="250" x2="902" y2="265" stroke="#9370db" stroke-width="1.4"/>
+      <text class="title" x="892" y="279" text-anchor="middle">Admin Operativo</text>
+    <text class="small" x="892" y="291" text-anchor="middle">(Cajero Cobranza)</text></g>
+
+  <!-- Herencia Superusuario -> Admin Operativo -->
+  <line class="solid" x1="78" y1="355" x2="78" y2="230" marker-end="url(#open-arrow)"/>
+  
+    <rect x="34.0" y="284" width="88" height="15" rx="2" ry="2" fill="#ffffff" opacity="0.96"/>
+    <text class="italic" x="78" y="295" text-anchor="middle">Hereda permisos</text>
+    
+
+  <!-- Asociaciones limpias MOD-01 -->
+  <line class="assoc" x1="115" y1="150" x2="199" y2="92"/>
+  <line class="assoc" x1="115" y1="158" x2="199" y2="144"/>
+  <line class="assoc" x1="115" y1="168" x2="199" y2="196"/>
+  <line class="assoc" x1="115" y1="178" x2="199" y2="248"/>
+
+  <line class="assoc" x1="115" y1="370" x2="199" y2="310"/>
+  <line class="assoc" x1="115" y1="380" x2="199" y2="362"/>
+  <line class="assoc" x1="115" y1="390" x2="199" y2="414"/>
+  <line class="assoc" x1="115" y1="400" x2="199" y2="466"/>
+  <path class="assoc" d="M 115 412 L 155 412 L 155 490 L 510 490 L 510 454 L 536 454"/>
+
+  <!-- Asociaciones limpias MOD-02 desde Cajero derecha -->
+  <line class="assoc" x1="855" y1="224" x2="808" y2="102"/>
+  <line class="assoc" x1="855" y1="234" x2="808" y2="242"/>
+  <line class="assoc" x1="855" y1="244" x2="808" y2="310"/>
+  <line class="assoc" x1="855" y1="254" x2="808" y2="378"/>
+
+  <!-- <<include>> CU-09 -> CU-10 -->
+  <line class="dashed" x1="672" y1="126" x2="672" y2="152" marker-end="url(#open-arrow)"/>
+  <text class="italic" x="716" y="143">&lt;&lt;include&gt;&gt;</text>
+</svg>

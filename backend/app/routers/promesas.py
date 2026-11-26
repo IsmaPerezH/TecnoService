@@ -1,0 +1,69 @@
+from typing import List
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, desc
+
+from app.database import get_db
+from app.core.dependencies import CurrentUser, CobranzaUser
+from app.models.promesas import PromesaPago, EstadoPromesaEnum
+from app.models.clientes import Cliente
+from app.schemas.promesas import PromesaPagoCreate, PromesaPagoRead, PromesaPagoRespuesta
+from app.services.promesa_service import otorgar_promesa_pago
+
+router = APIRouter(prefix="/promesas-pago", tags=["Promesas de Pago"])
+
+
+@router.post("", response_model=PromesaPagoRespuesta, status_code=status.HTTP_201_CREATED)
+async def crear_promesa_pago(
+    payload: PromesaPagoCreate,
+    current_user: CobranzaUser,
+    db: AsyncSession = Depends(get_db),
+) -> PromesaPagoRespuesta:
+    cliente = await db.get(Cliente, payload.cliente_id)
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+
+    promesa = await otorgar_promesa_pago(
+        db=db,
+        cliente_id=payload.cliente_id,
+        horas_prorroga=payload.horas_prorroga,
+        otorgado_por_usuario=current_user,
+        notas=payload.notas,
+    )
+
+    limite_txt = promesa.fecha_limite.strftime("%d/%m/%Y a las %H:%M hrs")
+    return PromesaPagoRespuesta(
+        mensaje=f"Promesa de {promesa.horas_prorroga}h otorgada exitosamente. Servicio reactivado.",
+        promesa=PromesaPagoRead.model_validate(promesa),
+        servicio_reactivado=True,
+        cliente_nombre=cliente.nombre_completo,
+        fecha_limite_txt=limite_txt,
+    )
+
+
+@router.get("/cliente/{cliente_id}", response_model=List[PromesaPagoRead])
+async def listar_promesas_cliente(
+    cliente_id: int,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> List[PromesaPagoRead]:
+    res = await db.execute(
+        select(PromesaPago).where(PromesaPago.cliente_id == cliente_id).order_by(desc(PromesaPago.creado_en))
+    )
+    return [PromesaPagoRead.model_validate(p) for p in res.scalars().all()]
+
+
+@router.get("/cliente/{cliente_id}/activa", response_model=PromesaPagoRead | None)
+async def obtener_promesa_activa(
+    cliente_id: int,
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> PromesaPagoRead | None:
+    res = await db.execute(
+        select(PromesaPago).where(
+            PromesaPago.cliente_id == cliente_id,
+            PromesaPago.estado == EstadoPromesaEnum.activa.value,
+        )
+    )
+    activa = res.scalar_one_or_none()
+    return PromesaPagoRead.model_validate(activa) if activa else None

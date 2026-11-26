@@ -1,0 +1,445 @@
+from datetime import date, datetime, timedelta, timezone
+from typing import List, Optional
+from decimal import Decimal
+from fastapi import APIRouter, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select, func, case, and_, or_, not_, exists
+from pydantic import BaseModel
+
+from app.database import get_db
+from app.core.dependencies import CurrentUser, RolIdEnum
+from app.models.clientes import Cliente, Pago, EstadoClienteEnum, EstadoPagoEnum, Sector
+from app.models.promesas import PromesaPago, EstadoPromesaEnum
+from app.models.inventario import Venta, EstadoVentaEnum
+from app.models.monitoreo import SectorIncidente
+from app.models.tickets import Ticket, EstadoTicketEnum
+from app.config import settings
+
+router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+
+DIAS_SERIE = 14
+PRIORIDADES_ORDEN = ["critica", "alta", "media", "baja"]
+
+
+class ClienteAtencionPrioritaria(BaseModel):
+    id: int
+    nombre_completo: str
+    telefono: Optional[str] = None
+    direccion: Optional[str] = None
+    ip_asignada: Optional[str] = None
+    fecha_vencimiento: Optional[date] = None
+    dia_pago: Optional[int] = None
+    precio_contratado: Decimal
+    dias_vencido: int
+    dias_restantes_gracia: int
+    estado: str
+
+
+class ResumenDashboard(BaseModel):
+    ingresos_mes_total: float
+    ingresos_mes_internet: float
+    ingresos_mes_ventas: float
+    ingresos_hoy_total: float
+    ingresos_hoy_internet: float
+    ingresos_hoy_ventas: float
+    total_pagos_mes: int
+    total_ventas_mes: int
+    metodos_pago_mes: dict
+    total_clientes: int
+    clientes_al_corriente: int
+    clientes_en_gracia: int
+    clientes_suspendidos: int
+    porcentaje_al_corriente: int
+    total_sectores: int
+    sectores_operativos: int
+    sectores_caidos: int
+    disponibilidad_red: float
+    clientes_en_gracia_lista: List[ClienteAtencionPrioritaria]
+
+
+class PuntoIngreso(BaseModel):
+    fecha: date
+    internet: float
+    tienda: float
+    total: float
+
+
+class SectorCaidoDetalle(BaseModel):
+    sector_id: int
+    sector: str
+    clientes_afectados: int
+    minutos: int
+    iniciado_en: datetime
+
+
+class PrioridadConteo(BaseModel):
+    prioridad: str
+    abiertos: int
+
+
+class UltimoPagoItem(BaseModel):
+    id: int
+    folio: str
+    monto: float
+    metodo_pago: str
+    fecha_pago: date
+    creado_en: datetime
+    cliente_id: int
+    cliente_nombre: str
+
+
+class UltimoTicketItem(BaseModel):
+    id: int
+    asunto: str
+    prioridad: str
+    estado: str
+    creado_en: datetime
+    cliente_id: int
+    cliente_nombre: str
+
+
+class ResumenOperativo(BaseModel):
+    ingresos_serie: List[PuntoIngreso]
+    sectores_caidos_detalle: List[SectorCaidoDetalle]
+    incidentes_abiertos: int
+    incidentes_30d: int
+    mttr_minutos_30d: Optional[float]
+    tickets_abiertos_por_prioridad: List[PrioridadConteo]
+    tickets_abiertos_total: int
+    ultimos_pagos: List[UltimoPagoItem] = []
+    ultimos_tickets: List[UltimoTicketItem] = []
+
+
+def construir_serie_diaria(
+    hoy: date,
+    dias: int,
+    ingresos_internet: dict,
+    ingresos_tienda: dict,
+) -> List[dict]:
+    serie: List[dict] = []
+    for i in range(dias - 1, -1, -1):
+        dia = hoy - timedelta(days=i)
+        internet = float(ingresos_internet.get(dia, 0.0))
+        tienda = float(ingresos_tienda.get(dia, 0.0))
+        serie.append({
+            "fecha": dia,
+            "internet": round(internet, 2),
+            "tienda": round(tienda, 2),
+            "total": round(internet + tienda, 2),
+        })
+    return serie
+
+
+@router.get("/resumen", response_model=ResumenDashboard)
+async def obtener_resumen_dashboard(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> ResumenDashboard:
+    hoy = date.today()
+    inicio_mes = hoy.replace(day=1)
+
+    res_pagos_mes = await db.execute(
+        select(func.coalesce(func.sum(Pago.monto), 0), func.count(Pago.id)).where(
+            Pago.fecha_pago >= inicio_mes, Pago.estado == EstadoPagoEnum.activo
+        )
+    )
+    ingresos_mes_internet_val, total_pagos_mes_val = res_pagos_mes.first()
+
+    res_ventas_mes = await db.execute(
+        select(func.coalesce(func.sum(Venta.total), 0), func.count(Venta.id)).where(
+            Venta.fecha_venta >= inicio_mes, Venta.estado == EstadoVentaEnum.activa
+        )
+    )
+    ingresos_mes_ventas_val, total_ventas_mes_val = res_ventas_mes.first()
+
+    ingresos_hoy_internet_val = (await db.execute(
+        select(func.coalesce(func.sum(Pago.monto), 0)).where(
+            Pago.fecha_pago == hoy, Pago.estado == EstadoPagoEnum.activo
+        )
+    )).scalar() or 0
+
+    ingresos_hoy_ventas_val = (await db.execute(
+        select(func.coalesce(func.sum(Venta.total), 0)).where(
+            Venta.fecha_venta == hoy, Venta.estado == EstadoVentaEnum.activa
+        )
+    )).scalar() or 0
+
+    metodos_map = {"efectivo": 0.0, "transferencia": 0.0, "tarjeta": 0.0}
+    res_metodos_pagos = await db.execute(
+        select(Pago.metodo_pago, func.coalesce(func.sum(Pago.monto), 0))
+        .where(Pago.fecha_pago >= inicio_mes, Pago.estado == EstadoPagoEnum.activo)
+        .group_by(Pago.metodo_pago)
+    )
+    for m, monto in res_metodos_pagos.all():
+        met_str = m.value if hasattr(m, "value") else str(m)
+        metodos_map[met_str] = metodos_map.get(met_str, 0.0) + float(monto)
+
+    res_metodos_ventas = await db.execute(
+        select(Venta.metodo_pago, func.coalesce(func.sum(Venta.total), 0))
+        .where(Venta.fecha_venta >= inicio_mes, Venta.estado == EstadoVentaEnum.activa)
+        .group_by(Venta.metodo_pago)
+    )
+    for m, monto in res_metodos_ventas.all():
+        met_str = m.value if hasattr(m, "value") else str(m)
+        metodos_map[met_str] = metodos_map.get(met_str, 0.0) + float(monto)
+
+    dias_gracia = settings.DIAS_GRACIA
+    fecha_corte_gracia = hoy - timedelta(days=dias_gracia)
+    ahora_utc = datetime.now(timezone.utc)
+
+    base_clientes = and_(
+        Cliente.estado != EstadoClienteEnum.cancelado,
+        Cliente.tipo_cliente_id != 3,
+        Cliente.plan_id.isnot(None),
+    )
+    es_bueno_sql = func.lower(func.coalesce(Cliente.clasificacion_cliente, "")) == "bueno"
+    tiene_promesa_sql = exists(
+        select(PromesaPago.id).where(
+            PromesaPago.cliente_id == Cliente.id,
+            PromesaPago.estado == EstadoPromesaEnum.activa.value,
+            PromesaPago.fecha_limite >= ahora_utc,
+        )
+    )
+    cond_al_corriente = and_(
+        Cliente.estado != EstadoClienteEnum.suspendido,
+        or_(Cliente.fecha_vencimiento.is_(None), Cliente.fecha_vencimiento >= hoy),
+    )
+    cond_en_gracia = and_(
+        Cliente.estado != EstadoClienteEnum.suspendido,
+        Cliente.fecha_vencimiento.isnot(None),
+        Cliente.fecha_vencimiento < hoy,
+        or_(
+            es_bueno_sql,
+            tiene_promesa_sql,
+            and_(
+                func.coalesce(Cliente.modalidad_cobro, "mensual") != "diario",
+                Cliente.fecha_vencimiento >= fecha_corte_gracia,
+            ),
+        ),
+    )
+
+    res_conteos = await db.execute(
+        select(
+            func.count(Cliente.id).label("total"),
+            func.coalesce(func.sum(case((cond_al_corriente, 1), else_=0)), 0).label("al_corriente"),
+            func.coalesce(func.sum(case((cond_en_gracia, 1), else_=0)), 0).label("en_gracia"),
+        ).where(base_clientes)
+    )
+    fila_conteo = res_conteos.first()
+    total_clientes_val = int(fila_conteo.total or 0) if fila_conteo else 0
+    al_corriente_val = int(fila_conteo.al_corriente or 0) if fila_conteo else 0
+    en_gracia_val = int(fila_conteo.en_gracia or 0) if fila_conteo else 0
+    suspendidos_val = max(0, total_clientes_val - al_corriente_val - en_gracia_val)
+
+    res_gracia_cli = await db.execute(
+        select(Cliente)
+        .where(base_clientes, cond_en_gracia)
+        .order_by(Cliente.fecha_vencimiento.asc(), Cliente.id.asc())
+        .limit(50)
+    )
+    lista_prioritaria = []
+    for c in res_gracia_cli.scalars().all():
+        dias_v = (hoy - c.fecha_vencimiento).days if c.fecha_vencimiento else 0
+        es_bueno = (getattr(c, "clasificacion_cliente", None) or "").lower() == "bueno"
+        restantes = max(0, dias_gracia - dias_v) if not es_bueno else 0
+        lista_prioritaria.append(
+            ClienteAtencionPrioritaria(
+                id=c.id,
+                nombre_completo=c.nombre_completo,
+                telefono=c.telefono,
+                direccion=c.direccion,
+                ip_asignada=str(c.ip_asignada) if c.ip_asignada else None,
+                fecha_vencimiento=c.fecha_vencimiento,
+                dia_pago=c.dia_pago,
+                precio_contratado=c.precio_contratado or Decimal("350.00"),
+                dias_vencido=dias_v,
+                dias_restantes_gracia=restantes,
+                estado=c.estado.value if hasattr(c.estado, "value") else str(c.estado),
+            )
+        )
+
+    lista_prioritaria.sort(key=lambda x: x.dias_restantes_gracia)
+    pct_corriente = round((al_corriente_val / total_clientes_val) * 100) if total_clientes_val > 0 else 0
+
+    total_sectores = 0
+    sectores_operativos = 0
+    sectores_caidos = 0
+    disponibilidad = 100.0
+
+    try:
+        total_sectores = (await db.execute(select(func.count(Sector.id)).where(Sector.activo == True))).scalar() or 0
+        res_inc = await db.execute(
+            select(func.count(func.distinct(SectorIncidente.sector_id))).where(SectorIncidente.estado_falla == "abierto")
+        )
+        sectores_caidos = min(res_inc.scalar() or 0, total_sectores)
+        sectores_operativos = max(total_sectores - sectores_caidos, 0)
+        disponibilidad = round((1 - (sectores_caidos / total_sectores)) * 100, 1) if total_sectores > 0 else 100.0
+    except Exception:
+        pass
+
+    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+
+    return ResumenDashboard(
+        ingresos_mes_total=round(float(ingresos_mes_internet_val) + float(ingresos_mes_ventas_val), 2) if ver_finanzas else 0.0,
+        ingresos_mes_internet=round(float(ingresos_mes_internet_val), 2) if ver_finanzas else 0.0,
+        ingresos_mes_ventas=round(float(ingresos_mes_ventas_val), 2) if ver_finanzas else 0.0,
+        ingresos_hoy_total=round(float(ingresos_hoy_internet_val) + float(ingresos_hoy_ventas_val), 2) if ver_finanzas else 0.0,
+        ingresos_hoy_internet=round(float(ingresos_hoy_internet_val), 2) if ver_finanzas else 0.0,
+        ingresos_hoy_ventas=round(float(ingresos_hoy_ventas_val), 2) if ver_finanzas else 0.0,
+        total_pagos_mes=int(total_pagos_mes_val) if ver_finanzas else 0,
+        total_ventas_mes=int(total_ventas_mes_val) if ver_finanzas else 0,
+        metodos_pago_mes=metodos_map if ver_finanzas else {"efectivo": 0.0, "transferencia": 0.0, "tarjeta": 0.0, "otro": 0.0},
+        total_clientes=total_clientes_val,
+        clientes_al_corriente=al_corriente_val,
+        clientes_en_gracia=en_gracia_val,
+        clientes_suspendidos=suspendidos_val,
+        porcentaje_al_corriente=pct_corriente,
+        total_sectores=total_sectores,
+        sectores_operativos=sectores_operativos,
+        sectores_caidos=sectores_caidos,
+        disponibilidad_red=disponibilidad,
+        clientes_en_gracia_lista=lista_prioritaria[:15],
+    )
+
+
+@router.get("/operativo", response_model=ResumenOperativo)
+async def obtener_resumen_operativo(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+) -> ResumenOperativo:
+    hoy = date.today()
+    desde = hoy - timedelta(days=DIAS_SERIE - 1)
+
+    q_pagos = (
+        select(Pago.fecha_pago, func.coalesce(func.sum(Pago.monto), 0))
+        .where(Pago.fecha_pago >= desde, Pago.estado == EstadoPagoEnum.activo)
+        .group_by(Pago.fecha_pago)
+    )
+    ingresos_internet = {f: float(m) for f, m in (await db.execute(q_pagos)).all()}
+
+    q_ventas = (
+        select(Venta.fecha_venta, func.coalesce(func.sum(Venta.total), 0))
+        .where(Venta.fecha_venta >= desde, Venta.estado == EstadoVentaEnum.activa)
+        .group_by(Venta.fecha_venta)
+    )
+    ingresos_tienda = {f: float(m) for f, m in (await db.execute(q_ventas)).all()}
+
+    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+    serie = (
+        construir_serie_diaria(hoy, DIAS_SERIE, ingresos_internet, ingresos_tienda)
+        if ver_finanzas
+        else construir_serie_diaria(hoy, DIAS_SERIE, {}, {})
+    )
+
+    ahora = datetime.now(timezone.utc)
+    q_incid = (
+        select(SectorIncidente, Sector.nombre)
+        .join(Sector, Sector.id == SectorIncidente.sector_id)
+        .where(SectorIncidente.estado_falla == "abierto")
+        .order_by(SectorIncidente.iniciado_en.desc())
+    )
+    detalle: List[SectorCaidoDetalle] = []
+    for inc, nombre_sector in (await db.execute(q_incid)).all():
+        inicio = inc.iniciado_en
+        if inicio is not None and inicio.tzinfo is None:
+            inicio = inicio.replace(tzinfo=timezone.utc)
+        minutos = int((ahora - inicio).total_seconds() // 60) if inicio else 0
+        detalle.append(
+            SectorCaidoDetalle(
+                sector_id=inc.sector_id,
+                sector=nombre_sector,
+                clientes_afectados=inc.clientes_afectados,
+                minutos=max(minutos, 0),
+                iniciado_en=inicio or ahora,
+            )
+        )
+
+    hace_30d = ahora - timedelta(days=30)
+    incidentes_30d = (await db.execute(
+        select(func.count(SectorIncidente.id)).where(SectorIncidente.iniciado_en >= hace_30d)
+    )).scalar() or 0
+
+    mttr = (await db.execute(
+        select(func.avg(SectorIncidente.duracion_minutos)).where(
+            SectorIncidente.estado_falla == "resuelto",
+            SectorIncidente.resuelto_en >= hace_30d,
+            SectorIncidente.duracion_minutos.isnot(None),
+        )
+    )).scalar()
+
+    estados_abiertos = [
+        EstadoTicketEnum.abierto,
+        EstadoTicketEnum.en_proceso,
+        EstadoTicketEnum.esperando_cliente,
+    ]
+    q_tk = (
+        select(Ticket.prioridad, func.count(Ticket.id))
+        .where(Ticket.estado.in_(estados_abiertos))
+        .group_by(Ticket.prioridad)
+    )
+    conteo: dict = {}
+    for prioridad, cantidad in (await db.execute(q_tk)).all():
+        clave = prioridad.value if hasattr(prioridad, "value") else str(prioridad)
+        conteo[clave] = int(cantidad)
+
+    ultimos_pagos_lista: List[UltimoPagoItem] = []
+    if ver_finanzas:
+        q_ultimos_pagos = (
+            select(Pago, Cliente.nombre_completo)
+            .join(Cliente, Pago.cliente_id == Cliente.id)
+            .where(Pago.estado == EstadoPagoEnum.activo)
+            .order_by(Pago.id.desc())
+            .limit(6)
+        )
+        res_pagos = await db.execute(q_ultimos_pagos)
+        for p, nombre_cli in res_pagos.all():
+            met_str = p.metodo_pago.value if hasattr(p.metodo_pago, "value") else str(p.metodo_pago)
+            ultimos_pagos_lista.append(
+                UltimoPagoItem(
+                    id=p.id,
+                    folio=p.folio,
+                    monto=float(p.monto),
+                    metodo_pago=met_str,
+                    fecha_pago=p.fecha_pago,
+                    creado_en=p.creado_en,
+                    cliente_id=p.cliente_id,
+                    cliente_nombre=nombre_cli,
+                )
+            )
+
+    q_ultimos_tickets = (
+        select(Ticket, Cliente.nombre_completo)
+        .join(Cliente, Ticket.cliente_id == Cliente.id)
+        .order_by(Ticket.id.desc())
+        .limit(6)
+    )
+    res_tickets = await db.execute(q_ultimos_tickets)
+    ultimos_tickets_lista: List[UltimoTicketItem] = []
+    for t, nombre_cli in res_tickets.all():
+        prio_str = t.prioridad.value if hasattr(t.prioridad, "value") else str(t.prioridad)
+        est_str = t.estado.value if hasattr(t.estado, "value") else str(t.estado)
+        ultimos_tickets_lista.append(
+            UltimoTicketItem(
+                id=t.id,
+                asunto=t.asunto,
+                prioridad=prio_str,
+                estado=est_str,
+                creado_en=t.creado_en,
+                cliente_id=t.cliente_id,
+                cliente_nombre=nombre_cli,
+            )
+        )
+
+    return ResumenOperativo(
+        ingresos_serie=[PuntoIngreso(**punto) for punto in serie],
+        sectores_caidos_detalle=detalle,
+        incidentes_abiertos=len(detalle),
+        incidentes_30d=int(incidentes_30d),
+        mttr_minutos_30d=round(float(mttr), 1) if mttr is not None else None,
+        tickets_abiertos_por_prioridad=[
+            PrioridadConteo(prioridad=p, abiertos=conteo.get(p, 0)) for p in PRIORIDADES_ORDEN
+        ],
+        tickets_abiertos_total=sum(conteo.values()),
+        ultimos_pagos=ultimos_pagos_lista,
+        ultimos_tickets=ultimos_tickets_lista,
+    )

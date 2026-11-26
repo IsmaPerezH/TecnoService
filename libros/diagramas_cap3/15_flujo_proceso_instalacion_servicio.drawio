@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron" modified="2026-11-09T13:40:00.000Z" agent="Draw.io" version="24.7.5" type="device">
+  <diagram id="diag_9" name="15_flujo_proceso_instalacion_s">
+    <mxGraphModel dx="960" dy="360" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="360" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" value="Diagrama de Flujo (Ángulos Rectos) — Proceso de Instalación, Equipos y Aprovisionamiento" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=13;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="173.8" y="9.0" width="612.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="3" value="" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#e0e0ff;strokeColor=#9370db;strokeWidth=1.35;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="25.0" y="52.0" width="145.0" height="44.0" as="geometry"/></mxCell>
+        <mxCell id="4" value="Inicio: Solicitud" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="32.2" y="59.0" width="129.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="5" value="de Instalación" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="42.4" y="73.0" width="109.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="6" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="200.0" y="50.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="7" value="1. Capturar cliente" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="210.4" y="57.0" width="143.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="8" value="Bandera inter01 o inter02" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="190.0" y="72.0" width="184.0" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="9" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="395.0" y="50.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="10" value="2. Asignar red y plan" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="398.6" y="57.0" width="156.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="11" value="Sector, plan IFT e IP" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="398.6" y="72.0" width="156.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="12" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="590.0" y="50.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="13" value="3. Crear Orden Servicio" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="586.8" y="57.0" width="170.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="14" value="Folio, costo y meses" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="597.0" y="72.0" width="150.0" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="15" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="785.0" y="50.0" width="150.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="16" value="4. Seleccionar" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="805.4" y="57.0" width="109.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="17" value="Antena, ONT y cable" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="788.4" y="72.0" width="143.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="18" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="785.0" y="152.0" width="150.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="19" value="5. Capturar serie" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="795.2" y="159.0" width="129.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="20" value="y dirección MAC" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="802.0" y="174.0" width="116.0" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="21" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="590.0" y="152.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="22" value="6. Guardar en BD" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="610.6" y="159.0" width="122.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="23" value="Cliente + Orden Servicio" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="583.4" y="174.0" width="177.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="24" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="395.0" y="152.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="25" value="7. Vincular equipo" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="408.8" y="159.0" width="136.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="26" value="EQUIPOS_CLIENTE (1:1)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#333333;fontFamily=Consolas;" vertex="1" parent="1"><mxGeometry x="398.6" y="174.0" width="156.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="27" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="200.0" y="152.0" width="165.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="28" value="8. Descontar stock" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="213.8" y="159.0" width="136.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="29" value="PRODUCTOS" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#333333;fontFamily=Consolas;" vertex="1" parent="1"><mxGeometry x="244.4" y="174.0" width="75.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="30" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="25.0" y="152.0" width="145.0" height="48.0" as="geometry"/></mxCell>
+        <mxCell id="31" value="9. Registrar kardex" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="25.4" y="159.0" width="143.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="32" value="salida_instalacion" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#333333;fontFamily=Consolas;" vertex="1" parent="1"><mxGeometry x="28.8" y="174.0" width="136.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="33" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="25.0" y="256.0" width="205.0" height="50.0" as="geometry"/></mxCell>
+        <mxCell id="34" value="10. Dar de alta en MikroTik" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="28.2" y="263.0" width="197.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="35" value="API RouterOS (/queue/simple)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#333333;fontFamily=Consolas;" vertex="1" parent="1"><mxGeometry x="24.8" y="279.0" width="204.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="36" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="265.0" y="256.0" width="205.0" height="50.0" as="geometry"/></mxCell>
+        <mxCell id="37" value="11. Generar PDF de Orden" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="278.4" y="263.0" width="177.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="38" value="Comprobante de instalación" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="271.6" y="279.0" width="190.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="39" value="" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="505.0" y="256.0" width="205.0" height="50.0" as="geometry"/></mxCell>
+        <mxCell id="40" value="12. Enviar por WhatsApp" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="521.8" y="263.0" width="170.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="41" value="Notificación y recibo digital" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="501.4" y="279.0" width="211.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="42" value="" style="rounded=1;arcSize=50;whiteSpace=wrap;html=1;fillColor=#e0e0ff;strokeColor=#9370db;strokeWidth=1.35;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="745.0" y="256.0" width="190.0" height="50.0" as="geometry"/></mxCell>
+        <mxCell id="43" value="Fin: Servicio activo," style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="761.6" y="263.0" width="156.8" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="44" value="stock y red actualizados" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=9;fontStyle=0;fontColor=#4b5563;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="751.4" y="279.0" width="177.2" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="45" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="170.0" y="74.0" as="sourcePoint"/>
+                    <mxPoint x="200.0" y="74.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="46" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="365.0" y="74.0" as="sourcePoint"/>
+                    <mxPoint x="395.0" y="74.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="47" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="560.0" y="74.0" as="sourcePoint"/>
+                    <mxPoint x="590.0" y="74.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="48" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="755.0" y="74.0" as="sourcePoint"/>
+                    <mxPoint x="785.0" y="74.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="49" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="860.0" y="98.0" as="sourcePoint"/>
+                    <mxPoint x="860.0" y="152.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="50" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="785.0" y="176.0" as="sourcePoint"/>
+                    <mxPoint x="755.0" y="176.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="51" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="590.0" y="176.0" as="sourcePoint"/>
+                    <mxPoint x="560.0" y="176.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="52" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="395.0" y="176.0" as="sourcePoint"/>
+                    <mxPoint x="365.0" y="176.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="53" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="200.0" y="176.0" as="sourcePoint"/>
+                    <mxPoint x="170.0" y="176.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="54" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="97.0" y="200.0" as="sourcePoint"/>
+                    <mxPoint x="97.0" y="256.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="55" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="230.0" y="281.0" as="sourcePoint"/>
+                    <mxPoint x="265.0" y="281.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="56" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="470.0" y="281.0" as="sourcePoint"/>
+                    <mxPoint x="505.0" y="281.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="57" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=block;endFill=1;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="710.0" y="281.0" as="sourcePoint"/>
+                    <mxPoint x="745.0" y="281.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,16 @@
+{
+  "name": "tsee-whatsapp-bridge",
+  "version": "1.0.0",
+  "description": "Servidor de integración WhatsApp Baileys para TecnoService (TSEE)",
+  "type": "module",
+  "main": "index.mjs",
+  "scripts": {
+    "start": "node index.mjs"
+  },
+  "dependencies": {
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "^6.7.9",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

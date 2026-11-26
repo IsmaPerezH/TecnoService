@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron" modified="2026-11-09T13:40:00.000Z" agent="Draw.io" version="24.7.5" type="device">
+  <diagram id="diag_18" name="24_casos_de_uso_mikrotik_ticke">
+    <mxGraphModel dx="960" dy="540" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="540" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" value="Casos de Uso Detallados — MikroTik (MOD-03), Tickets/RBAC (MOD-07) y Agente IA (MOD-09)" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=13;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="177.2" y="9.0" width="605.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="3" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#fdfdff;strokeColor=#9370db;strokeWidth=1.15;dashed=1;dashPattern=5 3;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="170.0" y="38.0" width="300.0" height="235.0" as="geometry"/></mxCell>
+        <mxCell id="4" value="MOD-03: Integración MikroTik RouterOS" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="187.2" y="42.0" width="265.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="5" value="&lt;b&gt;CU-15&lt;/b&gt;&lt;br&gt;Suspender en Lista morosos" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="67.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="6" value="&lt;b&gt;CU-16&lt;/b&gt;&lt;br&gt;Reactivar Servicio (&amp;lt; 1 s)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="109.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="7" value="&lt;b&gt;CU-19&lt;/b&gt;&lt;br&gt;Corte Masivo tras 5 Días Gracia" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="151.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="8" value="&lt;b&gt;CU-17&lt;/b&gt;&lt;br&gt;Ajustar Simple Queue / Plan" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="193.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="9" value="&lt;b&gt;CU-18&lt;/b&gt;&lt;br&gt;Sincronizar Estado y Tráfico" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="234.0" width="256.0" height="36.0" as="geometry"/></mxCell>
+        <mxCell id="10" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#fdfdff;strokeColor=#9370db;strokeWidth=1.15;dashed=1;dashPattern=5 3;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="170.0" y="285.0" width="300.0" height="235.0" as="geometry"/></mxCell>
+        <mxCell id="11" value="MOD-09: Agente Conversacional IA" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="204.2" y="289.0" width="231.6" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="12" value="&lt;b&gt;CU-26&lt;/b&gt;&lt;br&gt;Consultar Métricas en Lenguaje Natural" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="315.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="13" value="&lt;b&gt;CU-27&lt;/b&gt;&lt;br&gt;Diagnosticar Conectividad de Suscriptor" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="357.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="14" value="&lt;b&gt;CU-28&lt;/b&gt;&lt;br&gt;Ejecutar Acción en Router con Confirmación" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="399.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="15" value="&lt;b&gt;CU-29&lt;/b&gt;&lt;br&gt;Generar Resumen Operativo Diario" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="441.0" width="256.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="16" value="&lt;b&gt;CU-30&lt;/b&gt;&lt;br&gt;Auditar Historial del Agente IA" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="192.0" y="482.0" width="256.0" height="36.0" as="geometry"/></mxCell>
+        <mxCell id="17" value="" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#fdfdff;strokeColor=#9370db;strokeWidth=1.15;dashed=1;dashPattern=5 3;verticalAlign=top;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="500.0" y="38.0" width="305.0" height="482.0" as="geometry"/></mxCell>
+        <mxCell id="18" value="MOD-05 / MOD-07 / MOD-08: Soporte, RBAC y Portal" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;rounded=0;fontSize=11;fontStyle=1;fontColor=#1f2937;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="481.8" y="42.0" width="340.4" height="18.0" as="geometry"/></mxCell>
+        <mxCell id="19" value="&lt;b&gt;CU-23&lt;/b&gt;&lt;br&gt;Gestionar Usuarios y Roles (RBAC)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="70.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="20" value="&lt;b&gt;CU-24&lt;/b&gt;&lt;br&gt;Consultar Bitácora LOGS_AUDITORIA" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="118.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="21" value="&lt;b&gt;CU-22&lt;/b&gt;&lt;br&gt;Iniciar Sesión con JWT y Bcrypt" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="170.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="22" value="&lt;b&gt;CU-25&lt;/b&gt;&lt;br&gt;Cambiar Contraseña de Acceso" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="220.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="23" value="&lt;b&gt;CU-21&lt;/b&gt;&lt;br&gt;Asignar, Comentar y Cerrar Ticket" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="272.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="24" value="&lt;b&gt;MOD-05&lt;/b&gt;&lt;br&gt;Registrar Orden, Equipo MAC y Venta" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="324.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="25" value="&lt;b&gt;CU-20&lt;/b&gt;&lt;br&gt;Crear Ticket de Soporte Técnico" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="376.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="26" value="&lt;b&gt;MOD-08&lt;/b&gt;&lt;br&gt;Consultar Portal de Autoservicio" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="428.0" width="264.0" height="40.0" as="geometry"/></mxCell>
+        <mxCell id="27" value="&lt;b&gt;MOD-06&lt;/b&gt;&lt;br&gt;Enviar Notificación por WhatsApp" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.25;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="520.0" y="477.0" width="264.0" height="38.0" as="geometry"/></mxCell>
+        <mxCell id="28" value="Sistema Cron<br>(APScheduler)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.4;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="62.0" y="95.0" width="26" height="50" as="geometry"/></mxCell>
+        <mxCell id="29" value="Superusuario<br>(Exclusivo IA/RBAC)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.4;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="62.0" y="370.0" width="26" height="50" as="geometry"/></mxCell>
+        <mxCell id="30" value="Técnico / Admin<br>(Operación)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.4;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="875.0" y="210.0" width="26" height="50" as="geometry"/></mxCell>
+        <mxCell id="31" value="Cliente<br>(Suscriptor)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;outlineConnect=0;fillColor=#ececff;strokeColor=#9370db;strokeWidth=1.4;fontColor=#1f2937;fontFamily=Segoe UI;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="875.0" y="400.0" width="26" height="50" as="geometry"/></mxCell>
+        <mxCell id="32" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="112.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="86.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="33" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="122.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="128.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="34" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="132.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="170.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="35" value="" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                      <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="75.0" y="182.0" as="sourcePoint"/>
+                        <mxPoint x="520.0" y="496.0" as="targetPoint"/>
+                        <Array as="points"><mxPoint x="75.0" y="278.0"/><mxPoint x="485.0" y="278.0"/><mxPoint x="485.0" y="496.0"/></Array>
+                      </mxGeometry>
+                    </mxCell>
+        <mxCell id="36" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="368.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="212.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="37" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="376.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="252.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="38" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="384.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="334.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="39" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="392.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="376.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="40" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="400.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="418.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="41" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="408.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="460.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="42" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="112.0" y="416.0" as="sourcePoint"/>
+                    <mxPoint x="192.0" y="500.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="43" value="" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                      <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="112.0" y="360.0" as="sourcePoint"/>
+                        <mxPoint x="520.0" y="90.0" as="targetPoint"/>
+                        <Array as="points"><mxPoint x="148.0" y="360.0"/><mxPoint x="148.0" y="278.0"/><mxPoint x="485.0" y="278.0"/><mxPoint x="485.0" y="90.0"/></Array>
+                      </mxGeometry>
+                    </mxCell>
+        <mxCell id="44" value="" style="edgeStyle=none;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                      <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="485.0" y="138.0" as="sourcePoint"/>
+                        <mxPoint x="520.0" y="138.0" as="targetPoint"/>
+                        
+                      </mxGeometry>
+                    </mxCell>
+        <mxCell id="45" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="215.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="190.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="46" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="228.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="240.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="47" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="240.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="292.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="48" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="252.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="344.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="49" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="264.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="396.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="50" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="415.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="396.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+        <mxCell id="51" value="" style="endFill=1;strokeColor=#333333;strokeWidth=1.2;endArrow=none;startArrow=none;" edge="1" parent="1">
+                  <mxGeometry relative="1" as="geometry">
+                    <mxPoint x="850.0" y="435.0" as="sourcePoint"/>
+                    <mxPoint x="784.0" y="448.0" as="targetPoint"/>
+                  </mxGeometry>
+                </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
