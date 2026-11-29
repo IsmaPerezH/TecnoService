@@ -79,6 +79,20 @@ async def listar_sectores(
     ]
 
 
+_CAMPOS_STR_SECTOR = ("usuario", "mac", "ssid", "canal", "frecuencia", "ubicacion", "descripcion")
+
+
+def _strip_opt(val: Optional[str]) -> Optional[str]:
+    return val.strip() if val and val.strip() else None
+
+
+async def _validar_router_sector(db: AsyncSession, router_id: int) -> Router:
+    router_obj = (await db.execute(select(Router).where(Router.id == router_id))).scalar_one_or_none()
+    if not router_obj:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"El router con ID {router_id} no existe.")
+    return router_obj
+
+
 @router.post("", response_model=SectorResponse, status_code=status.HTTP_201_CREATED)
 async def crear_sector(
     data: SectorCreate,
@@ -86,49 +100,32 @@ async def crear_sector(
     db: AsyncSession = Depends(get_db),
 ) -> SectorResponse:
     nombre_limpio = data.nombre.strip()
-    res_dup = await db.execute(select(Sector).where(func.lower(Sector.nombre) == nombre_limpio.lower()))
-    if res_dup.scalar_one_or_none():
+    if (await db.execute(select(Sector).where(func.lower(Sector.nombre) == nombre_limpio.lower()))).scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"Ya existe una antena o sector con el nombre '{nombre_limpio}'.",
         )
 
-    router_obj = None
-    if data.router_id:
-        router_obj = (await db.execute(select(Router).where(Router.id == data.router_id))).scalar_one_or_none()
-        if not router_obj:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"El router con ID {data.router_id} no existe.",
-            )
-
-    ip_val = data.ip_antena.strip() if data.ip_antena and data.ip_antena.strip() else None
+    router_obj = await _validar_router_sector(db, data.router_id) if data.router_id else None
 
     nuevo = Sector(
         nombre=nombre_limpio,
         tipo_antena=(data.tipo_antena or "repetidor").strip().lower(),
-        usuario=data.usuario.strip() if data.usuario else None,
         password=_cifrar_secreto(data.password),
-        ip_antena=ip_val,
-        mac=data.mac.strip() if data.mac else None,
-        ssid=data.ssid.strip() if data.ssid else None,
-        canal=data.canal.strip() if data.canal else None,
-        frecuencia=data.frecuencia.strip() if data.frecuencia else None,
-        clave_precompartida=_cifrar_secreto(data.clave_precompartida.strip() if data.clave_precompartida else None),
-        pais=data.pais.strip() if data.pais else "México",
+        ip_antena=_strip_opt(data.ip_antena),
+        clave_precompartida=_cifrar_secreto(_strip_opt(data.clave_precompartida)),
+        pais=_strip_opt(data.pais) or "México",
         router_id=data.router_id,
-        ubicacion=data.ubicacion.strip() if data.ubicacion else None,
         latitud=data.latitud,
         longitud=data.longitud,
-        descripcion=data.descripcion.strip() if data.descripcion else None,
         activo=data.activo,
         umbral_caida_pct=data.umbral_caida_pct,
+        **{c: _strip_opt(getattr(data, c)) for c in _CAMPOS_STR_SECTOR},
     )
 
     db.add(nuevo)
     await db.commit()
     await db.refresh(nuevo)
-
     return _mapear_sector_response(nuevo, router_nombre=router_obj.nombre if router_obj else None)
 
 
@@ -146,14 +143,13 @@ async def actualizar_sector(
     )
     sector = (await db.execute(query)).scalar_one_or_none()
     if not sector:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Antena o sector #{sector_id} no encontrado.",
-        )
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Antena o sector #{sector_id} no encontrado.")
 
     if data.nombre is not None:
         nombre_limpio = data.nombre.strip()
-        res_dup = await db.execute(select(Sector).where(func.lower(Sector.nombre) == nombre_limpio.lower(), Sector.id != sector_id))
+        res_dup = await db.execute(
+            select(Sector).where(func.lower(Sector.nombre) == nombre_limpio.lower(), Sector.id != sector_id)
+        )
         if res_dup.scalar_one_or_none():
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
@@ -163,52 +159,36 @@ async def actualizar_sector(
 
     if data.router_id is not None:
         if data.router_id > 0:
-            router_obj = (await db.execute(select(Router).where(Router.id == data.router_id))).scalar_one_or_none()
-            if not router_obj:
-                raise HTTPException(
-                    status_code=status.HTTP_404_NOT_FOUND,
-                    detail=f"El router con ID {data.router_id} no existe.",
-                )
+            await _validar_router_sector(db, data.router_id)
             sector.router_id = data.router_id
         else:
             sector.router_id = None
 
     if data.tipo_antena is not None:
         sector.tipo_antena = data.tipo_antena.strip().lower()
-    if data.usuario is not None:
-        sector.usuario = data.usuario.strip() if data.usuario else None
     if data.password is not None:
         sector.password = _cifrar_secreto(data.password)
     if data.ip_antena is not None:
-        sector.ip_antena = data.ip_antena.strip() if data.ip_antena and data.ip_antena.strip() else None
-    if data.mac is not None:
-        sector.mac = data.mac.strip() if data.mac else None
-    if data.ssid is not None:
-        sector.ssid = data.ssid.strip() if data.ssid else None
-    if data.canal is not None:
-        sector.canal = data.canal.strip() if data.canal else None
-    if data.frecuencia is not None:
-        sector.frecuencia = data.frecuencia.strip() if data.frecuencia else None
+        sector.ip_antena = _strip_opt(data.ip_antena)
     if data.clave_precompartida is not None:
-        sector.clave_precompartida = _cifrar_secreto(data.clave_precompartida.strip() if data.clave_precompartida else None)
+        sector.clave_precompartida = _cifrar_secreto(_strip_opt(data.clave_precompartida))
     if data.pais is not None:
-        sector.pais = data.pais.strip() if data.pais else "México"
-    if data.ubicacion is not None:
-        sector.ubicacion = data.ubicacion.strip() if data.ubicacion else None
-    if "latitud" in data.model_fields_set:
-        sector.latitud = data.latitud
-    if "longitud" in data.model_fields_set:
-        sector.longitud = data.longitud
-    if data.descripcion is not None:
-        sector.descripcion = data.descripcion.strip() if data.descripcion else None
-    if data.activo is not None:
-        sector.activo = data.activo
-    if data.umbral_caida_pct is not None:
-        sector.umbral_caida_pct = data.umbral_caida_pct
+        sector.pais = _strip_opt(data.pais) or "México"
+
+    for campo in _CAMPOS_STR_SECTOR:
+        val = getattr(data, campo)
+        if val is not None:
+            setattr(sector, campo, _strip_opt(val))
+    for coord in ("latitud", "longitud"):
+        if coord in data.model_fields_set:
+            setattr(sector, coord, getattr(data, coord))
+    for passthrough in ("activo", "umbral_caida_pct"):
+        val = getattr(data, passthrough)
+        if val is not None:
+            setattr(sector, passthrough, val)
 
     await db.commit()
-    sector_actualizado = (await db.execute(query)).scalar_one()
-    return _mapear_sector_response(sector_actualizado)
+    return _mapear_sector_response((await db.execute(query)).scalar_one())
 
 
 @router.delete("/{sector_id}")

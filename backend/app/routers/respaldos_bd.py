@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -18,20 +19,27 @@ from app.services import respaldo_bd_service
 router = APIRouter(prefix="/respaldos-bd", tags=["Respaldos Base de Datos"])
 
 
-def _estado_payload(cfg: dict) -> dict:
+async def _estado_payload_async(cfg: dict) -> dict:
+    herramienta, rclone_estado, dir_local = await asyncio.to_thread(
+        lambda: (
+            respaldo_bd_service.obtener_estado_herramienta_bd(),
+            respaldo_bd_service.obtener_estado_rclone(cfg.get("rclone_remote")),
+            respaldo_bd_service.obtener_directorio_respaldos_bd(),
+        )
+    )
     return {
         "config": cfg,
-        "herramienta": respaldo_bd_service.obtener_estado_herramienta_bd(),
-        "rclone": respaldo_bd_service.obtener_estado_rclone(cfg.get("rclone_remote")),
+        "herramienta": herramienta,
+        "rclone": rclone_estado,
         "proxima_ejecucion": obtener_proxima_ejecucion_respaldos_bd(),
-        "directorio_local": respaldo_bd_service.obtener_directorio_respaldos_bd(),
+        "directorio_local": dir_local,
     }
 
 
 @router.get("/config")
 async def obtener_configuracion(current_admin: CurrentAdmin):
-    cfg = respaldo_bd_service.obtener_configuracion_respaldos_bd()
-    return _estado_payload(cfg)
+    cfg = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
+    return await _estado_payload_async(cfg)
 
 
 @router.put("/config")
@@ -40,9 +48,9 @@ async def actualizar_configuracion(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    anteriores = respaldo_bd_service.obtener_configuracion_respaldos_bd()
+    anteriores = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
     try:
-        actualizado = respaldo_bd_service.guardar_configuracion_respaldos_bd(payload.model_dump())
+        actualizado = await asyncio.to_thread(respaldo_bd_service.guardar_configuracion_respaldos_bd, payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -58,7 +66,7 @@ async def actualizar_configuracion(
         datos_nuevos=actualizado,
     ))
     await db.flush()
-    return _estado_payload(actualizado)
+    return await _estado_payload_async(actualizado)
 
 
 @router.get("/rclone-estado")
@@ -66,8 +74,8 @@ async def consultar_rclone_estado(
     current_admin: CurrentAdmin,
     remote: Optional[str] = Query(None, max_length=64),
 ):
-    cfg = respaldo_bd_service.obtener_configuracion_respaldos_bd()
-    return respaldo_bd_service.obtener_estado_rclone(remote or cfg.get("rclone_remote"))
+    cfg = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
+    return await asyncio.to_thread(respaldo_bd_service.obtener_estado_rclone, remote or cfg.get("rclone_remote"))
 
 
 @router.get("")

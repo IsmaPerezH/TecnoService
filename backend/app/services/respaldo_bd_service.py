@@ -2,11 +2,11 @@ import asyncio
 import glob
 import gzip
 import hashlib
-import json
 import logging
 import os
 import shutil
 import subprocess
+import tempfile
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -22,9 +22,12 @@ from app.services.respaldo_service import (
     _BACKEND_DIR,
     _REPO_ROOT,
     _slug_seguro,
-    _subir_archivos_rclone_sync,
+    aplicar_subida_drive_modelo,
+    guardar_config_json,
+    leer_config_json,
     limpiar_carpeta_drive,
     limpiar_nombre_remote,
+    normalizar_campos_agenda_drive,
     obtener_estado_rclone,
 )
 
@@ -79,38 +82,17 @@ def parsear_database_url(url_raw: str | None = None) -> dict:
 
 
 def obtener_configuracion_respaldos_bd() -> dict:
-    cfg = dict(DEFAULT_RESPALDO_BD_CONFIG)
-    if os.path.isfile(CONFIG_BD_PATH):
-        try:
-            with open(CONFIG_BD_PATH, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict):
-                cfg.update({k: data[k] for k in DEFAULT_RESPALDO_BD_CONFIG if k in data})
-        except Exception as exc:
-            logger.warning("No se pudo leer configuración de respaldos BD: %s", exc)
-    return cfg
+    return leer_config_json(CONFIG_BD_PATH, DEFAULT_RESPALDO_BD_CONFIG)
 
 
 def guardar_configuracion_respaldos_bd(datos: dict) -> dict:
     cfg = obtener_configuracion_respaldos_bd()
     actualizado = {
         **cfg,
-        "habilitado": bool(datos.get("habilitado", cfg["habilitado"])),
-        "frecuencia": datos.get("frecuencia", cfg["frecuencia"]),
-        "hora_ejecucion": datos.get("hora_ejecucion", cfg["hora_ejecucion"]),
-        "dia_semana": int(datos.get("dia_semana", cfg["dia_semana"])),
+        **normalizar_campos_agenda_drive(cfg, datos),
         "comprimir": bool(datos.get("comprimir", cfg["comprimir"])),
-        "retencion_dias": int(datos.get("retencion_dias", cfg["retencion_dias"])),
-        "drive_habilitado": bool(datos.get("drive_habilitado", cfg["drive_habilitado"])),
-        "rclone_remote": limpiar_nombre_remote(datos.get("rclone_remote", cfg["rclone_remote"])),
-        "rclone_carpeta": limpiar_carpeta_drive(datos.get("rclone_carpeta", cfg["rclone_carpeta"])),
     }
-    os.makedirs(os.path.dirname(CONFIG_BD_PATH), exist_ok=True)
-    tmp_path = CONFIG_BD_PATH + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(actualizado, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, CONFIG_BD_PATH)
-    return actualizado
+    return guardar_config_json(CONFIG_BD_PATH, actualizado)
 
 
 def resolver_archivo_respaldo_bd(respaldo: RespaldoBaseDatos) -> tuple[str, str]:
@@ -214,6 +196,7 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
     database = params_db["database"]
     contenedor = (settings.POSTGRES_DOCKER_CONTAINER or "tsee_postgres").strip()
 
+    env_file_tmp: Optional[str] = None
     pg_dump_bin = _encontrar_pg_dump()
     if pg_dump_bin:
         metodo = "pg_dump"
@@ -241,11 +224,25 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
                 f"No hay cliente pg_dump instalado y el contenedor '{contenedor}' no está corriendo."
             )
         metodo = "docker_pg_dump"
+        fd, env_file_tmp = tempfile.mkstemp(prefix="tsee_pg_", suffix=".env")
+        try:
+            try:
+                os.chmod(env_file_tmp, 0o600)
+            except OSError:
+                pass
+            with os.fdopen(fd, "w", encoding="utf-8") as ef:
+                ef.write(f"PGPASSWORD={password}\n")
+        except Exception:
+            try:
+                os.remove(env_file_tmp)
+            except OSError:
+                pass
+            raise
         cmd = [
             docker_bin,
             "exec",
-            "-e",
-            f"PGPASSWORD={password}",
+            "--env-file",
+            env_file_tmp,
             contenedor,
             "pg_dump",
             "--no-owner",
@@ -259,7 +256,14 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
         ]
         env = os.environ.copy()
 
-    proc = subprocess.run(cmd, capture_output=True, env=env, timeout=300)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, env=env, timeout=300)
+    finally:
+        if env_file_tmp:
+            try:
+                os.remove(env_file_tmp)
+            except OSError:
+                pass
     if proc.returncode != 0 or len(proc.stdout or b"") < 40:
         err_txt = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
         if password:
@@ -273,6 +277,10 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
     tmp_path = f"{ruta_destino}.{uuid.uuid4().hex[:6]}.tmp"
     with open(tmp_path, "wb") as f:
         f.write(datos_finales)
+    try:
+        os.chmod(tmp_path, 0o600)
+    except OSError:
+        pass
     os.replace(tmp_path, ruta_destino)
 
     return {
@@ -285,33 +293,20 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
 
 
 async def _intentar_subida_drive_bd(respaldo: RespaldoBaseDatos, cfg: dict) -> None:
-    if not cfg.get("drive_habilitado"):
-        respaldo.drive_estado = "omitido"
-        respaldo.drive_error = None
-        return
-
-    try:
-        ruta, _ = resolver_archivo_respaldo_bd(respaldo)
-    except FileNotFoundError:
-        respaldo.drive_estado = "omitido"
-        respaldo.drive_error = "No hay archivo local válido para subir."
-        return
-
-    ok, destino, err = await asyncio.to_thread(
-        _subir_archivos_rclone_sync,
-        [ruta],
-        cfg.get("rclone_remote", "gdrive"),
-        cfg.get("rclone_carpeta", "Respaldos-BaseDatos"),
-        "",
+    rutas: list[str] = []
+    if cfg.get("drive_habilitado"):
+        try:
+            ruta, _ = resolver_archivo_respaldo_bd(respaldo)
+            rutas.append(ruta)
+        except FileNotFoundError:
+            pass
+    await aplicar_subida_drive_modelo(
+        respaldo,
+        rutas,
+        cfg,
+        "Respaldos-BaseDatos",
+        msg_sin_archivos="No hay archivo local válido para subir.",
     )
-    respaldo.drive_destino = destino
-    if ok:
-        respaldo.drive_estado = "subido"
-        respaldo.drive_subido_en = datetime.now(timezone.utc)
-        respaldo.drive_error = None
-    else:
-        respaldo.drive_estado = "error"
-        respaldo.drive_error = err
 
 
 async def aplicar_retencion_bd_local(db: AsyncSession, dias_retencion: int) -> int:

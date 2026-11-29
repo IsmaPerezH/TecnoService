@@ -3,7 +3,8 @@ import json
 import logging
 import os
 import re
-from datetime import date, datetime
+import uuid
+from datetime import date, datetime, timezone
 from typing import Optional
 import httpx
 from sqlalchemy import select, or_
@@ -55,7 +56,48 @@ def obtener_telefono_soporte() -> str:
     return formatear_telefono_legible(cfg.get("whatsapp_soporte") or settings.WHATSAPP_SOPORTE or "9531281949")
 
 
+_INSTANCE_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_CFG_CACHE: Optional[tuple[str, int, dict]] = None
+_HTTP_CLIENT: Optional[httpx.AsyncClient] = None
+
+
+def _obtener_http_client() -> httpx.AsyncClient:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
+        _HTTP_CLIENT = httpx.AsyncClient(
+            timeout=httpx.Timeout(connect=3.0, read=10.0, write=5.0, pool=3.0),
+            limits=httpx.Limits(max_connections=30, max_keepalive_connections=15),
+            follow_redirects=False,
+        )
+    return _HTTP_CLIENT
+
+
+async def cerrar_http_client() -> None:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is not None and not _HTTP_CLIENT.is_closed:
+        await _HTTP_CLIENT.aclose()
+    _HTTP_CLIENT = None
+
+
+def _sanitizar_instancia(valor: str | None) -> str:
+    limpio = (valor or "tsee_instance").strip()
+    if not _INSTANCE_RE.fullmatch(limpio):
+        raise ValueError("evolution_instance solo puede contener letras, números, '-' y '_' (máx. 64 caracteres).")
+    return limpio
+
+
 def obtener_configuracion() -> dict:
+    global _CFG_CACHE
+    mtime_ns = -1
+    if os.path.exists(CONFIG_PATH):
+        try:
+            mtime_ns = os.stat(CONFIG_PATH).st_mtime_ns
+        except OSError:
+            mtime_ns = -1
+
+    if _CFG_CACHE is not None and _CFG_CACHE[0] == CONFIG_PATH and _CFG_CACHE[1] == mtime_ns:
+        return dict(_CFG_CACHE[2])
+
     cfg = dict(DEFAULT_CONFIG)
 
     if os.path.exists(CONFIG_PATH):
@@ -75,17 +117,22 @@ def obtener_configuracion() -> dict:
     ):
         evolution_api_key = settings.WHATSAPP_API_KEY
 
-    return {
+    inst_raw = cfg.get("evolution_instance") or "tsee_instance"
+    inst_segura = inst_raw if _INSTANCE_RE.fullmatch(str(inst_raw).strip()) else "tsee_instance"
+
+    resultado = {
         "whatsapp_provider": "evolution",
         "evolution_url": cfg.get("evolution_url") or "http://localhost:8080",
         "evolution_api_key": evolution_api_key,
-        "evolution_instance": cfg.get("evolution_instance") or "tsee_instance",
+        "evolution_instance": inst_segura,
         "whatsapp_soporte": cfg.get("whatsapp_soporte") or "9531281949",
         "whatsapp_admin_numeros": cfg.get("whatsapp_admin_numeros") or "",
         "ai_provider": "gemini",
         "gemini_api_key": descifrar_opcional(cfg.get("gemini_api_key_enc")) or "",
         "gemini_model": cfg.get("gemini_model") or "gemini-3-flash-preview",
     }
+    _CFG_CACHE = (CONFIG_PATH, mtime_ns, resultado)
+    return dict(resultado)
 
 
 def obtener_gemini_api_keys() -> list[str]:
@@ -112,12 +159,14 @@ def obtener_configuracion_publica() -> dict:
 
 
 def guardar_configuracion(nuevos_datos: dict) -> dict:
+    global _CFG_CACHE
     actual = obtener_configuracion()
 
     for campo in ("evolution_url", "evolution_instance", "whatsapp_soporte", "whatsapp_admin_numeros", "gemini_model"):
         if campo in nuevos_datos and nuevos_datos[campo] is not None:
             actual[campo] = str(nuevos_datos[campo]).strip()
 
+    actual["evolution_instance"] = _sanitizar_instancia(actual.get("evolution_instance"))
     actual["whatsapp_provider"] = "evolution"
     actual["ai_provider"] = "gemini"
 
@@ -145,10 +194,11 @@ def guardar_configuracion(nuevos_datos: dict) -> dict:
         "gemini_model": actual["gemini_model"],
     }
 
-    tmp_path = f"{CONFIG_PATH}.tmp"
+    tmp_path = f"{CONFIG_PATH}.{uuid.uuid4().hex[:6]}.tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(persistir, f, indent=2, ensure_ascii=False)
     os.replace(tmp_path, CONFIG_PATH)
+    _CFG_CACHE = None
 
     return obtener_configuracion_publica()
 
@@ -188,7 +238,6 @@ def normalizar_numero_whatsapp(telefono: str) -> str:
 
 async def consultar_estado_conector_whatsapp() -> dict:
     cfg = obtener_configuracion()
-
     if not cfg["evolution_api_key"] or cfg["evolution_api_key"] == "test_key":
         return {
             "provider": "evolution",
@@ -199,53 +248,45 @@ async def consultar_estado_conector_whatsapp() -> dict:
 
     base_url = cfg["evolution_url"].rstrip("/")
     instance = cfg["evolution_instance"]
-    headers = {"apikey": cfg["evolution_api_key"]}
+    base = {"provider": "evolution", "conectado": False, "instancia": instance}
     try:
         async with httpx.AsyncClient(timeout=6.0) as client:
-            resp = await client.get(f"{base_url}/instance/connectionState/{instance}", headers=headers)
-            if resp.status_code == 200:
-                data = resp.json()
-                state = (data.get("instance") or {}).get("state") or data.get("state") or "close"
-                conectado = state == "open"
-                return {
-                    "provider": "evolution",
-                    "conectado": conectado,
-                    "estado": state,
-                    "instancia": instance,
-                    "detalle": (
-                        f"Instancia '{instance}' vinculada y en línea."
-                        if conectado
-                        else f"Instancia '{instance}' en estado '{state}'. Genera el código QR para vincular."
-                    ),
-                }
-            if resp.status_code in (401, 403):
-                return {
-                    "provider": "evolution",
-                    "conectado": False,
-                    "estado": "no_autorizado",
-                    "instancia": instance,
-                    "detalle": "La API Key configurada fue rechazada por el conector de WhatsApp (HTTP 401).",
-                }
+            resp = await client.get(
+                f"{base_url}/instance/connectionState/{instance}",
+                headers={"apikey": cfg["evolution_api_key"]},
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            state = (data.get("instance") or {}).get("state") or data.get("state") or "close"
+            conectado = state == "open"
             return {
-                "provider": "evolution",
-                "conectado": False,
-                "estado": "instancia_no_creada",
-                "instancia": instance,
-                "detalle": f"La instancia '{instance}' aún no existe en Evolution API (HTTP {resp.status_code}).",
+                **base,
+                "conectado": conectado,
+                "estado": state,
+                "detalle": (
+                    f"Instancia '{instance}' vinculada y en línea."
+                    if conectado
+                    else f"Instancia '{instance}' en estado '{state}'. Genera el código QR para vincular."
+                ),
             }
+        if resp.status_code in (401, 403):
+            return {
+                **base,
+                "estado": "no_autorizado",
+                "detalle": "La API Key configurada fue rechazada por el conector de WhatsApp (HTTP 401).",
+            }
+        return {
+            **base,
+            "estado": "instancia_no_creada",
+            "detalle": f"La instancia '{instance}' aún no existe en Evolution API (HTTP {resp.status_code}).",
+        }
     except Exception as e:
         detalle_err = (
             f"No se detectó Evolution API en {base_url} ({e})."
             if settings.is_development
             else "No se pudo conectar con el servicio de WhatsApp."
         )
-        return {
-            "provider": "evolution",
-            "conectado": False,
-            "estado": "servidor_apagado",
-            "instancia": instance,
-            "detalle": detalle_err,
-        }
+        return {**base, "estado": "servidor_apagado", "detalle": detalle_err}
 
 
 async def obtener_qr_evolution(forzar: bool = False) -> dict:
@@ -362,21 +403,21 @@ async def enviar_mensaje_whatsapp(telefono: str, mensaje: str) -> dict:
     headers = {"apikey": cfg["evolution_api_key"], "Content-Type": "application/json"}
     payload = {"number": numero, "text": mensaje}
     try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.post(url, json=payload, headers=headers)
-            if resp.status_code in (200, 201):
-                return {
-                    "status": "enviado",
-                    "provider": "evolution",
-                    "destinatario": numero,
-                    "respuesta": resp.json(),
-                }
+        client = _obtener_http_client()
+        resp = await client.post(url, json=payload, headers=headers, timeout=5.0)
+        if resp.status_code in (200, 201):
             return {
-                "status": "error",
+                "status": "enviado",
                 "provider": "evolution",
-                "codigo": resp.status_code,
-                "detalle": resp.text[:250] if settings.is_development else f"Error HTTP {resp.status_code} al enviar mensaje.",
+                "destinatario": numero,
+                "respuesta": resp.json(),
             }
+        return {
+            "status": "error",
+            "provider": "evolution",
+            "codigo": resp.status_code,
+            "detalle": resp.text[:250] if settings.is_development else f"Error HTTP {resp.status_code} al enviar mensaje.",
+        }
     except Exception as e:
         return {
             "status": "error",
@@ -389,7 +430,7 @@ def _aplicar_resultado_envio(notif: Notificacion, res: dict) -> str:
     if res.get("status") == "enviado":
         notif.intentos = (notif.intentos or 0) + 1
         notif.estado = EstadoNotifEnum.enviada
-        notif.enviado_en = datetime.now()
+        notif.enviado_en = datetime.now(timezone.utc)
         notif.error_mensaje = None
         return "enviada"
     notif.intentos = (notif.intentos or 0) + 1
@@ -404,8 +445,8 @@ async def verificar_notificacion_duplicada_hoy(
     tipo: TipoNotifEnum,
 ) -> bool:
     hoy = date.today()
-    inicio = datetime.combine(hoy, datetime.min.time())
-    fin = datetime.combine(hoy, datetime.max.time())
+    inicio = datetime.combine(hoy, datetime.min.time(), tzinfo=timezone.utc)
+    fin = datetime.combine(hoy, datetime.max.time(), tzinfo=timezone.utc)
     res = await db.execute(
         select(Notificacion.id)
         .where(
@@ -432,7 +473,7 @@ async def encolar_notificacion(
         mensaje=mensaje,
         estado=EstadoNotifEnum.pendiente,
         intentos=0,
-        programado_en=datetime.now(),
+        programado_en=datetime.now(timezone.utc),
     )
     db.add(notif)
     await db.flush()
@@ -446,14 +487,11 @@ async def despachar_notificacion_por_id_background(notificacion_id: int) -> None
             if not notif or notif.estado == EstadoNotifEnum.enviada:
                 return
             cliente = await db.get(Cliente, notif.cliente_id)
-            if not cliente or not cliente.telefono:
-                notif.estado = EstadoNotifEnum.fallida
-                notif.intentos = (notif.intentos or 0) + 1
-                notif.error_mensaje = "El cliente no cuenta con número de teléfono válido."
-                await db.commit()
-                return
-
-            res = await enviar_mensaje_whatsapp(cliente.telefono, notif.mensaje)
+            res = (
+                await enviar_mensaje_whatsapp(cliente.telefono, notif.mensaje)
+                if (cliente and cliente.telefono)
+                else {"detalle": "El cliente no cuenta con número de teléfono válido."}
+            )
             _aplicar_resultado_envio(notif, res)
             await db.commit()
     except Exception as exc:
@@ -466,21 +504,8 @@ async def registrar_y_enviar_notificacion(
     tipo: TipoNotifEnum,
     mensaje: str,
 ) -> Notificacion:
-    notif = Notificacion(
-        cliente_id=cliente.id,
-        tipo=tipo,
-        canal=CanalNotifEnum.whatsapp,
-        mensaje=mensaje,
-        estado=EstadoNotifEnum.pendiente,
-        intentos=0,
-        programado_en=datetime.now(),
-    )
-    db.add(notif)
-    await db.flush()
-
-    res = await enviar_mensaje_whatsapp(cliente.telefono, mensaje)
-    _aplicar_resultado_envio(notif, res)
-
+    notif = await encolar_notificacion(db, cliente.id, tipo, mensaje)
+    _aplicar_resultado_envio(notif, await enviar_mensaje_whatsapp(cliente.telefono, mensaje))
     await db.flush()
     await db.refresh(notif)
     return notif
@@ -504,6 +529,7 @@ async def despachar_notificaciones_pendientes(
         .where(or_(*condiciones))
         .order_by(Notificacion.id.asc())
         .limit(limite)
+        .with_for_update(skip_locked=True)
     )
     cola = list(res.scalars().all())
     if not cola:
@@ -520,16 +546,11 @@ async def despachar_notificaciones_pendientes(
     async def _procesar(n: Notificacion):
         cli = clientes_map.get(n.cliente_id)
         if not cli or not cli.telefono:
-            n.estado = EstadoNotifEnum.fallida
-            n.intentos = (n.intentos or 0) + 1
-            n.error_mensaje = "El cliente no cuenta con número de teléfono válido."
-            conteo["fallida"] += 1
+            conteo[_aplicar_resultado_envio(n, {"detalle": "El cliente no cuenta con número de teléfono válido."})] += 1
             return
-
         async with sem:
             r_envio = await enviar_mensaje_whatsapp(cli.telefono, n.mensaje)
-        clave = _aplicar_resultado_envio(n, r_envio)
-        conteo[clave] += 1
+        conteo[_aplicar_resultado_envio(n, r_envio)] += 1
 
     if pausa_entre_envios_seg > 0:
         for idx, n in enumerate(cola):

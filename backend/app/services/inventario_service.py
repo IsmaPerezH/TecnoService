@@ -17,7 +17,14 @@ async def registrar_movimiento_almacen(
     detalle_venta_id: int | None = None,
     orden_id: int | None = None,
     detalle_orden_id: int | None = None,
+    vale_id: int | None = None,
 ) -> MovimientoInventario:
+    if Decimal(cantidad) <= Decimal("0"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cantidad del movimiento de inventario debe ser mayor a cero.",
+        )
+
     res = await db.execute(
         select(Producto)
         .where(Producto.id == producto_id)
@@ -31,25 +38,32 @@ async def registrar_movimiento_almacen(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El producto se encuentra inactivo.")
 
     es_entrada = tipo in (TipoMovEnum.entrada, TipoMovEnum.devolucion, TipoMovEnum.ajuste_entrada)
+    stock_previo = Decimal(str(producto.stock_actual))
+    cant_dec = Decimal(str(cantidad))
     if es_entrada:
-        producto.stock_actual += cantidad
+        producto.stock_actual = stock_previo + cant_dec
     else:
-        if producto.stock_actual < cantidad:
+        if stock_previo < cant_dec:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail=f"Stock insuficiente en bodega para '{producto.nombre}'. Stock disponible: {producto.stock_actual}, solicitado: {cantidad}.",
             )
-        producto.stock_actual -= cantidad
+        producto.stock_actual = stock_previo - cant_dec
 
     movimiento = MovimientoInventario(
         producto_id=producto.id,
         tipo=tipo,
-        cantidad=cantidad,
+        ubicacion="bodega",
+        cantidad=cant_dec,
+        stock_antes=stock_previo,
+        stock_despues=Decimal(str(producto.stock_actual)),
+        costo_unitario=Decimal(str(producto.precio_costo or 0)),
         motivo=motivo,
         venta_id=venta_id,
         detalle_venta_id=detalle_venta_id,
         orden_servicio_id=orden_id,
         detalle_orden_id=detalle_orden_id,
+        vale_id=vale_id,
         usuario_id=usuario.id,
     )
     db.add(movimiento)

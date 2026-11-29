@@ -1,3 +1,4 @@
+import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from app.database import AsyncSessionLocal
@@ -16,25 +17,29 @@ from app.services.respaldo_bd_service import (
 from app.services.monitor_service import obtener_tablero_completo_noc
 from app.services.whatsapp_service import despachar_notificaciones_pendientes
 
+logger = logging.getLogger(__name__)
 scheduler = AsyncIOScheduler()
 JOB_RESPALDOS_ID = "respaldos_mikrotik_tsee"
 JOB_RESPALDOS_BD_ID = "respaldos_bd_tsee"
 
 
 async def tarea_nocturna_vencimientos():
-    print("\n[CRON] Iniciando barrido diario de vencimientos...")
+    logger.info("[CRON] Iniciando barrido diario de vencimientos...")
     try:
         r = await ejecutar_barrido_nocturno_tolerancia(despachar_ahora=False)
-        print(
-            f"[CRON] Completado: {r['total_revisados']} revisados, "
-            f"{r['en_periodo_gracia']} en gracia, {r['suspendidos_por_corte']} suspendidos.\n"
+        logger.info(
+            "[CRON] Completado: %s revisados, %s en gracia, %s suspendidos, %s errores MikroTik.",
+            r["total_revisados"],
+            r["en_periodo_gracia"],
+            r["suspendidos_por_corte"],
+            r.get("errores_mikrotik", 0),
         )
-    except Exception as e:
-        print(f"[CRON] Error en barrido: {e}\n")
+    except Exception:
+        logger.exception("[CRON] Error en barrido nocturno")
 
 
 async def tarea_despacho_matutino_whatsapp():
-    print("\n[SCHEDULER] Despachando cola de WhatsApp (09:00 hrs)...")
+    logger.info("[SCHEDULER] Despachando cola de WhatsApp (09:00 hrs)...")
     try:
         async with AsyncSessionLocal() as db:
             res = await despachar_notificaciones_pendientes(
@@ -42,51 +47,61 @@ async def tarea_despacho_matutino_whatsapp():
                 reintentar_fallidas=True,
                 pausa_entre_envios_seg=2.0,
             )
-            print(f"[SCHEDULER] WhatsApp: {res['enviadas']} enviadas, {res['fallidas']} fallidas.\n")
-    except Exception as e:
-        print(f"[SCHEDULER] Error al despachar WhatsApp: {e}\n")
+            logger.info("[SCHEDULER] WhatsApp: %s enviadas, %s fallidas.", res["enviadas"], res["fallidas"])
+    except Exception:
+        logger.exception("[SCHEDULER] Error al despachar WhatsApp")
 
 
 async def tarea_monitoreo_noc():
     try:
         async with AsyncSessionLocal() as db:
             await obtener_tablero_completo_noc(db, forzar_recarga=True)
-    except Exception as e:
-        print(f"[SCHEDULER] Error al actualizar monitoreo NOC: {e}\n")
+    except Exception:
+        logger.exception("[SCHEDULER] Error al actualizar monitoreo NOC")
 
 
 async def tarea_horarios_servicio():
-    print("\n[SCHEDULER] Aplicando horarios por dias de servicio...")
+    logger.info("[SCHEDULER] Aplicando horarios por dias de servicio...")
     try:
         r = await aplicar_horarios_servicio()
-        print(f"[SCHEDULER] Horarios: {r['activados']} activados, {r['pausados']} pausados, {r['errores']} errores.\n")
-    except Exception as e:
-        print(f"[SCHEDULER] Error al aplicar horarios: {e}\n")
+        logger.info(
+            "[SCHEDULER] Horarios: %s activados, %s pausados, %s errores.",
+            r["activados"],
+            r["pausados"],
+            r["errores"],
+        )
+    except Exception:
+        logger.exception("[SCHEDULER] Error al aplicar horarios")
 
 
 async def tarea_respaldo_automatico_mikrotik():
-    print("\n[SCHEDULER] Ejecutando respaldo automático de routers MikroTik...")
+    logger.info("[SCHEDULER] Ejecutando respaldo automático de routers MikroTik...")
     try:
         r = await ejecutar_respaldos_mikrotik(origen="automatico")
-        print(
-            f"[SCHEDULER] Respaldos MikroTik: {r['exitosos']}/{r['total_routers']} correctos, "
-            f"{r['subidos_drive']} subidos a Drive, {r['errores']} errores.\n"
+        logger.info(
+            "[SCHEDULER] Respaldos MikroTik: %s/%s correctos, %s subidos a Drive, %s errores.",
+            r["exitosos"],
+            r["total_routers"],
+            r["subidos_drive"],
+            r["errores"],
         )
-    except Exception as e:
-        print(f"[SCHEDULER] Error en respaldo automático MikroTik: {e}\n")
+    except Exception:
+        logger.exception("[SCHEDULER] Error en respaldo automático MikroTik")
 
 
 async def tarea_respaldo_automatico_bd():
-    print("\n[SCHEDULER] Ejecutando respaldo automático de Base de Datos...")
+    logger.info("[SCHEDULER] Ejecutando respaldo automático de Base de Datos...")
     try:
         r = await ejecutar_respaldo_bd(origen="automatico")
         rsp = r["respaldo"]
-        print(
-            f"[SCHEDULER] Respaldo BD ({rsp.nombre_base}): estado={rsp.estado}, "
-            f"drive={rsp.drive_estado}.\n"
+        logger.info(
+            "[SCHEDULER] Respaldo BD (%s): estado=%s, drive=%s.",
+            rsp.nombre_base,
+            rsp.estado,
+            rsp.drive_estado,
         )
-    except Exception as e:
-        print(f"[SCHEDULER] Error en respaldo automático BD: {e}\n")
+    except Exception:
+        logger.exception("[SCHEDULER] Error en respaldo automático BD")
 
 
 def _construir_trigger_respaldos(cfg: dict) -> CronTrigger:
@@ -108,85 +123,62 @@ def _construir_trigger_respaldos(cfg: dict) -> CronTrigger:
     return CronTrigger(hour=hh, minute=mm)
 
 
-def reprogramar_respaldos_mikrotik(cfg: dict | None = None) -> None:
-    cfg = cfg or obtener_configuracion_respaldos()
+def _reprogramar_job_respaldo(job_id: str, nombre: str, tarea, cfg: dict) -> None:
     if not cfg.get("habilitado", True):
-        if scheduler.get_job(JOB_RESPALDOS_ID):
-            scheduler.remove_job(JOB_RESPALDOS_ID)
+        if scheduler.get_job(job_id):
+            scheduler.remove_job(job_id)
         return
-
     scheduler.add_job(
-        tarea_respaldo_automatico_mikrotik,
+        tarea,
         trigger=_construir_trigger_respaldos(cfg),
-        id=JOB_RESPALDOS_ID,
-        name="Respaldo automático de routers MikroTik",
+        id=job_id,
+        name=nombre,
         replace_existing=True,
+    )
+
+
+def _proxima_ejecucion_job(job_id: str) -> str | None:
+    if not scheduler.running:
+        return None
+    job = scheduler.get_job(job_id)
+    return job.next_run_time.isoformat() if job and job.next_run_time else None
+
+
+def reprogramar_respaldos_mikrotik(cfg: dict | None = None) -> None:
+    _reprogramar_job_respaldo(
+        JOB_RESPALDOS_ID,
+        "Respaldo automático de routers MikroTik",
+        tarea_respaldo_automatico_mikrotik,
+        cfg or obtener_configuracion_respaldos(),
     )
 
 
 def obtener_proxima_ejecucion_respaldos() -> str | None:
-    if not scheduler.running:
-        return None
-    job = scheduler.get_job(JOB_RESPALDOS_ID)
-    if not job or not job.next_run_time:
-        return None
-    return job.next_run_time.isoformat()
+    return _proxima_ejecucion_job(JOB_RESPALDOS_ID)
 
 
 def reprogramar_respaldos_bd(cfg: dict | None = None) -> None:
-    cfg = cfg or obtener_configuracion_respaldos_bd()
-    if not cfg.get("habilitado", True):
-        if scheduler.get_job(JOB_RESPALDOS_BD_ID):
-            scheduler.remove_job(JOB_RESPALDOS_BD_ID)
-        return
-
-    scheduler.add_job(
+    _reprogramar_job_respaldo(
+        JOB_RESPALDOS_BD_ID,
+        "Respaldo automático de Base de Datos PostgreSQL",
         tarea_respaldo_automatico_bd,
-        trigger=_construir_trigger_respaldos(cfg),
-        id=JOB_RESPALDOS_BD_ID,
-        name="Respaldo automático de Base de Datos PostgreSQL",
-        replace_existing=True,
+        cfg or obtener_configuracion_respaldos_bd(),
     )
 
 
 def obtener_proxima_ejecucion_respaldos_bd() -> str | None:
-    if not scheduler.running:
-        return None
-    job = scheduler.get_job(JOB_RESPALDOS_BD_ID)
-    if not job or not job.next_run_time:
-        return None
-    return job.next_run_time.isoformat()
+    return _proxima_ejecucion_job(JOB_RESPALDOS_BD_ID)
 
 
 def iniciar_scheduler():
-    scheduler.add_job(
-        tarea_horarios_servicio,
-        trigger=CronTrigger(minute="*/15"),
-        id="horarios_servicio_tsee",
-        name="Activacion por dias de servicio (cada 15 min)",
-        replace_existing=True,
+    tareas_base = (
+        (tarea_horarios_servicio, CronTrigger(minute="*/15"), "horarios_servicio_tsee", "Activacion por dias de servicio (cada 15 min)"),
+        (tarea_nocturna_vencimientos, CronTrigger(hour=0, minute=1), "barrido_nocturno_tsee", "Barrido diario de vencimientos"),
+        (tarea_despacho_matutino_whatsapp, CronTrigger(hour=9, minute=0), "despacho_whatsapp_matutino_tsee", "Despacho matutino WhatsApp (09:00 hrs)"),
+        (tarea_monitoreo_noc, CronTrigger(minute="*/3"), "monitoreo_noc_tsee", "Actualizacion en segundo plano del tablero NOC (cada 3 min)"),
     )
-    scheduler.add_job(
-        tarea_nocturna_vencimientos,
-        trigger=CronTrigger(hour=0, minute=1),
-        id="barrido_nocturno_tsee",
-        name="Barrido diario de vencimientos",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        tarea_despacho_matutino_whatsapp,
-        trigger=CronTrigger(hour=9, minute=0),
-        id="despacho_whatsapp_matutino_tsee",
-        name="Despacho matutino WhatsApp (09:00 hrs)",
-        replace_existing=True,
-    )
-    scheduler.add_job(
-        tarea_monitoreo_noc,
-        trigger=CronTrigger(minute="*/3"),
-        id="monitoreo_noc_tsee",
-        name="Actualizacion en segundo plano del tablero NOC (cada 3 min)",
-        replace_existing=True,
-    )
+    for fn, trigger, job_id, nombre in tareas_base:
+        scheduler.add_job(fn, trigger=trigger, id=job_id, name=nombre, replace_existing=True, coalesce=True, max_instances=1)
     reprogramar_respaldos_mikrotik()
     reprogramar_respaldos_bd()
     scheduler.start()
@@ -195,4 +187,4 @@ def iniciar_scheduler():
 def detener_scheduler():
     if scheduler.running:
         scheduler.shutdown()
-        print("  [SCHEDULER] Detenido.")
+        logger.info("[SCHEDULER] Detenido.")

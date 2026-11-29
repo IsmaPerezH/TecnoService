@@ -46,6 +46,8 @@ async def lifespan(app: FastAPI):
     yield
 
     detener_scheduler()
+    from app.services.whatsapp_service import cerrar_http_client
+    await cerrar_http_client()
     await engine.dispose()
     logger.info("Sistema TSEE apagado")
 
@@ -67,7 +69,6 @@ _origins_regex = (
     r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
     r"|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}"
     r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}"
-    r"|([a-zA-Z0-9-]+\.)+ts\.net"
     r"|[a-zA-Z0-9-]+\.local"
     r")(:\d+)?$"
     if settings.is_development
@@ -79,7 +80,7 @@ app.add_middleware(
     allow_origin_regex=_origins_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type", "X-Portal-Token", "X-Cron-Key", "Accept"],
+    allow_headers=["Authorization", "Content-Type", "X-Portal-Token", "X-Cron-Key", "X-Requested-With", "Accept"],
 )
 
 

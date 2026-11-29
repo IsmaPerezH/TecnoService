@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import {
   ArrowLeft,
   Activity,
@@ -27,6 +28,9 @@ import {
   Calendar,
   MessageSquare,
   Wrench,
+  Clock,
+  Plus,
+  Building2,
 } from 'lucide-react';
 import {
   PageTabs,
@@ -62,6 +66,8 @@ const extraerMensajeError = (err, fallback = 'No se pudo completar la operación
 export default function ClienteDetalle() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const puedeCrearServicio = user?.rol_id !== 2;
 
   const [cliente, setCliente] = useState(null);
   const [catalogos, setCatalogos] = useState({ planes: [], sectores: [], tipos_cliente: [] });
@@ -85,6 +91,9 @@ export default function ClienteDetalle() {
   const [tabModalEditar, setTabModalEditar] = useState('titular');
   const [confirmarCorteModal, setConfirmarCorteModal] = useState(null);
   const [equiposInstalados, setEquiposInstalados] = useState([]);
+  const [serviciosTitular, setServiciosTitular] = useState(null);
+  const [historialEstados, setHistorialEstados] = useState([]);
+  const [modalNuevoServicio, setModalNuevoServicio] = useState(null);
 
   // Visibilidad de contraseñas
   const [mostrarPass, setMostrarPass] = useState({
@@ -113,15 +122,19 @@ export default function ClienteDetalle() {
     try {
       setCargando(true);
       setError('');
-      const [resCliente, resCat, resEquipos] = await Promise.all([
+      const [resCliente, resCat, resEquipos, resServicios, resHistorial] = await Promise.all([
         api.get(`/clientes/${id}`),
         api.get('/clientes/aux/catalogos'),
         api.get(`/ordenes/equipos-cliente/${id}`).catch(() => ({ data: [] })),
+        api.get(`/clientes/${id}/servicios-vinculados`).catch(() => ({ data: null })),
+        api.get(`/clientes/${id}/historial`).catch(() => ({ data: [] })),
       ]);
 
       setCliente(resCliente.data);
       setCatalogos(resCat.data);
       setEquiposInstalados(resEquipos.data || []);
+      setServiciosTitular(resServicios.data);
+      setHistorialEstados(Array.isArray(resHistorial.data) ? resHistorial.data : []);
     } catch (err) {
       setError(extraerMensajeError(err, 'No se pudo cargar la información del cliente.'));
     } finally {
@@ -272,6 +285,45 @@ export default function ClienteDetalle() {
     }
   };
 
+  const abrirModalNuevoServicio = () => {
+    const primerPlan = (catalogos.planes || [])[0];
+    setModalNuevoServicio({
+      etiqueta_servicio: 'Local comercial',
+      direccion: '',
+      sector_id: cliente?.sector_id || '',
+      plan_id: cliente?.plan_id || primerPlan?.id || '',
+      ip_asignada: catalogos.siguiente_ip || '',
+      mes_gratis: true,
+      cargando: false,
+      error: '',
+    });
+  };
+
+  const handleCrearServicioAdicional = async (e) => {
+    e.preventDefault();
+    if (!modalNuevoServicio) return;
+    setModalNuevoServicio((prev) => ({ ...prev, cargando: true, error: '' }));
+    try {
+      const payload = {
+        etiqueta_servicio: modalNuevoServicio.etiqueta_servicio.trim(),
+        direccion: modalNuevoServicio.direccion.trim(),
+        plan_id: Number(modalNuevoServicio.plan_id),
+        sector_id: modalNuevoServicio.sector_id ? Number(modalNuevoServicio.sector_id) : null,
+        ip_asignada: modalNuevoServicio.ip_asignada?.trim() || null,
+        mes_gratis: Boolean(modalNuevoServicio.mes_gratis),
+      };
+      const res = await api.post(`/clientes/${cliente.id}/servicios`, payload);
+      setModalNuevoServicio(null);
+      navigate(`/clientes/${res.data.id}`);
+    } catch (err) {
+      setModalNuevoServicio((prev) => ({
+        ...prev,
+        cargando: false,
+        error: extraerMensajeError(err, 'No se pudo registrar el nuevo servicio.'),
+      }));
+    }
+  };
+
   // Abrir Modal de Edición Compartido
   const abrirModalEditar = (tabInicial) => {
     const tabDestino =
@@ -392,6 +444,11 @@ export default function ClienteDetalle() {
             <h1 className="text-base font-bold text-ink-900 tracking-tight truncate">
               {cliente.nombre_completo}
             </h1>
+            {cliente.etiqueta_servicio && (
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded border border-ink-200 bg-ink-50 text-[11px] font-medium text-ink-600 shrink-0">
+                {cliente.etiqueta_servicio}
+              </span>
+            )}
             <ClasificacionBadge clasificacion={cliente.clasificacion_cliente} />
           </div>
         </div>
@@ -404,6 +461,18 @@ export default function ClienteDetalle() {
                 : cliente.semaforo
             }
           />
+
+          {puedeCrearServicio && (
+            <button
+              type="button"
+              onClick={abrirModalNuevoServicio}
+              className="btn btn-secondary py-1.5 px-3 text-xs flex items-center gap-1.5 cursor-pointer"
+              title="Agregar otro domicilio o servicio a este titular"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Nuevo servicio</span>
+            </button>
+          )}
 
           <Link
             to="/cobranza"
@@ -461,8 +530,53 @@ export default function ClienteDetalle() {
           { id: 'facturacion', label: 'Facturación', icon: DollarSign },
           { id: 'equipos', label: 'Equipos', icon: Wifi },
           { id: 'tickets', label: 'Tickets', icon: MessageSquare },
+          { id: 'historial', label: 'Historial', icon: Clock },
         ]}
       />
+
+      {serviciosTitular?.servicios?.length > 1 && (
+        <div className="card p-4 bg-white border border-ink-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 pb-2.5">
+            <div className="flex items-center gap-2 text-xs font-semibold text-ink-900">
+              <Building2 className="w-4 h-4 text-ink-400" strokeWidth={1.75} />
+              <span>Servicios del titular ({serviciosTitular.total_servicios})</span>
+            </div>
+            <span className="text-xs text-ink-500 tabular">
+              Mensualidad acumulada:{' '}
+              <strong className="font-mono text-ink-900">
+                ${Number(serviciosTitular.mensualidad_acumulada || 0).toFixed(2)} MXN
+              </strong>
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {serviciosTitular.servicios.map((srv) => (
+              <Link
+                key={srv.id}
+                to={`/clientes/${srv.id}`}
+                className={`rounded-lg border p-3 transition-colors block ${
+                  srv.es_actual
+                    ? 'border-brand-500 bg-brand-50/40'
+                    : 'border-ink-200 bg-white hover:bg-ink-50'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-ink-900 truncate">
+                    {srv.etiqueta_servicio}
+                  </span>
+                  <SemaforoBadge semaforo={srv.estado === 'suspendido' ? 'rojo' : srv.semaforo} />
+                </div>
+                <p className="mt-1 text-[11px] text-ink-500 truncate">{srv.direccion}</p>
+                <div className="mt-2 flex items-center justify-between text-[11px] text-ink-600 tabular">
+                  <span className="font-mono">{srv.ip_asignada || srv.pppoe_usuario || `#${srv.id}`}</span>
+                  <span className="font-mono font-semibold text-ink-900">
+                    ${Number(srv.precio_efectivo || 0).toFixed(2)}
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
 
       {tabActiva === 'perfil' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -1339,6 +1453,213 @@ export default function ClienteDetalle() {
 
       {/* VISTA: TICKETS */}
       {tabActiva === 'tickets' && <TabTicketsCliente clienteId={id} />}
+
+      {/* PESTAÑA: HISTORIAL DE ESTADOS */}
+      {tabActiva === 'historial' && (
+        <div className="card bg-white border border-ink-200 rounded-lg overflow-hidden">
+          <div className="p-4 border-b border-ink-200 flex items-center justify-between gap-3">
+            <h3 className="text-sm font-semibold text-ink-900">Historial de Estado y Plan</h3>
+            <span className="text-xs text-ink-500 tabular">
+              {historialEstados.length} {historialEstados.length === 1 ? 'evento' : 'eventos'}
+            </span>
+          </div>
+          {historialEstados.length === 0 ? (
+            <div className="p-10 text-center text-xs text-ink-500">
+              Sin movimientos de estado registrados.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs tabular">
+                <thead>
+                  <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                    <th className="py-2.5 px-4">Fecha</th>
+                    <th className="py-2.5 px-4">Evento</th>
+                    <th className="py-2.5 px-4">Transición</th>
+                    <th className="py-2.5 px-4">Origen</th>
+                    <th className="py-2.5 px-4">Motivo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-ink-100">
+                  {historialEstados.map((h) => {
+                    const esPositivo = ['alta', 'activacion', 'reactivacion'].includes(h.tipo_evento);
+                    const esCorte = ['suspension', 'cancelacion'].includes(h.tipo_evento);
+                    const fechaFmt = h.fecha
+                      ? new Date(h.fecha).toLocaleString('es-MX', {
+                          year: 'numeric',
+                          month: '2-digit',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : '—';
+                    return (
+                      <tr key={h.id} className="hover:bg-ink-50/60 transition-colors">
+                        <td className="py-3 px-4 font-mono text-ink-700 whitespace-nowrap">
+                          {fechaFmt}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`font-semibold capitalize ${
+                              esPositivo
+                                ? 'text-emerald-700'
+                                : esCorte
+                                  ? 'text-red-700'
+                                  : 'text-ink-800'
+                            }`}
+                          >
+                            {String(h.tipo_evento || '').replace('_', ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-ink-800">
+                          {h.estado_anterior ? (
+                            <span className="capitalize">
+                              {h.estado_anterior} → <strong>{h.estado_nuevo}</strong>
+                            </span>
+                          ) : (
+                            <strong className="capitalize">{h.estado_nuevo}</strong>
+                          )}
+                          {h.nombre_plan_nuevo && (
+                            <span className="block text-[11px] text-ink-500">
+                              {h.nombre_plan_anterior && h.nombre_plan_anterior !== h.nombre_plan_nuevo
+                                ? `${h.nombre_plan_anterior} → ${h.nombre_plan_nuevo}`
+                                : h.nombre_plan_nuevo}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 font-mono text-[11px] text-ink-600">
+                          {h.origen}
+                        </td>
+                        <td className="py-3 px-4 text-ink-600 max-w-md">
+                          {h.motivo || '—'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {modalNuevoServicio && (
+        <Modal
+          open={true}
+          onClose={() => setModalNuevoServicio(null)}
+          title="Nuevo servicio del mismo titular"
+          size="md"
+          icon={Building2}
+        >
+          <form onSubmit={handleCrearServicioAdicional} className="space-y-3.5 text-xs">
+            {modalNuevoServicio.error && (
+              <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg">
+                {modalNuevoServicio.error}
+              </div>
+            )}
+
+            <p className="text-ink-600">
+              Se vinculará un nuevo contrato bajo el titular{' '}
+              <strong className="text-ink-900">{cliente.nombre_completo}</strong> ({cliente.telefono}).
+            </p>
+
+            <div>
+              <label className="label">Nombre de ubicación *</label>
+              <input
+                type="text"
+                required
+                value={modalNuevoServicio.etiqueta_servicio}
+                onChange={(e) =>
+                  setModalNuevoServicio({ ...modalNuevoServicio, etiqueta_servicio: e.target.value })
+                }
+                placeholder="Ej. Local comercial, Casa 2, Bodega"
+                className="input text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="label">Dirección de instalación *</label>
+              <input
+                type="text"
+                required
+                value={modalNuevoServicio.direccion}
+                onChange={(e) =>
+                  setModalNuevoServicio({ ...modalNuevoServicio, direccion: e.target.value })
+                }
+                placeholder="Calle, número y referencia"
+                className="input text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="label">Plan *</label>
+                <select
+                  required
+                  value={modalNuevoServicio.plan_id}
+                  onChange={(e) =>
+                    setModalNuevoServicio({ ...modalNuevoServicio, plan_id: e.target.value })
+                  }
+                  className="select w-full text-xs"
+                >
+                  {(catalogos.planes || []).map((pl) => (
+                    <option key={pl.id} value={pl.id}>
+                      {pl.nombre} (${Number(pl.precio).toFixed(0)})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="label">Sector</label>
+                <select
+                  value={modalNuevoServicio.sector_id}
+                  onChange={(e) =>
+                    setModalNuevoServicio({ ...modalNuevoServicio, sector_id: e.target.value })
+                  }
+                  className="select w-full text-xs"
+                >
+                  <option value="">Sin sector</option>
+                  {(catalogos.sectores || []).map((sc) => (
+                    <option key={sc.id} value={sc.id}>
+                      {sc.nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="label">IP asignada (opcional)</label>
+              <input
+                type="text"
+                value={modalNuevoServicio.ip_asignada}
+                onChange={(e) =>
+                  setModalNuevoServicio({ ...modalNuevoServicio, ip_asignada: e.target.value })
+                }
+                placeholder="Ej. 192.168.30.25"
+                className="input font-mono text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-ink-100">
+              <button
+                type="button"
+                onClick={() => setModalNuevoServicio(null)}
+                className="btn btn-secondary text-xs"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={modalNuevoServicio.cargando}
+                className="btn btn-primary text-xs"
+              >
+                {modalNuevoServicio.cargando ? 'Guardando…' : 'Crear servicio'}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
       <ModalClienteForm
         open={modalEditar}

@@ -79,6 +79,9 @@ class DetalleOrdenServicio(Base):
     descripcion: Mapped[str] = mapped_column(String(255), nullable=False)
     cantidad: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=1)
     precio_unitario: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    costo_unitario_snapshot: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
     subtotal: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     numero_serie: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     notas: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

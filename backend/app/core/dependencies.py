@@ -1,3 +1,4 @@
+import re
 from enum import IntEnum
 from typing import Annotated, Optional
 from fastapi import Depends, HTTPException, Request, status
@@ -6,11 +7,23 @@ from jose import JWTError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from app.config import settings
 from app.database import get_db
 from app.core.security import decode_token, esta_token_revocado, firma_version_password
-from app.models.usuarios import Usuario, TipoCuentaEnum
+from app.models.usuarios import Usuario
 
 COOKIE_TOKEN_NAME = "tsee_access_token"
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+_DEV_ORIGIN_RE = re.compile(
+    r"^https?://("
+    r"localhost|127\.0\.0\.1"
+    r"|192\.168\.\d{1,3}\.\d{1,3}"
+    r"|10\.\d{1,3}\.\d{1,3}\.\d{1,3}"
+    r"|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}"
+    r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}"
+    r"|[a-zA-Z0-9-]+\.local"
+    r")(:\d+)?$"
+)
 
 
 class RolIdEnum(IntEnum):
@@ -24,12 +37,28 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login", auto_error=F
 DBSession = Annotated[AsyncSession, Depends(get_db)]
 
 
+def _origen_csrf_valido(request: Request) -> bool:
+    if request.headers.get("x-requested-with"):
+        return True
+    origin = (request.headers.get("origin") or "").strip().rstrip("/")
+    if not origin:
+        return False
+    permitidos = {o.rstrip("/") for o in settings.cors_origins}
+    if origin in permitidos:
+        return True
+    if settings.is_development and _DEV_ORIGIN_RE.match(origin):
+        return True
+    return False
+
+
 def _extraer_token(request: Optional[Request], bearer_token: Optional[str]) -> Optional[str]:
     if bearer_token:
         return bearer_token
     if request is not None:
         cookie_tok = request.cookies.get(COOKIE_TOKEN_NAME)
         if cookie_tok:
+            if request.method.upper() not in _SAFE_METHODS and not _origen_csrf_valido(request):
+                return None
             return cookie_tok
     return None
 
@@ -66,7 +95,7 @@ async def get_current_user(
     if not pwd_v or pwd_v != firma_version_password(user.contrasena_hash):
         raise err_auth
 
-    if user.tipo_cuenta != TipoCuentaEnum.personal or user.rol_id is None:
+    if user.rol_id is None:
         raise err_auth
     return user
 
@@ -88,7 +117,7 @@ async def get_optional_user(
         user = res.scalar_one_or_none()
         if not user or not user.activo:
             return None
-        if user.tipo_cuenta != TipoCuentaEnum.personal or user.rol_id is None:
+        if user.rol_id is None:
             return None
         pwd_v = payload.get("pwd_v")
         if not pwd_v or pwd_v != firma_version_password(user.contrasena_hash):

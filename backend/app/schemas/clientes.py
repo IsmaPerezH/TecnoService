@@ -52,11 +52,16 @@ class _ValidadoresServicioMixin(BaseModel):
             return None
         s = str(val).strip()
         try:
-            return str(IPv4Address(s))
+            ip_obj = IPv4Address(s)
         except ValueError as exc:
             raise ValueError(
                 f"La dirección IP '{val}' no es una IPv4 válida (ej. 192.168.30.10)."
             ) from exc
+        if ip_obj.is_unspecified or ip_obj.is_loopback or ip_obj.is_multicast or str(ip_obj) == "255.255.255.255":
+            raise ValueError(
+                f"La dirección IP '{ip_obj}' es reservada (loopback, multicast o broadcast) y no puede asignarse a un suscriptor."
+            )
+        return str(ip_obj)
 
     @field_validator("fecha_instalacion", "fecha_vencimiento", mode="before", check_fields=False)
     @classmethod
@@ -145,6 +150,8 @@ class ClienteBase(BaseModel):
 
 
 class ClienteCreate(ClienteBase, _ValidadoresServicioMixin):
+    titular_id: Optional[int] = None
+    etiqueta_servicio: str = Field(default="Domicilio principal", min_length=2, max_length=80)
     ip_asignada: Optional[Union[IPv4Address, str]] = None
     tipo_conexion: str = Field(default="auto", pattern=_REGEX_TIPO_CONEXION)
     pppoe_usuario: Optional[str] = Field(None, max_length=50)
@@ -184,6 +191,7 @@ class ClienteCreate(ClienteBase, _ValidadoresServicioMixin):
 
 
 class ClienteUpdate(_ValidadoresServicioMixin):
+    etiqueta_servicio: Optional[str] = Field(None, min_length=2, max_length=80)
     nombre_completo: Optional[str] = Field(None, min_length=3, max_length=200)
     telefono: Optional[str] = Field(None, min_length=10, max_length=20)
     telefono_alternativo: Optional[str] = Field(None, max_length=20)
@@ -226,6 +234,8 @@ class ClienteUpdate(_ValidadoresServicioMixin):
 
 class ClienteRead(ClienteBase):
     id: int
+    titular_id: Optional[int] = None
+    etiqueta_servicio: str = "Domicilio principal"
     ip_asignada: Optional[Union[IPv4Address, str]] = None
     tipo_conexion: str = "auto"
     pppoe_usuario: Optional[str] = None
@@ -283,3 +293,72 @@ class ClienteMapaItem(BaseModel):
     semaforo: str
     tipo_cliente_id: int
     sector_id: Optional[int] = None
+
+
+class HistorialEstadoClienteRead(BaseModel):
+    id: int
+    cliente_id: int
+    estado_anterior: Optional[EstadoClienteEnum] = None
+    estado_nuevo: EstadoClienteEnum
+    plan_anterior_id: Optional[int] = None
+    plan_nuevo_id: Optional[int] = None
+    nombre_plan_anterior: Optional[str] = None
+    nombre_plan_nuevo: Optional[str] = None
+    precio_anterior: Optional[Decimal] = None
+    precio_nuevo: Optional[Decimal] = None
+    sector_id: Optional[int] = None
+    tipo_evento: str
+    origen: str
+    usuario_id: Optional[int] = None
+    nombre_usuario: Optional[str] = None
+    motivo: Optional[str] = None
+    fecha: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class NuevoServicioTitularCreate(_ValidadoresServicioMixin):
+    etiqueta_servicio: str = Field(..., min_length=2, max_length=80)
+    direccion: str = Field(..., min_length=3, max_length=500)
+    latitud: Optional[Decimal] = Field(None, ge=-90, le=90)
+    longitud: Optional[Decimal] = Field(None, ge=-180, le=180)
+    tipo_cliente_id: int = 1
+    plan_id: int
+    sector_id: Optional[int] = None
+    precio_contratado: Optional[Decimal] = Field(None, ge=0)
+    ip_asignada: Optional[Union[IPv4Address, str]] = None
+    tipo_conexion: str = Field(default="auto", pattern=_REGEX_TIPO_CONEXION)
+    pppoe_usuario: Optional[str] = Field(None, max_length=50)
+    pppoe_password: Optional[str] = Field(None, max_length=100)
+    modalidad_cobro: str = "mensual"
+    fecha_instalacion: Optional[date] = None
+    mes_gratis: bool = True
+
+
+class ServicioVinculadoItem(BaseModel):
+    id: int
+    etiqueta_servicio: str
+    direccion: str
+    ip_asignada: Optional[str] = None
+    pppoe_usuario: Optional[str] = None
+    plan_id: Optional[int] = None
+    plan_nombre: Optional[str] = None
+    sector_id: Optional[int] = None
+    sector_nombre: Optional[str] = None
+    precio_efectivo: Decimal = Decimal("0.00")
+    fecha_vencimiento: Optional[date] = None
+    estado: EstadoClienteEnum
+    semaforo: str
+    es_actual: bool = False
+
+
+class TitularServiciosResumenRead(BaseModel):
+    titular_id: int
+    nombre_completo: str
+    telefono: str
+    correo: Optional[str] = None
+    rfc: Optional[str] = None
+    total_servicios: int
+    servicios_activos: int
+    mensualidad_acumulada: Decimal = Decimal("0.00")
+    servicios: List[ServicioVinculadoItem] = []

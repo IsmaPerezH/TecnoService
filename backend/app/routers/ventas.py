@@ -23,18 +23,26 @@ _VENTA_LOAD_OPTIONS = (
 
 
 def _serializar_venta(v: Venta) -> VentaRead:
-    detalles_dto = [
-        DetalleVentaRead(
-            id=d.id,
-            venta_id=d.venta_id,
-            producto_id=d.producto_id,
-            nombre_producto=d.producto.nombre if d.producto else "Producto",
-            cantidad=d.cantidad,
-            precio_unitario=d.precio_unitario,
-            subtotal=d.subtotal,
+    detalles_dto = []
+    costo_acum = Decimal("0.00")
+    for d in v.detalles:
+        costo_u = Decimal(str(getattr(d, "costo_unitario_snapshot", None) or 0))
+        costo_acum += Decimal(str(d.cantidad)) * costo_u
+        detalles_dto.append(
+            DetalleVentaRead(
+                id=d.id,
+                venta_id=d.venta_id,
+                producto_id=d.producto_id,
+                nombre_producto=d.producto.nombre if d.producto else "Producto",
+                cantidad=d.cantidad,
+                precio_unitario=d.precio_unitario,
+                costo_unitario_snapshot=costo_u,
+                subtotal=d.subtotal,
+            )
         )
-        for d in v.detalles
-    ]
+    costo_total_snap = costo_acum.quantize(Decimal("0.01"))
+    es_activa = (v.estado.value if hasattr(v.estado, "value") else str(v.estado)) == "activa"
+    utilidad = (Decimal(str(v.total)) - costo_total_snap).quantize(Decimal("0.01")) if es_activa else Decimal("0.00")
 
     return VentaRead(
         id=v.id,
@@ -45,6 +53,8 @@ def _serializar_venta(v: Venta) -> VentaRead:
         nombre_tipo_precio=v.tipo_precio.nombre if v.tipo_precio else None,
         descuento=v.descuento,
         total=v.total,
+        costo_total_snapshot=costo_total_snap,
+        utilidad_bruta=utilidad,
         metodo_pago=v.metodo_pago,
         estado=v.estado.value if hasattr(v.estado, "value") else str(v.estado),
         fecha_venta=v.fecha_venta,
@@ -148,6 +158,7 @@ async def crear_venta(
             producto_id=item.producto_id,
             cantidad=item.cantidad,
             precio_unitario=precio_final,
+            costo_unitario_snapshot=Decimal(str(producto.precio_costo or 0)),
             subtotal=subtotal_item,
         )
         db.add(detalle)

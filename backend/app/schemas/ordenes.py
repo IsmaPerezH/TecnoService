@@ -21,6 +21,7 @@ class DetalleOrdenRead(BaseModel):
     descripcion: str
     cantidad: Decimal
     precio_unitario: Decimal
+    costo_unitario_snapshot: Decimal = Decimal("0.00")
     subtotal: Decimal
     numero_serie: Optional[str]
     notas: Optional[str]
@@ -109,6 +110,7 @@ class OrdenServicioRead(BaseModel):
     observaciones: Optional[str]
     costo_mano_obra: Decimal
     costo_total: Decimal
+    costo_materiales_snapshot: Decimal = Decimal("0.00")
     meses_incluidos: Optional[str]
     estado: EstadoOrdenEnum
     fecha_orden: date

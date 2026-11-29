@@ -1,9 +1,20 @@
+import asyncio
+from decimal import Decimal
 from typing import List
-from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select, func
+from fastapi import APIRouter, HTTPException, Query, status
+from sqlalchemy import select, func, text, delete
 from sqlalchemy.orm import selectinload
 
-from app.models.usuarios import Usuario, Rol, TipoCuentaEnum
+from app.models.usuarios import Usuario, Rol
+from app.models.inventario import (
+    Producto,
+    StockTecnico,
+    MovimientoInventario,
+    TipoMovEnum,
+    ValeSalidaCampo,
+    EstadoValeEnum,
+)
+from app.services.inventario_service import registrar_movimiento_almacen
 from app.core.security import hash_password
 from app.core.dependencies import CurrentAdmin, DBSession
 from app.schemas.usuarios import RolRead, UsuarioConRol, UsuarioCreate, UsuarioUpdate
@@ -19,7 +30,6 @@ async def listar_usuarios(
     result = await db.execute(
         select(Usuario)
         .options(selectinload(Usuario.rol))
-        .where(Usuario.tipo_cuenta == TipoCuentaEnum.personal)
         .order_by(Usuario.id.asc())
     )
     return [UsuarioConRol.desde_modelo(u) for u in result.scalars().all()]
@@ -69,9 +79,8 @@ async def crear_usuario(
         nombre=datos.nombre.strip(),
         apellido=datos.apellido.strip(),
         correo=correo_limpio,
-        contrasena_hash=hash_password(datos.contrasena),
+        contrasena_hash=await asyncio.to_thread(hash_password, datos.contrasena),
         rol_id=datos.rol_id,
-        tipo_cuenta=TipoCuentaEnum.personal,
         activo=datos.activo,
     )
 
@@ -93,7 +102,7 @@ async def actualizar_usuario(
     result = await db.execute(
         select(Usuario)
         .options(selectinload(Usuario.rol))
-        .where(Usuario.id == usuario_id, Usuario.tipo_cuenta == TipoCuentaEnum.personal)
+        .where(Usuario.id == usuario_id)
     )
     usuario = result.scalar_one_or_none()
     if not usuario:
@@ -136,7 +145,7 @@ async def actualizar_usuario(
     if datos.apellido is not None:
         usuario.apellido = datos.apellido.strip()
     if datos.contrasena:
-        usuario.contrasena_hash = hash_password(datos.contrasena)
+        usuario.contrasena_hash = await asyncio.to_thread(hash_password, datos.contrasena)
 
     await db.commit()
 
@@ -149,20 +158,100 @@ async def desactivar_usuario(
     usuario_id: int,
     current_admin: CurrentAdmin,
     db: DBSession,
+    permanente: bool = Query(default=False),
 ):
     if current_admin.id == usuario_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No puedes desactivar tu propia cuenta de usuario",
+            detail="No puedes desactivar ni eliminar tu propia cuenta de usuario",
         )
 
     result = await db.execute(
-        select(Usuario).where(Usuario.id == usuario_id, Usuario.tipo_cuenta == TipoCuentaEnum.personal)
+        select(Usuario).where(Usuario.id == usuario_id)
     )
     usuario = result.scalar_one_or_none()
     if not usuario:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Usuario no encontrado")
 
-    usuario.activo = False
+    if not permanente:
+        usuario.activo = False
+        await db.commit()
+        return {"mensaje": f"Usuario '{usuario.nombre_usuario}' desactivado exitosamente"}
+
+    if usuario.nombre_usuario.lower() == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="La cuenta principal 'admin' no puede eliminarse permanentemente.",
+        )
+
+    vales_pend = (
+        await db.execute(
+            select(func.count(ValeSalidaCampo.id)).where(
+                ValeSalidaCampo.tecnico_id == usuario_id,
+                ValeSalidaCampo.estado == EstadoValeEnum.pendiente.value,
+            )
+        )
+    ).scalar() or 0
+    if vales_pend > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="El usuario tiene vales de salida pendientes por liquidar. Liquídalos antes de eliminarlo.",
+        )
+
+    stocks = (
+        await db.execute(
+            select(StockTecnico).where(StockTecnico.tecnico_id == usuario_id).with_for_update()
+        )
+    ).scalars().all()
+    nombre_usr = usuario.nombre_usuario
+    for st in stocks:
+        cant = Decimal(str(st.cantidad or 0))
+        if cant > Decimal("0"):
+            prod = await db.get(Producto, st.producto_id)
+            st.cantidad = Decimal("0")
+            db.add(MovimientoInventario(
+                producto_id=st.producto_id,
+                tipo=TipoMovEnum.ajuste_salida,
+                ubicacion="camioneta",
+                tecnico_id=usuario_id,
+                cantidad=cant,
+                stock_antes=cant,
+                stock_despues=Decimal("0"),
+                costo_unitario=Decimal(str(prod.precio_costo or 0)) if prod else Decimal("0"),
+                motivo=f"Reintegro automático a bodega por baja de usuario @{nombre_usr}",
+                usuario_id=current_admin.id,
+            ))
+            await registrar_movimiento_almacen(
+                db=db,
+                producto_id=st.producto_id,
+                tipo=TipoMovEnum.devolucion,
+                cantidad=cant,
+                motivo=f"Reintegro desde camioneta por eliminación de usuario @{nombre_usr}",
+                usuario=current_admin,
+            )
+    await db.execute(delete(StockTecnico).where(StockTecnico.tecnico_id == usuario_id))
+
+    params = {"uid": usuario_id, "aid": current_admin.id}
+    for sql in (
+        "UPDATE ordenes_servicio SET tecnico_id = NULL WHERE tecnico_id = :uid",
+        "UPDATE movimientos_inventario SET tecnico_id = NULL WHERE tecnico_id = :uid",
+        "UPDATE tickets SET asignado_a_usuario_id = NULL WHERE asignado_a_usuario_id = :uid",
+        "UPDATE historial_estado_cliente SET usuario_id = NULL WHERE usuario_id = :uid",
+        "UPDATE respaldos_bd SET creado_por_usuario_id = NULL WHERE creado_por_usuario_id = :uid",
+        "UPDATE respaldos_mikrotik SET creado_por_usuario_id = NULL WHERE creado_por_usuario_id = :uid",
+        "UPDATE promesas_pago SET otorgado_por_usuario_id = NULL WHERE otorgado_por_usuario_id = :uid",
+        "UPDATE movimientos_inventario SET usuario_id = :aid WHERE usuario_id = :uid",
+        "UPDATE ordenes_servicio SET registrado_por_usuario_id = :aid WHERE registrado_por_usuario_id = :uid",
+        "UPDATE vales_salida_campo SET tecnico_id = :aid WHERE tecnico_id = :uid",
+        "UPDATE vales_salida_campo SET registrado_por_usuario_id = :aid WHERE registrado_por_usuario_id = :uid",
+        "UPDATE pagos SET registrado_por_usuario_id = :aid WHERE registrado_por_usuario_id = :uid",
+        "UPDATE ventas SET registrado_por_usuario_id = :aid WHERE registrado_por_usuario_id = :uid",
+        "UPDATE tickets SET creado_por_usuario_id = :aid WHERE creado_por_usuario_id = :uid",
+        "UPDATE comentarios_ticket SET usuario_id = :aid WHERE usuario_id = :uid",
+        "UPDATE logs_auditoria SET usuario_id = :aid WHERE usuario_id = :uid",
+    ):
+        await db.execute(text(sql), params)
+
+    await db.execute(delete(Usuario).where(Usuario.id == usuario_id))
     await db.commit()
-    return {"mensaje": f"Usuario '{usuario.nombre_usuario}' desactivado exitosamente"}
+    return {"mensaje": f"Usuario '{nombre_usr}' eliminado permanentemente"}

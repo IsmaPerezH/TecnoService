@@ -1,9 +1,10 @@
 import asyncio
+import logging
 from datetime import date, timedelta
 from decimal import Decimal
 import re
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, text
+from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 from app.models.ordenes import (
@@ -20,7 +21,14 @@ from app.schemas.ordenes import OrdenServicioCreate, InstalacionWizardCreate
 from app.core.crypto import encrypt_secret, is_encrypted
 from app.services import mikrotik_service
 from app.services.router_resolver import aprovisionar_servicio_mikrotik
-from app.services.facturacion import fin_mes_gratis
+from app.services.facturacion import (
+    establecer_contexto_historial_cliente,
+    fin_mes_gratis,
+    generar_folio_secuencial,
+    normalizar_dias_semana,
+)
+
+logger = logging.getLogger(__name__)
 
 
 def normalizar_mac(mac: str | None) -> str | None:
@@ -33,28 +41,23 @@ def normalizar_mac(mac: str | None) -> str | None:
 
 
 async def generar_folio_orden(db: AsyncSession) -> str:
-    anio = date.today().year
-    prefijo = f"ORD-{anio}-"
+    return await generar_folio_secuencial(db, OrdenServicio, "ORD", 202603)
 
-    await db.execute(text("SELECT pg_advisory_xact_lock(202603)"))
 
+async def _prebloquear_productos_ordenados(
+    db: AsyncSession, producto_ids: list[int]
+) -> dict[int, Producto]:
+    ids_unicos = sorted({int(pid) for pid in producto_ids if pid})
+    if not ids_unicos:
+        return {}
     res = await db.execute(
-        select(OrdenServicio.folio)
-        .where(OrdenServicio.folio.like(f"{prefijo}%"))
-        .order_by(OrdenServicio.id.desc())
-        .limit(1)
+        select(Producto)
+        .where(Producto.id.in_(ids_unicos))
+        .order_by(Producto.id.asc())
+        .with_for_update()
+        .execution_options(populate_existing=True)
     )
-    ultimo = res.scalar_one_or_none()
-    siguiente = 1
-    if ultimo:
-        try:
-            siguiente = int(ultimo.split("-")[-1]) + 1
-        except ValueError:
-            res_cnt = await db.execute(
-                select(func.count(OrdenServicio.id)).where(OrdenServicio.folio.like(f"{prefijo}%"))
-            )
-            siguiente = (res_cnt.scalar() or 0) + 1
-    return f"{prefijo}{siguiente:05d}"
+    return {p.id: p for p in res.scalars().all()}
 
 
 async def _cargar_vales_tecnico(
@@ -176,28 +179,63 @@ async def _descontar_material_orden(
 
     restante = cant_req
     fuentes: list[str] = []
+    costo_u = Decimal(str(producto.precio_costo or 0))
 
     if origen_material != "bodega":
         if st_cam and disp_cam > 0 and restante > 0:
             tomar_cam = min(disp_cam, restante)
-            st_cam.cantidad = Decimal(st_cam.cantidad) - tomar_cam
+            nuevo_cam = disp_cam - tomar_cam
+            st_cam.cantidad = nuevo_cam
             restante -= tomar_cam
             fuentes.append("Camioneta")
+            db.add(MovimientoInventario(
+                producto_id=producto.id,
+                tipo=TipoMovEnum.salida_instalacion,
+                ubicacion="camioneta",
+                tecnico_id=orden.tecnico_id,
+                cantidad=tomar_cam,
+                stock_antes=disp_cam,
+                stock_despues=nuevo_cam,
+                costo_unitario=costo_u,
+                motivo=f"Instalación en domicilio de cliente ID {cliente_id} ({orden.folio}) [Camioneta]",
+                orden_servicio_id=orden.id,
+                detalle_orden_id=detalle.id,
+                usuario_id=usuario_id,
+            ))
 
         folios_usados: list[str] = []
+        vale_ids_usados: list[int] = []
+        tomado_vales = Decimal("0.00")
         for vale, d_vale, disp in candidatos_vale:
             if restante <= 0:
                 break
             tomar = min(disp, restante)
             d_vale.cantidad_utilizada = Decimal(d_vale.cantidad_utilizada) + tomar
             restante -= tomar
+            tomado_vales += tomar
             if vale.folio not in folios_usados:
                 folios_usados.append(vale.folio)
-        if folios_usados:
-            fuentes.append(f"Kit {', '.join(folios_usados)}")
+                vale_ids_usados.append(vale.id)
+        if folios_usados and tomado_vales > 0:
+            etiqueta_kit = f"Kit {', '.join(folios_usados)}"
+            fuentes.append(etiqueta_kit)
+            db.add(MovimientoInventario(
+                producto_id=producto.id,
+                tipo=TipoMovEnum.salida_instalacion,
+                ubicacion="vale_campo",
+                tecnico_id=orden.tecnico_id,
+                vale_id=vale_ids_usados[0] if len(vale_ids_usados) == 1 else None,
+                cantidad=tomado_vales,
+                costo_unitario=costo_u,
+                motivo=f"Instalación en domicilio de cliente ID {cliente_id} ({orden.folio}) [{etiqueta_kit}]",
+                orden_servicio_id=orden.id,
+                detalle_orden_id=detalle.id,
+                usuario_id=usuario_id,
+            ))
 
     if restante > 0:
-        producto.stock_actual -= restante
+        nuevo_bodega = stock_bodega - restante
+        producto.stock_actual = nuevo_bodega
         fuentes.append("Bodega directa" if origen_material == "bodega" else "Bodega")
 
         sufijo = f" [{' + '.join(fuentes)}]" if fuentes else ""
@@ -206,7 +244,11 @@ async def _descontar_material_orden(
         db.add(MovimientoInventario(
             producto_id=producto.id,
             tipo=TipoMovEnum.salida_instalacion,
+            ubicacion="bodega",
             cantidad=restante,
+            stock_antes=stock_bodega,
+            stock_despues=nuevo_bodega,
+            costo_unitario=costo_u,
             motivo=motivo,
             orden_servicio_id=orden.id,
             detalle_orden_id=detalle.id,
@@ -250,17 +292,25 @@ async def crear_orden_servicio_transaccional(
     await db.flush()
     await db.refresh(orden)
 
+    # Pre-bloquear productos en orden ascendente antes de StockTecnico y DetalleOrdenServicio
+    # para prevenir deadlocks AB-BA y escalados FOR KEY SHARE -> FOR UPDATE.
+    productos_lock_map = await _prebloquear_productos_ordenados(
+        db, [p.producto_id for p in data.detalles if p.producto_id]
+    )
     vales_activos = await _cargar_vales_tecnico(db, data.tecnico_id) if data.origen_material != "bodega" else []
     stock_tecnico_map = await _cargar_stock_tecnico(db, data.tecnico_id) if data.origen_material != "bodega" else {}
 
     for partida in data.detalles:
         subtotal_item = Decimal(partida.cantidad) * Decimal(partida.precio_unitario)
+        prod_snap = productos_lock_map.get(partida.producto_id) if partida.producto_id else None
+        costo_snap = Decimal(str(prod_snap.precio_costo or 0)) if prod_snap else Decimal("0.00")
         detalle = DetalleOrdenServicio(
             orden_servicio_id=orden.id,
             producto_id=partida.producto_id,
             descripcion=partida.descripcion,
             cantidad=partida.cantidad,
             precio_unitario=partida.precio_unitario,
+            costo_unitario_snapshot=costo_snap,
             subtotal=subtotal_item,
             numero_serie=partida.numero_serie,
             notas=partida.notas,
@@ -303,36 +353,78 @@ def _sincronizar_ficha_cliente_instalacion(
     antena_mac_norm = normalizar_mac(data.antena_mac)
     if antena_mac_norm:
         cliente.antena_mac = antena_mac_norm
-    if data.antena_ip and data.antena_ip.strip():
-        cliente.antena_ip = data.antena_ip.strip()
-    if data.antena_user and data.antena_user.strip():
-        cliente.antena_user = data.antena_user.strip()
-    if data.antena_pass and data.antena_pass.strip():
-        cliente.antena_pass = data.antena_pass.strip()
-
     if router_nombre_modelo:
         cliente.router_modelo = router_nombre_modelo[:100]
-    if data.router_user_custom and data.router_user_custom.strip():
-        cliente.router_user_custom = data.router_user_custom.strip()
-    if data.router_pass_custom and data.router_pass_custom.strip():
-        cliente.router_pass_custom = data.router_pass_custom.strip()
 
-    if data.wifi_ssid and data.wifi_ssid.strip():
-        cliente.wifi_ssid = data.wifi_ssid.strip()
-    if data.wifi_password and data.wifi_password.strip():
-        cliente.wifi_password = data.wifi_password.strip()
+    for campo in (
+        "antena_ip",
+        "antena_user",
+        "antena_pass",
+        "router_user_custom",
+        "router_pass_custom",
+        "wifi_ssid",
+        "wifi_password",
+    ):
+        val = getattr(data, campo, None)
+        if val and val.strip():
+            setattr(cliente, campo, val.strip())
 
     if data.latitud is not None and data.longitud is not None:
         cliente.latitud = data.latitud
         cliente.longitud = data.longitud
 
 
+async def ejecutar_aprovisionamiento_pos_instalacion(
+    db: AsyncSession,
+    accion_mk: dict | None,
+) -> None:
+    """Ejecuta el alta de cola/PPPoE y amarre ARP en MikroTik fuera de los bloqueos FOR UPDATE."""
+    if not accion_mk or not accion_mk.get("plan_id"):
+        return
+
+    cliente_id = accion_mk["cliente_id"]
+    try:
+        cliente = await db.get(Cliente, cliente_id)
+        plan_obj = await db.get(Plan, accion_mk["plan_id"])
+        if not cliente or not plan_obj:
+            return
+
+        _, router_dto = await aprovisionar_servicio_mikrotik(
+            cliente,
+            db,
+            plan_obj,
+            suspender_si_fuera_horario=True,
+        )
+        antena_mac_norm = accion_mk.get("antena_mac")
+        router_mac_norm = accion_mk.get("router_mac")
+        mac_cpe = antena_mac_norm or router_mac_norm
+        ya_amarrado_en_aprov = bool(
+            router_dto and getattr(router_dto, "amarre_arp", False) and antena_mac_norm
+        )
+        if cliente.ip_asignada and mac_cpe and not ya_amarrado_en_aprov:
+            try:
+                await asyncio.to_thread(
+                    mikrotik_service.vincular_arp_mac,
+                    ip=str(cliente.ip_asignada),
+                    mac=mac_cpe,
+                    interfaz=getattr(router_dto, "interfaz_lan", None) if router_dto else None,
+                    comentario=f"TSEE Suscriptor #{cliente.id} - {cliente.nombre_completo[:24]}",
+                    router=router_dto,
+                )
+            except Exception as arp_err:
+                logger.warning("No se pudo fijar ARP para %s: %s", cliente.ip_asignada, arp_err)
+    except Exception as e:
+        logger.warning("No se pudo aprovisionar el cliente %s durante la instalación: %s", cliente_id, e)
+
+
 async def procesar_instalacion_wizard(
     db: AsyncSession,
     data: InstalacionWizardCreate,
     usuario: Usuario,
+    ejecutar_mikrotik: bool = True,
 ) -> OrdenServicio:
-    cliente = await db.get(Cliente, data.cliente_id)
+    res_cli = await db.execute(select(Cliente).where(Cliente.id == data.cliente_id).with_for_update())
+    cliente = res_cli.scalar_one_or_none()
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {data.cliente_id} no encontrado.")
     if data.origen_material == "camioneta" and not data.tecnico_id:
@@ -341,84 +433,55 @@ async def procesar_instalacion_wizard(
     es_sin_stock = data.origen_material == "sin_stock"
     folio = await generar_folio_orden(db)
     partidas = []
-    antena_nombre_modelo: str | None = None
-    router_nombre_modelo: str | None = None
 
-    if data.antena_producto_id:
-        prod = await db.get(Producto, data.antena_producto_id)
-        if prod:
-            antena_nombre_modelo = f"{prod.nombre} {prod.modelo or ''}".strip()
+    async def _agregar_equipo(
+        prod_id: int | None, modelo_manual: str | None, etiqueta: str, serie: str | None, mac: str | None
+    ) -> str | None:
+        nombre, pid, costo_snap = None, None, Decimal("0.00")
+        if prod_id:
+            prod = await db.get(Producto, prod_id)
+            if prod:
+                nombre, pid = f"{prod.nombre} {prod.modelo or ''}".strip(), prod.id
+                costo_snap = Decimal(str(prod.precio_costo or 0))
+        elif modelo_manual and modelo_manual.strip():
+            nombre = modelo_manual.strip()
+        if nombre:
             partidas.append({
-                "producto_id": prod.id,
-                "descripcion": f"Antena CPE: {antena_nombre_modelo}",
+                "producto_id": pid,
+                "descripcion": f"{etiqueta}: {nombre}",
                 "cantidad": Decimal("1.00"),
                 "precio_unitario": Decimal("0.00"),
-                "numero_serie": data.antena_serie.strip() if data.antena_serie else None,
-                "mac_address": normalizar_mac(data.antena_mac),
+                "costo_unitario_snapshot": costo_snap,
+                "numero_serie": serie.strip() if serie else None,
+                "mac_address": normalizar_mac(mac),
                 "es_equipo": True,
             })
-    elif data.antena_modelo_manual and data.antena_modelo_manual.strip():
-        antena_nombre_modelo = data.antena_modelo_manual.strip()
-        partidas.append({
-            "producto_id": None,
-            "descripcion": f"Antena CPE: {antena_nombre_modelo}",
-            "cantidad": Decimal("1.00"),
-            "precio_unitario": Decimal("0.00"),
-            "numero_serie": data.antena_serie.strip() if data.antena_serie else None,
-            "mac_address": normalizar_mac(data.antena_mac),
-            "es_equipo": True,
-        })
+        return nombre
 
-    if data.router_producto_id:
-        prod = await db.get(Producto, data.router_producto_id)
-        if prod:
-            router_nombre_modelo = f"{prod.nombre} {prod.modelo or ''}".strip()
-            partidas.append({
-                "producto_id": prod.id,
-                "descripcion": f"Router WiFi: {router_nombre_modelo}",
-                "cantidad": Decimal("1.00"),
-                "precio_unitario": Decimal("0.00"),
-                "numero_serie": data.router_serie.strip() if data.router_serie else None,
-                "mac_address": normalizar_mac(data.router_mac),
-                "es_equipo": True,
-            })
-    elif data.router_modelo_manual and data.router_modelo_manual.strip():
-        router_nombre_modelo = data.router_modelo_manual.strip()
-        partidas.append({
-            "producto_id": None,
-            "descripcion": f"Router WiFi: {router_nombre_modelo}",
-            "cantidad": Decimal("1.00"),
-            "precio_unitario": Decimal("0.00"),
-            "numero_serie": data.router_serie.strip() if data.router_serie else None,
-            "mac_address": normalizar_mac(data.router_mac),
-            "es_equipo": True,
-        })
+    antena_nombre_modelo = await _agregar_equipo(
+        data.antena_producto_id, data.antena_modelo_manual, "Antena CPE", data.antena_serie, data.antena_mac
+    )
+    router_nombre_modelo = await _agregar_equipo(
+        data.router_producto_id, data.router_modelo_manual, "Router WiFi", data.router_serie, data.router_mac
+    )
 
-    if not es_sin_stock and data.cable_producto_id and data.cable_metros and data.cable_metros > 0:
-        prod = await db.get(Producto, data.cable_producto_id)
-        if prod:
-            partidas.append({
-                "producto_id": prod.id,
-                "descripcion": f"Cable UTP ({data.cable_metros} metros)",
-                "cantidad": Decimal(data.cable_metros),
-                "precio_unitario": Decimal("0.00"),
-                "numero_serie": None,
-                "mac_address": None,
-                "es_equipo": False,
-            })
-
-    if not es_sin_stock and data.conectores_producto_id and data.conectores_cant and data.conectores_cant > 0:
-        prod = await db.get(Producto, data.conectores_producto_id)
-        if prod:
-            partidas.append({
-                "producto_id": prod.id,
-                "descripcion": f"Conectores RJ45 ({data.conectores_cant} piezas)",
-                "cantidad": Decimal(data.conectores_cant),
-                "precio_unitario": Decimal("0.00"),
-                "numero_serie": None,
-                "mac_address": None,
-                "es_equipo": False,
-            })
+    if not es_sin_stock:
+        for pid, cant_raw, desc in (
+            (data.cable_producto_id, data.cable_metros, f"Cable UTP ({data.cable_metros} metros)"),
+            (data.conectores_producto_id, data.conectores_cant, f"Conectores RJ45 ({data.conectores_cant} piezas)"),
+        ):
+            prod_insumo = await db.get(Producto, pid) if (pid and cant_raw and cant_raw > 0) else None
+            if prod_insumo:
+                partidas.append({
+                    "producto_id": pid,
+                    "descripcion": desc,
+                    "cantidad": Decimal(cant_raw),
+                    "precio_unitario": Decimal("0.00"),
+                    "costo_unitario_snapshot": Decimal(str(prod_insumo.precio_costo or 0)),
+                    "numero_serie": None,
+                    "mac_address": None,
+                    "es_equipo": False,
+                })
 
     concepto_orden = data.concepto or "Instalación de Servicio de Internet Nuevo"
     if es_sin_stock and concepto_orden == "Instalación de Servicio de Internet Nuevo":
@@ -444,6 +507,10 @@ async def procesar_instalacion_wizard(
     await db.flush()
     await db.refresh(orden)
 
+    if not es_sin_stock:
+        await _prebloquear_productos_ordenados(
+            db, [item["producto_id"] for item in partidas if item.get("producto_id")]
+        )
     vales_activos = (
         await _cargar_vales_tecnico(db, data.tecnico_id)
         if data.origen_material not in ("bodega", "sin_stock")
@@ -463,6 +530,7 @@ async def procesar_instalacion_wizard(
             descripcion=item["descripcion"],
             cantidad=cant,
             precio_unitario=item["precio_unitario"],
+            costo_unitario_snapshot=item.get("costo_unitario_snapshot", Decimal("0.00")),
             subtotal=cant * item["precio_unitario"],
             numero_serie=item["numero_serie"],
             notas=f"MAC: {item['mac_address']}" if item["mac_address"] else None,
@@ -500,6 +568,13 @@ async def procesar_instalacion_wizard(
                 exigir_serie=False,
                 registrar_equipo=item["es_equipo"],
             )
+
+    await establecer_contexto_historial_cliente(
+        db,
+        origen="instalacion",
+        usuario_id=usuario.id,
+        motivo=f"Orden de instalación {orden.folio}",
+    )
 
     if data.plan_id:
         cliente.plan_id = data.plan_id
@@ -553,42 +628,24 @@ async def procesar_instalacion_wizard(
             elif not cliente.fecha_vencimiento or cliente.fecha_vencimiento < hoy_inst:
                 cliente.fecha_vencimiento = hoy_inst
 
+    dias_norm = normalizar_dias_semana(cliente.dias_semana)
     cliente.fuera_de_horario = bool(
-        cliente.dias_semana and hoy_inst.isoweekday() not in cliente.dias_semana
+        dias_norm and hoy_inst.isoweekday() not in dias_norm
     )
 
     await db.flush()
 
+    accion_mikrotik = None
     if cliente.plan_id:
-        try:
-            plan_obj = await db.get(Plan, cliente.plan_id)
-            if plan_obj:
-                _, router_dto = await aprovisionar_servicio_mikrotik(
-                    cliente,
-                    db,
-                    plan_obj,
-                    suspender_si_fuera_horario=True,
-                )
-                antena_mac_norm = normalizar_mac(data.antena_mac)
-                router_mac_norm = normalizar_mac(data.router_mac)
-                mac_cpe = antena_mac_norm or router_mac_norm
-                ya_amarrado_en_aprov = bool(
-                    router_dto and getattr(router_dto, "amarre_arp", False) and antena_mac_norm
-                )
-                if cliente.ip_asignada and mac_cpe and not ya_amarrado_en_aprov:
-                    try:
-                        await asyncio.to_thread(
-                            mikrotik_service.vincular_arp_mac,
-                            ip=str(cliente.ip_asignada),
-                            mac=mac_cpe,
-                            interfaz=getattr(router_dto, "interfaz_lan", None) if router_dto else None,
-                            comentario=f"TSEE Suscriptor #{cliente.id} - {cliente.nombre_completo[:24]}",
-                            router=router_dto,
-                        )
-                    except Exception as arp_err:
-                        print(f"[AVISO MIKROTIK ARP] No se pudo fijar ARP para {cliente.ip_asignada}: {arp_err}")
-        except Exception as e:
-            print(f"[AVISO MIKROTIK] No se pudo aprovisionar el cliente durante la instalación: {e}")
+        accion_mikrotik = {
+            "cliente_id": cliente.id,
+            "plan_id": cliente.plan_id,
+            "antena_mac": normalizar_mac(data.antena_mac),
+            "router_mac": normalizar_mac(data.router_mac),
+        }
+        if ejecutar_mikrotik:
+            await ejecutar_aprovisionamiento_pos_instalacion(db, accion_mikrotik)
 
     await db.refresh(orden)
+    setattr(orden, "_accion_mikrotik_pendiente", accion_mikrotik)
     return orden

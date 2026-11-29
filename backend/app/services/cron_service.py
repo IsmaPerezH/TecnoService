@@ -8,7 +8,7 @@ from app.models.clientes import (
     CanalNotifEnum, EstadoNotifEnum, Plan,
 )
 from app.models.promesas import PromesaPago, EstadoPromesaEnum
-from app.models.usuarios import LogAuditoria
+from app.models.usuarios import LogAuditoria, Usuario
 from app.config import settings
 from app.services.router_resolver import (
     reactivar_cliente_mikrotik,
@@ -16,6 +16,7 @@ from app.services.router_resolver import (
     suspender_lote_mikrotik,
 )
 from app.services.promesa_service import revertir_promesas_vencidas
+from app.services.facturacion import establecer_contexto_historial_cliente
 from app.services.whatsapp_service import (
     despachar_notificaciones_pendientes,
     obtener_telefono_soporte,
@@ -36,9 +37,20 @@ async def _programar_aviso_unico(
         canal=CanalNotifEnum.whatsapp,
         mensaje=mensaje,
         estado=EstadoNotifEnum.pendiente,
-        programado_en=datetime.now(),
+        programado_en=datetime.now(timezone.utc),
     ))
     return True
+
+
+async def _resolver_usuario_sistema_id(db: AsyncSession) -> int:
+    try:
+        res = await db.execute(select(Usuario.id).where(Usuario.nombre_usuario == "sistema").limit(1))
+        uid = res.scalar_one_or_none()
+        if uid:
+            return int(uid)
+    except Exception:
+        pass
+    return 1
 
 
 async def ejecutar_barrido_nocturno_tolerancia(
@@ -56,6 +68,7 @@ async def ejecutar_barrido_nocturno_tolerancia(
         "al_corriente": 0,
         "en_periodo_gracia": 0,
         "suspendidos_por_corte": 0,
+        "errores_mikrotik": 0,
         "notificaciones_creadas": 0,
         "detalle_acciones": [],
     }
@@ -192,6 +205,11 @@ async def ejecutar_barrido_nocturno_tolerancia(
                     "dias_restantes_gracia": dias_gracia_rest,
                 })
             else:
+                await establecer_contexto_historial_cliente(
+                    db,
+                    origen="cron_nocturno",
+                    motivo=f"Suspensión automática por {dias_vencido} día(s) vencido ({modalidad})",
+                )
                 cliente.estado = EstadoClienteEnum.suspendido
                 resumen["suspendidos_por_corte"] += 1
 
@@ -204,7 +222,7 @@ async def ejecutar_barrido_nocturno_tolerancia(
                 else:
                     mensaje = (
                         f"Estimado(a) {cliente.nombre_completo}, su servicio de internet ha sido SUSPENDIDO "
-                        f"por exceder los 5 días de tolerancia de pago. Para reactivar su servicio de inmediato, "
+                        f"por exceder los {settings.DIAS_GRACIA} días de tolerancia de pago. Para reactivar su servicio de inmediato, "
                         f"favor de realizar su pago en oficina TSEE. WhatsApp: {soporte}."
                     )
                 if await _programar_aviso_unico(db, cliente.id, TipoNotifEnum.suspension, mensaje):
@@ -217,16 +235,6 @@ async def ejecutar_barrido_nocturno_tolerancia(
                     )
                 )
 
-                db.add(LogAuditoria(
-                    usuario_id=1,
-                    accion="SUSPENDER_AUTOMATICO",
-                    modulo="CRON_NOCTURNO",
-                    referencia_tabla="clientes",
-                    referencia_id=cliente.id,
-                    datos_anteriores={"estado": "activo"},
-                    datos_nuevos={"estado": "suspendido", "dias_vencido": dias_vencido},
-                ))
-
                 resumen["detalle_acciones"].append({
                     "cliente_id": cliente.id,
                     "nombre": cliente.nombre_completo,
@@ -235,13 +243,40 @@ async def ejecutar_barrido_nocturno_tolerancia(
                     "ip_a_cortar": str(cliente.ip_asignada) if cliente.ip_asignada else None,
                 })
 
+        if pendientes_suspension:
+            usuario_sistema_id = await _resolver_usuario_sistema_id(db)
+            for cli_s, _ in pendientes_suspension:
+                dias_v_log = (hoy - cli_s.fecha_vencimiento).days if cli_s.fecha_vencimiento else 0
+                db.add(LogAuditoria(
+                    usuario_id=usuario_sistema_id,
+                    accion="SUSPENDER_AUTOMATICO",
+                    modulo="CRON_NOCTURNO",
+                    referencia_tabla="clientes",
+                    referencia_id=cli_s.id,
+                    datos_anteriores={"estado": "activo"},
+                    datos_nuevos={"estado": "suspendido", "dias_vencido": dias_v_log},
+                ))
+
         await db.commit()
 
         if len(pendientes_suspension) == 1:
             cli_s, com_s = pendientes_suspension[0]
-            await suspender_cliente_mikrotik(cli_s, db, comentario=com_s)
+            try:
+                ok_mk = await suspender_cliente_mikrotik(cli_s, db, comentario=com_s)
+                if ok_mk is False:
+                    resumen["errores_mikrotik"] += 1
+                    logger.warning("Corte nocturno: MikroTik no confirmó suspensión de cliente %s.", cli_s.id)
+            except Exception as exc:
+                resumen["errores_mikrotik"] += 1
+                logger.error("Corte nocturno: error suspendiendo cliente %s en MikroTik: %s", cli_s.id, exc)
         elif len(pendientes_suspension) > 1:
-            await suspender_lote_mikrotik(pendientes_suspension, db)
+            try:
+                res_lote = await suspender_lote_mikrotik(pendientes_suspension, db)
+                if isinstance(res_lote, dict):
+                    resumen["errores_mikrotik"] += int(res_lote.get("errores", 0) or 0)
+            except Exception as exc:
+                resumen["errores_mikrotik"] += len(pendientes_suspension)
+                logger.error("Corte nocturno: error en lote de suspensión MikroTik: %s", exc)
 
         hora_actual = datetime.now().hour
         debe_despachar = despachar_ahora if despachar_ahora is not None else (8 <= hora_actual <= 20)

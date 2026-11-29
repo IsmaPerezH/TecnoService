@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 from app.database import get_db
-from app.models.usuarios import Usuario, TipoCuentaEnum
+from app.models.usuarios import Usuario
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
     verify_password,
@@ -31,12 +31,31 @@ from app.config import settings
 router = APIRouter(prefix="/auth", tags=["Autenticacion"])
 
 
+def _emitir_token_y_cookie(response: Response, usuario: Usuario) -> tuple[str, int]:
+    max_age_sec = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
+    token = create_access_token(data={
+        "sub": usuario.nombre_usuario,
+        "rol_id": usuario.rol_id,
+        "pwd_v": firma_version_password(usuario.contrasena_hash),
+    })
+    response.set_cookie(
+        key=COOKIE_TOKEN_NAME,
+        value=token,
+        max_age=max_age_sec,
+        httponly=True,
+        secure=not settings.is_development,
+        samesite="lax",
+        path="/",
+    )
+    return token, max_age_sec
+
+
 @router.post("/login", response_model=Token)
 async def login(
     response: Response,
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: AsyncSession = Depends(get_db),
-    _rl: None = Depends(rate_limit(10, 60, "login")),
+    _rl: None = Depends(rate_limit(40, 60, "login")),
 ) -> Token:
     username_norm = (form_data.username or "").strip().lower()
     if username_norm:
@@ -54,7 +73,7 @@ async def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    if usuario.tipo_cuenta != TipoCuentaEnum.personal or usuario.rol_id is None:
+    if usuario.rol_id is None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Esta cuenta no tiene acceso al panel administrativo.",
@@ -66,29 +85,8 @@ async def login(
             detail="Cuenta desactivada. Contacta al administrador.",
         )
 
-    max_age_sec = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-    token = create_access_token(data={
-        "sub": usuario.nombre_usuario,
-        "rol_id": usuario.rol_id,
-        "tipo": usuario.tipo_cuenta.value,
-        "pwd_v": firma_version_password(usuario.contrasena_hash),
-    })
-
-    response.set_cookie(
-        key=COOKIE_TOKEN_NAME,
-        value=token,
-        max_age=max_age_sec,
-        httponly=True,
-        secure=not settings.is_development,
-        samesite="lax",
-        path="/",
-    )
-
-    return Token(
-        access_token=token,
-        token_type="bearer",
-        expires_in=max_age_sec,
-    )
+    token, max_age_sec = _emitir_token_y_cookie(response, usuario)
+    return Token(access_token=token, token_type="bearer", expires_in=max_age_sec)
 
 
 @router.post("/logout")
@@ -163,20 +161,5 @@ async def cambiar_mi_password(
     current_user.contrasena_hash = await asyncio.to_thread(hash_password, datos.nueva_contrasena)
     await db.commit()
 
-    max_age_sec = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-    nuevo_token = create_access_token(data={
-        "sub": current_user.nombre_usuario,
-        "rol_id": current_user.rol_id,
-        "tipo": current_user.tipo_cuenta.value,
-        "pwd_v": firma_version_password(current_user.contrasena_hash),
-    })
-    response.set_cookie(
-        key=COOKIE_TOKEN_NAME,
-        value=nuevo_token,
-        max_age=max_age_sec,
-        httponly=True,
-        secure=not settings.is_development,
-        samesite="lax",
-        path="/",
-    )
+    nuevo_token, _ = _emitir_token_y_cookie(response, current_user)
     return {"mensaje": "Contraseña actualizada exitosamente", "access_token": nuevo_token, "token_type": "bearer"}

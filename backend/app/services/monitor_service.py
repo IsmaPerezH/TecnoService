@@ -1,22 +1,35 @@
 import asyncio
 import ipaddress
+import logging
 import platform
 import re
+import subprocess
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Dict, Optional
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select, desc, func
 
 from app.database import AsyncSessionLocal
 from app.models.clientes import Sector, Cliente, EstadoClienteEnum
 from app.models.monitoreo import SectorIncidente
 
+logger = logging.getLogger(__name__)
 _PING_SEMAPHORE = asyncio.Semaphore(24)
+MAX_CONCURRENCIA_DB_NOC = 5
 MAX_MUESTRA_PING_POR_SECTOR = 20
 _HOSTNAME_PING_REGEX = re.compile(
     r"^(?=.{1,253}$)(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$"
 )
+
+
+def _ejecutar_ping_sync(cmd: list[str], timeout_seg: float, es_windows: bool) -> tuple[int, bytes]:
+    kwargs = {"capture_output": True, "timeout": timeout_seg}
+    if es_windows and hasattr(subprocess, "CREATE_NO_WINDOW"):
+        kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
+    res = subprocess.run(cmd, **kwargs)
+    return res.returncode, res.stdout or b""
 
 
 async def ping_ip_async(ip: str, timeout: float = 1.0) -> Dict:
@@ -43,24 +56,42 @@ async def ping_ip_async(ip: str, timeout: float = 1.0) -> Dict:
 
     try:
         async with _PING_SEMAPHORE:
-            proc = await asyncio.create_subprocess_exec(
-                *cmd,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-            )
-            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout + 0.5)
+            if es_windows:
+                try:
+                    returncode, stdout = await asyncio.to_thread(
+                        _ejecutar_ping_sync, cmd, timeout + 0.5, True
+                    )
+                except subprocess.TimeoutExpired:
+                    return {"ip": ip, "en_linea": False, "latencia_ms": None}
+            else:
+                proc = await asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                )
+                try:
+                    stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout + 0.5)
+                except asyncio.TimeoutError:
+                    try:
+                        proc.kill()
+                    except ProcessLookupError:
+                        pass
+                    await proc.wait()
+                    return {"ip": ip, "en_linea": False, "latencia_ms": None}
+                returncode = proc.returncode
         salida = stdout.decode("cp1252" if es_windows else "utf-8", errors="ignore")
 
-        if proc.returncode == 0:
+        if returncode == 0:
             match = re.search(
-                r"tiempo[<=](\d+)ms" if es_windows else r"time=(\d+(\.\d+)?)",
+                r"(?:tiempo|time)[<=]\s*(\d+(?:\.\d+)?)\s*ms" if es_windows else r"time=(\d+(\.\d+)?)",
                 salida,
                 re.IGNORECASE,
             )
             latencia = float(match.group(1)) if match else 1.0
             return {"ip": ip, "en_linea": True, "latencia_ms": latencia}
         return {"ip": ip, "en_linea": False, "latencia_ms": None}
-    except Exception:
+    except Exception as exc:
+        logger.warning("Error ejecutando ping a %s: %r", ip_limpia, exc)
         return {"ip": ip, "en_linea": False, "latencia_ms": None}
 
 
@@ -114,7 +145,11 @@ async def escanear_salud_sector(sector: Sector, db: AsyncSession) -> Dict:
     antena_online = res_antena["en_linea"] if res_antena else True
     umbral = sector.umbral_caida_pct or 70
 
-    if (total_clientes >= 2 and pct_offline >= umbral) or (res_antena and not antena_online):
+    # Solo declarar caída de sector/incidente operativo cuando existen suscriptores asignados al sector.
+    if total_clientes >= 1 and (
+        (total_clientes >= 2 and pct_offline >= umbral)
+        or (res_antena and not antena_online)
+    ):
         estado_noc = "caido"
     elif total_clientes >= 3 and pct_offline >= 30:
         estado_noc = "degradado"
@@ -131,32 +166,54 @@ async def escanear_salud_sector(sector: Sector, db: AsyncSession) -> Dict:
     inc_dict = None
 
     if estado_noc == "caido":
+        tipo_detectado = "caida_torre" if (res_antena and not antena_online) else "caida_masiva"
         if not inc:
-            inc = SectorIncidente(
-                sector_id=sector.id,
-                estado_falla="abierto",
-                tipo_falla="caida_torre" if (res_antena and not antena_online) else "caida_masiva",
-                total_clientes=total_clientes,
-                clientes_afectados=offline,
-                porcentaje_afectacion=Decimal(str(pct_offline)),
-                iniciado_en=ahora,
-                notas=f"Detección automática: {offline} de {total_clientes} clientes caídos ({pct_offline}%).",
-            )
-            db.add(inc)
+            try:
+                async with db.begin_nested():
+                    inc = SectorIncidente(
+                        sector_id=sector.id,
+                        estado_falla="abierto",
+                        tipo_falla=tipo_detectado,
+                        total_clientes=total_clientes,
+                        clientes_afectados=offline,
+                        porcentaje_afectacion=Decimal(str(pct_offline)),
+                        iniciado_en=ahora,
+                        notas=f"Detección automática: {offline} de {total_clientes} clientes caídos ({pct_offline}%).",
+                    )
+                    db.add(inc)
+                    await db.flush()
+            except IntegrityError:
+                inc = (
+                    await db.execute(
+                        select(SectorIncidente)
+                        .where(SectorIncidente.sector_id == sector.id, SectorIncidente.estado_falla == "abierto")
+                        .order_by(desc(SectorIncidente.iniciado_en))
+                    )
+                ).scalars().first()
+        else:
+            inc.total_clientes = total_clientes
+            inc.clientes_afectados = offline
+            inc.porcentaje_afectacion = Decimal(str(pct_offline))
             await db.flush()
 
-        inc_dict = {
-            "id": inc.id,
-            "tipo": inc.tipo_falla,
-            "iniciado_en": inc.iniciado_en.isoformat(),
-            "afectados": offline,
-        }
+        if inc:
+            inc_dict = {
+                "id": inc.id,
+                "tipo": inc.tipo_falla,
+                "iniciado_en": inc.iniciado_en.isoformat(),
+                "afectados": offline,
+            }
     elif inc:
-        inc.estado_falla = "resuelto"
+        es_sin_clientes = total_clientes == 0
+        inc.estado_falla = "falso_positivo" if es_sin_clientes else "resuelto"
         inc.resuelto_en = ahora
-        duracion = int((ahora - inc.iniciado_en).total_seconds() / 60)
-        inc.duracion_minutos = max(duracion, 1)
-        inc.notas = (inc.notas or "") + f" Resuelto automáticamente el {ahora.strftime('%d/%m/%Y %H:%M')}."
+        inicio_inc = inc.iniciado_en
+        if inicio_inc.tzinfo is None:
+            inicio_inc = inicio_inc.replace(tzinfo=timezone.utc)
+        duracion = int((ahora - inicio_inc).total_seconds() / 60)
+        inc.duracion_minutos = 0 if es_sin_clientes else max(duracion, 1)
+        etiqueta = "Cerrado como falso positivo (sector sin clientes)" if es_sin_clientes else "Resuelto automáticamente"
+        inc.notas = (inc.notas or "") + f" {etiqueta} el {ahora.strftime('%d/%m/%Y %H:%M')}."
         await db.flush()
 
     return {
@@ -198,11 +255,14 @@ async def obtener_tablero_completo_noc(db: AsyncSession, forzar_recarga: bool = 
         res_sec = await db.execute(select(Sector).where(Sector.activo == True).order_by(Sector.id))
         sectores = res_sec.scalars().all()
 
+        sem_db = asyncio.Semaphore(MAX_CONCURRENCIA_DB_NOC)
+
         async def _escanear(sector: Sector) -> Dict:
-            async with AsyncSessionLocal() as sesion:
-                res = await escanear_salud_sector(sector, sesion)
-                await sesion.commit()
-                return res
+            async with sem_db:
+                async with AsyncSessionLocal() as sesion:
+                    res = await escanear_salud_sector(sector, sesion)
+                    await sesion.commit()
+                    return res
 
         resultados = await asyncio.gather(*[_escanear(s) for s in sectores]) if sectores else []
 

@@ -1,17 +1,16 @@
 from typing import List, Optional
-import asyncio
 import logging
 from datetime import date
 from decimal import Decimal
-from fastapi import APIRouter, Depends, HTTPException, status, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.models.inventario import Venta, EstadoVentaEnum
-from app.database import get_db
-from app.models.clientes import Pago, Cliente, Plan, EstadoPagoEnum
-from app.models.usuarios import Usuario, TipoCuentaEnum
+from app.database import get_db, AsyncSessionLocal
+from app.models.clientes import Pago, Cliente, Plan, EstadoPagoEnum, Titular
+from app.models.usuarios import Usuario
 from app.schemas.pagos import PagoRead, PagoCreate, PagoCancelarRequest
 from app.core.dependencies import CurrentUser, CurrentAdmin, CobranzaUser, OptionalUser, RolIdEnum
 from app.core.ratelimit import rate_limit
@@ -25,9 +24,42 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pagos", tags=["Pagos y Recibos"])
 
 
+async def _sincronizar_mikrotik_pos_pago_bg(accion_mk: dict, folio: str) -> None:
+    try:
+        async with AsyncSessionLocal() as session:
+            cli_mk = await session.get(Cliente, accion_mk["cliente_id"])
+            plan_mk = await session.get(Plan, accion_mk["plan_id"]) if accion_mk.get("plan_id") else None
+            if cli_mk:
+                if accion_mk.get("debe_horario", True):
+                    await reactivar_cliente_mikrotik(cli_mk, session, plan=plan_mk)
+                else:
+                    await suspender_cliente_mikrotik(
+                        cli_mk,
+                        session,
+                        comentario=accion_mk.get("comentario"),
+                    )
+    except Exception as exc:
+        logger.warning("Aviso al sincronizar MikroTik tras pago %s: %s", folio, exc)
+
+
+async def _suspender_mikrotik_pos_cancelacion_bg(accion_mk: dict, folio: str) -> None:
+    try:
+        async with AsyncSessionLocal() as session:
+            cli_mk = await session.get(Cliente, accion_mk["cliente_id"])
+            if cli_mk:
+                await suspender_cliente_mikrotik(
+                    cli_mk,
+                    session,
+                    comentario=accion_mk.get("comentario"),
+                )
+    except Exception as exc:
+        logger.warning("Aviso al suspender en MikroTik tras cancelar pago %s: %s", folio, exc)
+
+
 @router.post("", response_model=PagoRead, status_code=status.HTTP_201_CREATED)
 async def registrar_pago(
     data: PagoCreate,
+    background_tasks: BackgroundTasks,
     current_user: CobranzaUser,
     db: AsyncSession = Depends(get_db),
 ) -> PagoRead:
@@ -44,27 +76,13 @@ async def registrar_pago(
     )
     accion_mk = getattr(pago, "_accion_mikrotik_pendiente", None)
     notif_id = getattr(pago, "_notif_id_pendiente", None)
-    # Liberar pg_advisory_xact_lock y fila de cliente antes de la E/S de red hacia MikroTik.
     await db.commit()
 
     if accion_mk:
-        try:
-            cli_mk = await db.get(Cliente, accion_mk["cliente_id"])
-            plan_mk = await db.get(Plan, accion_mk["plan_id"]) if accion_mk.get("plan_id") else None
-            if cli_mk:
-                if accion_mk.get("debe_horario", True):
-                    await reactivar_cliente_mikrotik(cli_mk, db, plan=plan_mk)
-                else:
-                    await suspender_cliente_mikrotik(
-                        cli_mk,
-                        db,
-                        comentario=accion_mk.get("comentario"),
-                    )
-        except Exception as exc:
-            logger.warning("Aviso al sincronizar MikroTik tras pago %s: %s", pago.folio, exc)
+        background_tasks.add_task(_sincronizar_mikrotik_pos_pago_bg, accion_mk, pago.folio)
 
     if notif_id:
-        asyncio.create_task(despachar_notificacion_por_id_background(notif_id))
+        background_tasks.add_task(despachar_notificacion_por_id_background, notif_id)
     return pago
 
 
@@ -108,6 +126,16 @@ async def listar_pagos(
 MAX_DIAS_RANGO_CORTE = 370
 
 
+def _clasificar_metodo_corte(metodo: str) -> str:
+    if "efectivo" in metodo:
+        return "efectivo"
+    if "transf" in metodo or "spei" in metodo:
+        return "spei"
+    if "tarjeta" in metodo:
+        return "tarjeta"
+    return "otros"
+
+
 @router.get("/corte-diario")
 async def obtener_corte_diario(
     current_user: CobranzaUser,
@@ -117,16 +145,9 @@ async def obtener_corte_diario(
     fecha_hasta: Optional[date] = Query(None, description="Fin del rango (inclusive)"),
     modulo: Optional[str] = Query(None),
 ):
-    """Corte de caja por día, mes o rango de fechas.
-
-    - Sin parámetros: corte del día actual.
-    - `fecha`: corte de un día.
-    - `fecha_desde` / `fecha_hasta`: corte del rango (ambos inclusive). Si solo se envía
-      uno de los dos, el rango se cierra en ese mismo día.
-    """
+    """Corte de caja por día, mes o rango de fechas."""
     if fecha_desde or fecha_hasta:
-        desde = fecha_desde or fecha_hasta
-        hasta = fecha_hasta or fecha_desde
+        desde, hasta = fecha_desde or fecha_hasta, fecha_hasta or fecha_desde
     else:
         desde = hasta = fecha or date.today()
 
@@ -142,122 +163,82 @@ async def obtener_corte_diario(
         )
 
     modulo_norm = (modulo or "").strip().lower()
-
+    pagos_dia = []
     if modulo_norm in ("", "internet"):
-        res_pagos = await db.execute(
-            select(Pago, Cliente.nombre_completo)
-            .join(Cliente, Pago.cliente_id == Cliente.id, isouter=True)
-            .where(
-                Pago.fecha_pago >= desde,
-                Pago.fecha_pago <= hasta,
-                Pago.estado == EstadoPagoEnum.activo,
+        pagos_dia = (
+            await db.execute(
+                select(Pago, Titular.nombre_completo)
+                .join(Cliente, Pago.cliente_id == Cliente.id, isouter=True)
+                .join(Titular, Cliente.titular_id == Titular.id, isouter=True)
+                .where(Pago.fecha_pago >= desde, Pago.fecha_pago <= hasta, Pago.estado == EstadoPagoEnum.activo)
+                .order_by(Pago.fecha_pago.desc(), Pago.id.desc())
             )
-            .order_by(Pago.fecha_pago.desc(), Pago.id.desc())
-        )
-        pagos_dia = res_pagos.all()
-    else:
-        pagos_dia = []
+        ).all()
 
+    ventas_dia = []
     if modulo_norm in ("", "mostrador", "ventas"):
-        res_ventas = await db.execute(
-            select(Venta)
-            .where(
-                Venta.fecha_venta >= desde,
-                Venta.fecha_venta <= hasta,
-                Venta.estado == EstadoVentaEnum.activa,
+        ventas_dia = (
+            await db.execute(
+                select(Venta)
+                .where(Venta.fecha_venta >= desde, Venta.fecha_venta <= hasta, Venta.estado == EstadoVentaEnum.activa)
+                .order_by(Venta.fecha_venta.desc(), Venta.id.desc())
             )
-            .order_by(Venta.fecha_venta.desc(), Venta.id.desc())
-        )
-        ventas_dia = res_ventas.scalars().all()
-    else:
-        ventas_dia = []
+        ).scalars().all()
 
-    efectivo_internet = Decimal("0.00")
-    spei_internet = Decimal("0.00")
-    tarjeta_internet = Decimal("0.00")
-    otros_internet = Decimal("0.00")
+    ceros = lambda: {"efectivo": Decimal("0.00"), "spei": Decimal("0.00"), "tarjeta": Decimal("0.00"), "otros": Decimal("0.00")}
+    tot_int, tot_vta = ceros(), ceros()
     movimientos = []
     por_dia: dict = {}
 
-    def _acumular_dia(dia: Optional[date], monto: Decimal) -> None:
+    def _registrar_mov(bucket: dict, dia: Optional[date], hora: str, monto: Decimal, metodo: str, **item) -> None:
+        bucket[_clasificar_metodo_corte(metodo)] += monto
         clave = str(dia) if dia else "—"
         reg = por_dia.setdefault(clave, {"fecha": clave, "operaciones": 0, "total": Decimal("0.00")})
         reg["operaciones"] += 1
         reg["total"] += monto
+        movimientos.append({"fecha": clave, "hora": hora, "metodo": metodo, "monto": float(monto), **item})
 
     for p, nombre_cli in pagos_dia:
         monto = Decimal(str(p.monto or 0))
         metodo = (p.metodo_pago.value if hasattr(p.metodo_pago, "value") else str(p.metodo_pago)).lower()
-        if "efectivo" in metodo:
-            efectivo_internet += monto
-        elif "transf" in metodo or "spei" in metodo:
-            spei_internet += monto
-        elif "tarjeta" in metodo:
-            tarjeta_internet += monto
-        else:
-            otros_internet += monto
-
-        _acumular_dia(p.fecha_pago, monto)
-        movimientos.append({
-            "id": f"PAG-{p.id}",
-            "tipo": "Internet",
-            "folio": p.folio,
-            "fecha": str(p.fecha_pago) if p.fecha_pago else "—",
-            "hora": p.creado_en.strftime("%H:%M") if p.creado_en else "—",
-            "concepto": p.notas or f"Mensualidad internet ({p.folio})",
-            "cliente": nombre_cli or f"Cliente #{p.cliente_id}",
-            "metodo": metodo,
-            "monto": float(monto),
-        })
-
-    efectivo_ventas = Decimal("0.00")
-    spei_ventas = Decimal("0.00")
-    tarjeta_ventas = Decimal("0.00")
-    otros_ventas = Decimal("0.00")
+        _registrar_mov(
+            tot_int,
+            p.fecha_pago,
+            p.creado_en.strftime("%H:%M") if p.creado_en else "—",
+            monto,
+            metodo,
+            id=f"PAG-{p.id}",
+            tipo="Internet",
+            folio=p.folio,
+            concepto=p.notas or f"Mensualidad internet ({p.folio})",
+            cliente=nombre_cli or f"Cliente #{p.cliente_id}",
+        )
 
     for v in ventas_dia:
         monto = Decimal(str(v.total or 0))
         metodo = (v.metodo_pago or "efectivo").lower()
-        if "efectivo" in metodo:
-            efectivo_ventas += monto
-        elif "transf" in metodo:
-            spei_ventas += monto
-        elif "tarjeta" in metodo:
-            tarjeta_ventas += monto
-        else:
-            otros_ventas += monto
-
         dia_venta = v.fecha_venta.date() if hasattr(v.fecha_venta, "date") else v.fecha_venta
         hora_venta = (
             v.creado_en.strftime("%H:%M")
             if getattr(v, "creado_en", None) and hasattr(v.creado_en, "strftime")
             else "—"
         )
-        _acumular_dia(dia_venta, monto)
-        movimientos.append({
-            "id": f"VTA-{v.id}",
-            "tipo": "Mostrador",
-            "folio": f"TKT-{v.id}",
-            "fecha": str(dia_venta) if dia_venta else "—",
-            "hora": hora_venta,
-            "concepto": v.notas or "Venta en mostrador",
-            "cliente": v.nombre_comprador_snapshot or "Público en General",
-            "metodo": metodo,
-            "monto": float(monto),
-        })
+        _registrar_mov(
+            tot_vta,
+            dia_venta,
+            hora_venta,
+            monto,
+            metodo,
+            id=f"VTA-{v.id}",
+            tipo="Mostrador",
+            folio=f"TKT-{v.id}",
+            concepto=v.notas or "Venta en mostrador",
+            cliente=v.nombre_comprador_snapshot or "Público en General",
+        )
 
     movimientos.sort(key=lambda m: (m["fecha"], m["hora"]), reverse=True)
-
-    total_efectivo = efectivo_internet + efectivo_ventas
-    total_spei = spei_internet + spei_ventas
-    total_tarjeta = tarjeta_internet + tarjeta_ventas
-    total_otros = otros_internet + otros_ventas
-    gran_total = total_efectivo + total_spei + total_tarjeta + total_otros
-
-    totales_por_dia = [
-        {"fecha": r["fecha"], "operaciones": r["operaciones"], "total": float(r["total"])}
-        for r in sorted(por_dia.values(), key=lambda r: r["fecha"], reverse=True)
-    ]
+    totales = {k: tot_int[k] + tot_vta[k] for k in tot_int}
+    gran_total = sum(totales.values(), Decimal("0.00"))
 
     return {
         "fecha": str(desde) if desde == hasta else f"{desde} al {hasta}",
@@ -267,20 +248,23 @@ async def obtener_corte_diario(
         "total_operaciones": len(movimientos),
         "gran_total": float(gran_total),
         "totales_por_metodo": {
-            "efectivo_total": float(total_efectivo),
-            "efectivo_internet": float(efectivo_internet),
-            "efectivo_ventas": float(efectivo_ventas),
-            "spei_total": float(total_spei),
-            "tarjeta_total": float(total_tarjeta),
-            "otros_total": float(total_otros),
+            "efectivo_total": float(totales["efectivo"]),
+            "efectivo_internet": float(tot_int["efectivo"]),
+            "efectivo_ventas": float(tot_vta["efectivo"]),
+            "spei_total": float(totales["spei"]),
+            "tarjeta_total": float(totales["tarjeta"]),
+            "otros_total": float(totales["otros"]),
         },
         "desglose_por_modulo": {
-            "internet_total": float(efectivo_internet + spei_internet + tarjeta_internet + otros_internet),
-            "ventas_total": float(efectivo_ventas + spei_ventas + tarjeta_ventas + otros_ventas),
+            "internet_total": float(sum(tot_int.values(), Decimal("0.00"))),
+            "ventas_total": float(sum(tot_vta.values(), Decimal("0.00"))),
             "pagos_count": len(pagos_dia),
             "ventas_count": len(ventas_dia),
         },
-        "totales_por_dia": totales_por_dia,
+        "totales_por_dia": [
+            {"fecha": r["fecha"], "operaciones": r["operaciones"], "total": float(r["total"])}
+            for r in sorted(por_dia.values(), key=lambda r: r["fecha"], reverse=True)
+        ],
         "movimientos": movimientos,
     }
 
@@ -288,6 +272,7 @@ async def obtener_corte_diario(
 @router.post("/{pago_id}/cancelar", response_model=PagoRead)
 async def cancelar_pago(
     pago_id: int,
+    background_tasks: BackgroundTasks,
     current_admin: CurrentAdmin,
     payload: Optional[PagoCancelarRequest] = None,
     db: AsyncSession = Depends(get_db),
@@ -298,8 +283,13 @@ async def cancelar_pago(
         usuario=current_admin,
         motivo=payload.motivo if payload else None,
     )
+    accion_mk = getattr(pago, "_accion_mikrotik_cancelacion", None)
     await db.commit()
+
     cliente = await db.get(Cliente, pago.cliente_id)
+    if accion_mk and cliente:
+        background_tasks.add_task(_suspender_mikrotik_pos_cancelacion_bg, accion_mk, pago.folio)
+
     dto = PagoRead.model_validate(pago)
     dto.cliente_nombre = cliente.nombre_completo if cliente else None
     return dto
@@ -328,10 +318,7 @@ async def imprimir_recibo(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(30, 60, "imprimir_recibo")),
 ):
-    es_personal = (
-        optional_user is not None
-        and getattr(optional_user, "tipo_cuenta", TipoCuentaEnum.personal) == TipoCuentaEnum.personal
-    )
+    es_personal = optional_user is not None and getattr(optional_user, "rol_id", None) is not None
     if not es_personal and not verificar_firma_recibo(pago_id, firma):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

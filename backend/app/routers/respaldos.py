@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
@@ -23,19 +24,25 @@ class EjecutarRespaldoRequest(BaseModel):
     router_id: Optional[int] = None
 
 
-def _estado_payload(cfg: dict) -> dict:
+async def _estado_payload_async(cfg: dict) -> dict:
+    rclone_estado, dir_local = await asyncio.to_thread(
+        lambda: (
+            respaldo_service.obtener_estado_rclone(cfg.get("rclone_remote")),
+            respaldo_service.obtener_directorio_respaldos(),
+        )
+    )
     return {
         "config": cfg,
-        "rclone": respaldo_service.obtener_estado_rclone(cfg.get("rclone_remote")),
+        "rclone": rclone_estado,
         "proxima_ejecucion": obtener_proxima_ejecucion_respaldos(),
-        "directorio_local": respaldo_service.obtener_directorio_respaldos(),
+        "directorio_local": dir_local,
     }
 
 
 @router.get("/config")
 async def obtener_configuracion(current_admin: CurrentAdmin):
-    cfg = respaldo_service.obtener_configuracion_respaldos()
-    return _estado_payload(cfg)
+    cfg = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
+    return await _estado_payload_async(cfg)
 
 
 @router.put("/config")
@@ -44,9 +51,9 @@ async def actualizar_configuracion(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    anteriores = respaldo_service.obtener_configuracion_respaldos()
+    anteriores = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
     try:
-        actualizado = respaldo_service.guardar_configuracion_respaldos(payload.model_dump())
+        actualizado = await asyncio.to_thread(respaldo_service.guardar_configuracion_respaldos, payload.model_dump())
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
 
@@ -62,7 +69,7 @@ async def actualizar_configuracion(
         datos_nuevos=actualizado,
     ))
     await db.flush()
-    return _estado_payload(actualizado)
+    return await _estado_payload_async(actualizado)
 
 
 @router.get("/rclone-estado")
@@ -70,8 +77,8 @@ async def consultar_rclone_estado(
     current_admin: CurrentAdmin,
     remote: Optional[str] = Query(None, max_length=64),
 ):
-    cfg = respaldo_service.obtener_configuracion_respaldos()
-    return respaldo_service.obtener_estado_rclone(remote or cfg.get("rclone_remote"))
+    cfg = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
+    return await asyncio.to_thread(respaldo_service.obtener_estado_rclone, remote or cfg.get("rclone_remote"))
 
 
 @router.get("")
@@ -88,7 +95,10 @@ async def listar_respaldos(
         query = query.where(RespaldoMikrotik.router_id == router_id)
 
     items = (await db.execute(query.limit(limite))).scalars().all()
-    total = int((await db.execute(select(func.count(RespaldoMikrotik.id)))).scalar() or 0)
+    count_q = select(func.count(RespaldoMikrotik.id))
+    if router_id is not None:
+        count_q = count_q.where(RespaldoMikrotik.router_id == router_id)
+    total = int((await db.execute(count_q)).scalar() or 0)
     return {
         "total": total,
         "items": [RespaldoMikrotikRead.model_validate(item) for item in items],

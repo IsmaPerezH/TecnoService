@@ -60,6 +60,45 @@ class TraficoLoteRequest(BaseModel):
     cliente_ids: list[int] = Field(..., min_length=1, max_length=10)
 
 
+async def _ejecutar_router_opt(router_id: Optional[int], db: AsyncSession, vacio, fn, *args, **kwargs):
+    router_dto = await obtener_router_activo_o_primero(router_id, db)
+    if not router_dto:
+        return vacio
+    try:
+        return await asyncio.to_thread(fn, *args, router=router_dto, **kwargs)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+
+
+async def _ejecutar_router_req(router_id: Optional[int], db: AsyncSession, fn, *args, **kwargs):
+    router_dto = await obtener_router_activo_o_primero(router_id, db)
+    if not router_dto:
+        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
+    try:
+        return await asyncio.to_thread(fn, *args, router=router_dto, **kwargs)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+
+
+async def _cliente_y_router_req(
+    cliente_id: int,
+    db: AsyncSession,
+    *,
+    for_update: bool = False,
+    msg_sin_router: str = "No hay ningún router MikroTik activo.",
+):
+    if for_update:
+        cliente = (await db.execute(select(Cliente).where(Cliente.id == cliente_id).with_for_update())).scalar_one_or_none()
+    else:
+        cliente = await db.get(Cliente, cliente_id)
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
+    router_dto = await obtener_router_de_cliente(cliente, db)
+    if not router_dto:
+        raise HTTPException(status_code=400, detail=msg_sin_router)
+    return cliente, router_dto
+
+
 @router.get("/estado")
 async def verificar_estado_router(
     current_user: CurrentUser,
@@ -69,7 +108,6 @@ async def verificar_estado_router(
     router_dto = await obtener_router_activo_o_primero(router_id, db)
     if not router_dto:
         return {"estado": "sin_routers", "host": None, "recursos": {}}
-
     try:
         recursos = await asyncio.to_thread(mikrotik_service.obtener_recursos_router, router=router_dto, timeout=2.0)
         return {"estado": "conectado", "host": router_dto.host, "recursos": recursos}
@@ -83,13 +121,7 @@ async def listar_morosos_firewall(
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(router_id, db)
-    if not router_dto:
-        return []
-    try:
-        return await asyncio.to_thread(mikrotik_service.listar_clientes_suspendidos_mikrotik, router=router_dto)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_clientes_suspendidos_mikrotik)
 
 
 @router.get("/queues")
@@ -98,13 +130,7 @@ async def listar_simple_queues_mikrotik(
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(router_id, db)
-    if not router_dto:
-        return []
-    try:
-        return await asyncio.to_thread(mikrotik_service.listar_simple_queues, router=router_dto)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_simple_queues)
 
 
 @router.post("/suspender")
@@ -113,18 +139,9 @@ async def suspender_cliente(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(data.router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
-    try:
-        return await asyncio.to_thread(
-            mikrotik_service.suspender_cliente_en_red,
-            data.ip,
-            data.motivo,
-            router=router_dto,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_req(
+        data.router_id, db, mikrotik_service.suspender_cliente_en_red, data.ip, data.motivo
+    )
 
 
 @router.post("/reactivar")
@@ -133,17 +150,7 @@ async def reactivar_cliente(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(data.router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
-    try:
-        return await asyncio.to_thread(
-            mikrotik_service.reactivar_cliente_en_red,
-            data.ip,
-            router=router_dto,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_req(data.router_id, db, mikrotik_service.reactivar_cliente_en_red, data.ip)
 
 
 @router.post("/configurar-queue")
@@ -152,20 +159,15 @@ async def configurar_queue_cliente(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(data.router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
-    try:
-        return await asyncio.to_thread(
-            mikrotik_service.configurar_simple_queue,
-            nombre_cliente=data.nombre_cliente,
-            ip=data.ip_cliente,
-            bajada_mbps=data.bajada_mbps,
-            subida_mbps=data.subida_mbps,
-            router=router_dto,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_req(
+        data.router_id,
+        db,
+        mikrotik_service.configurar_simple_queue,
+        nombre_cliente=data.nombre_cliente,
+        ip=data.ip_cliente,
+        bajada_mbps=data.bajada_mbps,
+        subida_mbps=data.subida_mbps,
+    )
 
 
 @router.get("/arbol-colas")
@@ -174,13 +176,7 @@ async def obtener_arbol_colas(
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(router_id, db)
-    if not router_dto:
-        return []
-    try:
-        return await asyncio.to_thread(mikrotik_service.listar_arbol_colas, router=router_dto)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_arbol_colas)
 
 
 @router.get("/address-lists")
@@ -190,13 +186,8 @@ async def obtener_address_lists(
     lista: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(router_id, db)
-    if not router_dto:
-        return {"total_entradas": 0, "listas": [], "entradas": []}
-    try:
-        return await asyncio.to_thread(mikrotik_service.listar_address_lists, router=router_dto, nombre_lista=lista)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    vacio = {"total_entradas": 0, "listas": [], "entradas": []}
+    return await _ejecutar_router_opt(router_id, db, vacio, mikrotik_service.listar_address_lists, nombre_lista=lista)
 
 
 @router.post("/address-lists")
@@ -205,19 +196,14 @@ async def agregar_a_address_list(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(data.router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
-    try:
-        return await asyncio.to_thread(
-            mikrotik_service.agregar_entrada_address_list,
-            ip=data.ip,
-            lista=data.lista,
-            comentario=data.comentario,
-            router=router_dto,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_req(
+        data.router_id,
+        db,
+        mikrotik_service.agregar_entrada_address_list,
+        ip=data.ip,
+        lista=data.lista,
+        comentario=data.comentario,
+    )
 
 
 @router.post("/address-lists/eliminar")
@@ -226,19 +212,14 @@ async def eliminar_de_address_list(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(data.router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
-    try:
-        return await asyncio.to_thread(
-            mikrotik_service.eliminar_entrada_address_list,
-            entry_id=data.entry_id,
-            ip=data.ip,
-            lista=data.lista,
-            router=router_dto,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_req(
+        data.router_id,
+        db,
+        mikrotik_service.eliminar_entrada_address_list,
+        entry_id=data.entry_id,
+        ip=data.ip,
+        lista=data.lista,
+    )
 
 
 @router.get("/wireless")
@@ -247,13 +228,7 @@ async def obtener_interfaces_wireless(
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
-    router_dto = await obtener_router_activo_o_primero(router_id, db)
-    if not router_dto:
-        return []
-    try:
-        return await asyncio.to_thread(mikrotik_service.listar_interfaces_wireless, router=router_dto)
-    except Exception as e:
-        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+    return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_interfaces_wireless)
 
 
 @router.get("/clientes/{cliente_id}/diagnostico")
@@ -445,31 +420,27 @@ async def amarre_mac_cliente(
         raise HTTPException(status_code=503, detail=detalle_error_router(e, "Error en RouterOS al fijar ARP."))
 
 
-@router.post("/clientes/{cliente_id}/suspender")
-async def suspender_cliente_directo(
+async def _cambiar_estado_cliente_directo(
     cliente_id: int,
-    current_user: CobranzaUser,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession,
+    *,
+    suspender: bool,
+    usuario_id: Optional[int] = None,
 ):
-    res_cli = await db.execute(select(Cliente).where(Cliente.id == cliente_id).with_for_update())
-    cliente = res_cli.scalar_one_or_none()
-    if not cliente:
-        raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
-
-    router_dto = await obtener_router_de_cliente(cliente, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik activo.")
-
+    cliente, router_dto = await _cliente_y_router_req(cliente_id, db, for_update=True)
     modo_efectivo = resolver_modo_control(cliente, router_dto)
     if not ((modo_efectivo == "pppoe" and cliente.pppoe_usuario) or cliente.ip_asignada):
         raise HTTPException(status_code=400, detail="El cliente no cuenta con IP o usuario PPPoE asignado.")
 
+    verbo = "suspender" if suspender else "reactivar"
     try:
-        resultado = await ejecutar_suspension_mikrotik(
-            cliente,
-            router_dto,
-            comentario=f"Corte manual admin - Cl #{cliente.id}",
-        )
+        if suspender:
+            resultado = await ejecutar_suspension_mikrotik(
+                cliente, router_dto, comentario=f"Corte manual admin - Cl #{cliente.id}"
+            )
+        else:
+            plan = await db.get(Plan, cliente.plan_id) if cliente.plan_id else None
+            resultado = await ejecutar_reactivacion_mikrotik(cliente, router_dto, plan_obj=plan)
         if not resultado:
             raise HTTPException(status_code=400, detail="El cliente no cuenta con IP o usuario PPPoE asignado.")
     except HTTPException:
@@ -477,12 +448,34 @@ async def suspender_cliente_directo(
     except Exception as e:
         raise HTTPException(
             status_code=503,
-            detail=detalle_error_router(e, "No se pudo suspender en RouterOS; el estado en BD se mantuvo sin cambios."),
+            detail=detalle_error_router(e, f"No se pudo {verbo} en RouterOS; el estado en BD se mantuvo sin cambios."),
         )
 
-    cliente.estado = EstadoClienteEnum.suspendido
+    if suspender:
+        cliente.estado = EstadoClienteEnum.suspendido
+        participio = "suspendido"
+    else:
+        cliente.estado = EstadoClienteEnum.activo
+        participio = "reactivado"
+        db.add(LogAuditoria(
+            usuario_id=usuario_id,
+            accion="REACTIVAR_MANUAL_MIKROTIK",
+            modulo="MIKROTIK",
+            referencia_tabla="clientes",
+            referencia_id=cliente.id,
+            datos_nuevos={"estado": "activo"},
+        ))
     await db.commit()
-    return {"status": "ok", "mensaje": f"Servicio suspendido en MikroTik para {cliente.nombre_completo}."}
+    return {"status": "ok", "mensaje": f"Servicio {participio} en MikroTik para {cliente.nombre_completo}."}
+
+
+@router.post("/clientes/{cliente_id}/suspender")
+async def suspender_cliente_directo(
+    cliente_id: int,
+    current_user: CobranzaUser,
+    db: AsyncSession = Depends(get_db),
+):
+    return await _cambiar_estado_cliente_directo(cliente_id, db, suspender=True)
 
 
 @router.post("/clientes/{cliente_id}/reactivar")
@@ -491,43 +484,7 @@ async def reactivar_cliente_directo(
     current_user: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    res_cli = await db.execute(select(Cliente).where(Cliente.id == cliente_id).with_for_update())
-    cliente = res_cli.scalar_one_or_none()
-    if not cliente:
-        raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
-
-    router_dto = await obtener_router_de_cliente(cliente, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik activo.")
-
-    modo_efectivo = resolver_modo_control(cliente, router_dto)
-    if not ((modo_efectivo == "pppoe" and cliente.pppoe_usuario) or cliente.ip_asignada):
-        raise HTTPException(status_code=400, detail="El cliente no cuenta con IP o usuario PPPoE asignado.")
-
-    try:
-        plan = await db.get(Plan, cliente.plan_id) if cliente.plan_id else None
-        resultado = await ejecutar_reactivacion_mikrotik(cliente, router_dto, plan_obj=plan)
-        if not resultado:
-            raise HTTPException(status_code=400, detail="El cliente no cuenta con IP o usuario PPPoE asignado.")
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=503,
-            detail=detalle_error_router(e, "No se pudo reactivar en RouterOS; el estado en BD se mantuvo sin cambios."),
-        )
-
-    cliente.estado = EstadoClienteEnum.activo
-    db.add(LogAuditoria(
-        usuario_id=current_user.id,
-        accion="REACTIVAR_MANUAL_MIKROTIK",
-        modulo="MIKROTIK",
-        referencia_tabla="clientes",
-        referencia_id=cliente.id,
-        datos_nuevos={"estado": "activo"},
-    ))
-    await db.commit()
-    return {"status": "ok", "mensaje": f"Servicio reactivado en MikroTik para {cliente.nombre_completo}."}
+    return await _cambiar_estado_cliente_directo(cliente_id, db, suspender=False, usuario_id=current_user.id)
 
 
 @router.post("/clientes/{cliente_id}/reiniciar-sesion")
@@ -536,14 +493,7 @@ async def reiniciar_sesion_cliente_directo(
     current_user: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    cliente = await db.get(Cliente, cliente_id)
-    if not cliente:
-        raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
-
-    router_dto = await obtener_router_de_cliente(cliente, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik activo.")
-
+    cliente, router_dto = await _cliente_y_router_req(cliente_id, db)
     try:
         return await asyncio.to_thread(
             mikrotik_service.reiniciar_sesion_cliente,
@@ -561,14 +511,7 @@ async def sincronizar_cola_cliente_directo(
     current_user: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    cliente = await db.get(Cliente, cliente_id)
-    if not cliente:
-        raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
-
-    router_dto = await obtener_router_de_cliente(cliente, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="No hay ningún router MikroTik activo.")
-
+    cliente, router_dto = await _cliente_y_router_req(cliente_id, db)
     plan = await db.get(Plan, cliente.plan_id) if cliente.plan_id else None
     max_limit = f"{plan.velocidad_subida_mbps}M/{plan.velocidad_bajada_mbps}M" if plan else "3M/7M"
 

@@ -12,6 +12,7 @@ import {
   Truck,
   RefreshCw,
   Users,
+  Clock,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -23,6 +24,8 @@ import {
   Th,
   ToastNotification,
   SkeletonTableRows,
+  Modal,
+  FilterPills,
 } from '../components/ui';
 import TabValesSalida from '../components/inventario/TabValesSalida';
 import TabStockTecnicos from '../components/inventario/TabStockTecnicos';
@@ -129,6 +132,10 @@ export default function Inventario() {
     motivo: 'Compra de lote',
     items: [{ producto_id: '', cantidad: 1 }],
   });
+  const [modalKardex, setModalKardex] = useState(null);
+  const [movimientosKardex, setMovimientosKardex] = useState([]);
+  const [cargandoKardex, setCargandoKardex] = useState(false);
+  const [ubicacionKardex, setUbicacionKardex] = useState('todas');
 
   const mostrarToast = (type, title, message) => {
     setToast({ type, title, message });
@@ -440,6 +447,21 @@ export default function Inventario() {
       setErrorModal(formatearError(err, 'Error al devolver material a bodega.'));
     } finally {
       setGuardando(false);
+    }
+  };
+
+  const abrirModalKardex = async (producto, ubicacionFiltro = 'todas') => {
+    setModalKardex(producto);
+    setUbicacionKardex(ubicacionFiltro);
+    setCargandoKardex(true);
+    try {
+      const qs = ubicacionFiltro !== 'todas' ? `?ubicacion=${ubicacionFiltro}&limite=100` : '?limite=100';
+      const res = await api.get(`/inventario/kardex/${producto.id}${qs}`);
+      setMovimientosKardex(res.data || []);
+    } catch {
+      setMovimientosKardex([]);
+    } finally {
+      setCargandoKardex(false);
     }
   };
 
@@ -804,6 +826,13 @@ export default function Inventario() {
                       <td className="px-5 py-3 text-right">
                         <div className="flex items-center justify-end gap-1">
                           <button
+                            onClick={() => abrirModalKardex(p, 'todas')}
+                            className="p-1 text-ink-500 hover:text-brand-600 rounded cursor-pointer"
+                            title="Ver movimientos (Kardex)"
+                          >
+                            <Clock className="w-4 h-4" />
+                          </button>
+                          <button
                             onClick={() => abrirModalEditar(p)}
                             className="p-1 text-ink-500 hover:text-brand-600 rounded cursor-pointer"
                             title="Editar"
@@ -931,6 +960,101 @@ export default function Inventario() {
         errorModal={errorModal}
         onSubmit={handleDevolverTecnico}
       />
+
+      {modalKardex && (
+        <Modal
+          open={true}
+          onClose={() => setModalKardex(null)}
+          title={`Movimientos · ${modalKardex.nombre}`}
+          size="lg"
+          icon={Clock}
+        >
+          <div className="space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <FilterPills
+                value={ubicacionKardex}
+                onChange={(val) => abrirModalKardex(modalKardex, val)}
+                options={[
+                  { id: 'todas', label: 'Todas' },
+                  { id: 'bodega', label: 'Bodega' },
+                  { id: 'camioneta', label: 'Camioneta' },
+                  { id: 'vale_campo', label: 'Vales' },
+                ]}
+              />
+              <span className="text-ink-500 font-mono tabular">
+                Bodega actual: <strong className="text-ink-900">{modalKardex.stock_actual}</strong>{' '}
+                {modalKardex.unidad_medida}
+              </span>
+            </div>
+
+            {cargandoKardex ? (
+              <div className="py-8 text-center text-ink-500">Cargando movimientos…</div>
+            ) : movimientosKardex.length === 0 ? (
+              <div className="py-8 text-center text-ink-500">
+                Sin movimientos registrados en esta ubicación.
+              </div>
+            ) : (
+              <div className="overflow-x-auto rounded-lg border border-ink-200 max-h-[380px]">
+                <table className="w-full text-left text-xs tabular">
+                  <thead className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500 sticky top-0">
+                    <tr>
+                      <th className="px-3 py-2">Fecha</th>
+                      <th className="px-3 py-2">Ubicación</th>
+                      <th className="px-3 py-2">Tipo</th>
+                      <th className="px-3 py-2 text-right">Cant.</th>
+                      <th className="px-3 py-2 text-right">Saldo</th>
+                      <th className="px-3 py-2">Motivo</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-ink-100 bg-white">
+                    {movimientosKardex.map((m) => {
+                      const esEntrada = ['entrada', 'devolucion', 'ajuste_entrada'].includes(m.tipo);
+                      const fechaFmt = m.fecha
+                        ? new Date(m.fecha).toLocaleString('es-MX', {
+                            year: '2-digit',
+                            month: '2-digit',
+                            day: '2-digit',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })
+                        : '—';
+                      return (
+                        <tr key={m.id} className="hover:bg-ink-50/70">
+                          <td className="px-3 py-2 font-mono text-ink-600 whitespace-nowrap">
+                            {fechaFmt}
+                          </td>
+                          <td className="px-3 py-2 text-ink-700 capitalize">
+                            {String(m.ubicacion || 'bodega').replace('_', ' ')}
+                          </td>
+                          <td className="px-3 py-2 capitalize text-ink-800">
+                            {String(m.tipo || '').replace('_', ' ')}
+                          </td>
+                          <td
+                            className={`px-3 py-2 text-right font-mono font-semibold ${
+                              esEntrada ? 'text-emerald-700' : 'text-red-700'
+                            }`}
+                          >
+                            {esEntrada ? '+' : '-'}
+                            {m.cantidad}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-ink-700 whitespace-nowrap">
+                            {m.stock_despues !== null && m.stock_despues !== undefined
+                              ? `${m.stock_antes ?? 0} → ${m.stock_despues}`
+                              : '—'}
+                          </td>
+                          <td className="px-3 py-2 text-ink-600 max-w-xs truncate" title={m.motivo || ''}>
+                            {m.motivo || '—'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </Modal>
+      )}
 
       {toast && (
         <ToastNotification

@@ -1,5 +1,6 @@
 import hmac
 import ipaddress
+import socket
 from typing import Optional, List
 from urllib.parse import urlparse
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
@@ -52,15 +53,31 @@ class ConfiguracionUpdateRequest(BaseModel):
         host_lower = parsed.hostname.lower()
         if host_lower in ("169.254.169.254", "metadata.google.internal"):
             raise ValueError("Host no permitido en evolution_url.")
-        try:
-            ip_obj = ipaddress.ip_address(host_lower)
-            if ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_unspecified:
-                raise ValueError("Dirección IP no permitida en evolution_url.")
-        except ValueError as exc:
-            if "no permitida" in str(exc):
-                raise
         if parsed.port in (22, 2375, 2376, 5432, 6379, 8728, 8729):
             raise ValueError("Puerto reservado no permitido para evolution_url.")
+
+        def _validar_ip_ssrf(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, es_literal: bool) -> None:
+            if ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_unspecified:
+                raise ValueError("Dirección IP no permitida en evolution_url.")
+            if not es_literal and host_lower not in ("localhost", "host.docker.internal") and (
+                ip_obj.is_loopback or ip_obj.is_private
+            ):
+                raise ValueError("El dominio de evolution_url no puede resolver a una red interna.")
+
+        try:
+            ip_literal = ipaddress.ip_address(host_lower)
+            _validar_ip_ssrf(ip_literal, es_literal=True)
+        except ValueError as exc:
+            if "no permitida" in str(exc) or "no puede resolver" in str(exc):
+                raise
+            if host_lower not in ("localhost", "host.docker.internal"):
+                try:
+                    infos = socket.getaddrinfo(host_lower, parsed.port or 80, proto=socket.IPPROTO_TCP)
+                    for info in infos:
+                        ip_resuelta = ipaddress.ip_address(info[4][0])
+                        _validar_ip_ssrf(ip_resuelta, es_literal=False)
+                except socket.gaierror:
+                    pass
         return v.strip().rstrip("/")
 
 

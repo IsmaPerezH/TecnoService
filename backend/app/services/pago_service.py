@@ -1,5 +1,5 @@
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func, text
@@ -13,32 +13,22 @@ from app.models.promesas import PromesaPago, EstadoPromesaEnum
 from app.config import settings
 from app.services.whatsapp_service import encolar_notificacion, obtener_telefono_soporte
 from app.services.router_resolver import reactivar_cliente_mikrotik, suspender_cliente_mikrotik
-from app.services.facturacion import contar_dias_activos, fin_ciclo, sumar_dias_activos, tarifa_diaria
+from app.services.facturacion import (
+    calcular_dias_pagados,
+    contar_dias_activos,
+    establecer_contexto_historial_cliente,
+    fin_ciclo,
+    generar_folio_secuencial,
+    normalizar_dias_semana,
+    sumar_dias_activos,
+    tarifa_diaria,
+)
 
 logger = logging.getLogger(__name__)
 
 
 async def generar_folio_pago(db: AsyncSession) -> str:
-    anio = date.today().year
-    prefijo = f"REC-{anio}-"
-
-    await db.execute(text("SELECT pg_advisory_xact_lock(202602)"))
-
-    res = await db.execute(
-        select(Pago.folio)
-        .where(Pago.folio.like(f"{prefijo}%"))
-        .order_by(Pago.id.desc())
-        .limit(1)
-    )
-    ultimo = res.scalar_one_or_none()
-    consecutivo = 1
-    if ultimo:
-        try:
-            consecutivo = int(ultimo.split("-")[-1]) + 1
-        except ValueError:
-            res_cnt = await db.execute(select(func.count(Pago.id)).where(Pago.folio.like(f"{prefijo}%")))
-            consecutivo = (res_cnt.scalar() or 0) + 1
-    return f"{prefijo}{consecutivo:05d}"
+    return await generar_folio_secuencial(db, Pago, "REC", 202602)
 
 
 async def registrar_pago_transaccional(
@@ -92,14 +82,14 @@ async def registrar_pago_transaccional(
         )
 
     modalidad = cliente.modalidad_cobro or "mensual"
-    dias_semana = cliente.dias_semana
+    dias_semana = normalizar_dias_semana(cliente.dias_semana)
     precio_base = cliente.precio_contratado or plan.precio
 
     if modalidad == "diario":
         tarifa = tarifa_diaria(precio_base)
         if tarifa <= 0:
             raise HTTPException(status_code=400, detail="El plan no tiene una tarifa válida para calcular los días de servicio.")
-        dias_pagados = int((Decimal(monto) * Decimal("30")) / Decimal(str(precio_base)))
+        dias_pagados = calcular_dias_pagados(monto, precio_base)
         if dias_pagados < 1:
             raise HTTPException(status_code=400, detail=f"El monto no cubre ni un día de servicio. Tarifa diaria: ${tarifa}.")
         periodo_inicio = max(hoy, cliente.fecha_vencimiento + timedelta(days=1)) if cliente.fecha_vencimiento else hoy
@@ -163,6 +153,12 @@ async def registrar_pago_transaccional(
     )
     db.add(nuevo_pago)
 
+    await establecer_contexto_historial_cliente(
+        db,
+        origen="cobranza",
+        usuario_id=registrado_por_usuario.id,
+        motivo=f"Pago {folio} ({periodo_inicio} al {periodo_fin})",
+    )
     cliente.estado = EstadoClienteEnum.activo
     cliente.fecha_vencimiento = periodo_fin
     cliente.ultimo_pago_fecha = hoy
@@ -236,6 +232,7 @@ async def cancelar_pago_transaccional(
     pago.estado = EstadoPagoEnum.cancelado
     pago.notas = f"{pago.notas or ''} [Cancelado por {usuario.nombre_usuario}: {motivo_limpio}]".strip()
 
+    accion_mikrotik = None
     if cliente:
         res_ultimo = await db.execute(
             select(Pago)
@@ -259,6 +256,59 @@ async def cancelar_pago_transaccional(
                 else (cliente.fecha_instalacion or cliente.fecha_registro)
             )
 
+        ahora_utc = datetime.now(timezone.utc)
+        res_prom = await db.execute(
+            select(PromesaPago)
+            .where(
+                PromesaPago.cliente_id == cliente.id,
+                PromesaPago.estado == EstadoPromesaEnum.cumplida.value,
+                PromesaPago.fecha_limite >= ahora_utc,
+            )
+            .order_by(PromesaPago.id.desc())
+            .limit(1)
+        )
+        prom_cumplida = res_prom.scalar_one_or_none()
+        if prom_cumplida and pago.folio in (prom_cumplida.notas or ""):
+            prom_cumplida.estado = EstadoPromesaEnum.activa.value
+            prom_cumplida.notas = f"{prom_cumplida.notas} [Reactivada por cancelación de {pago.folio}]".strip()
+
+        res_prom_act = await db.execute(
+            select(PromesaPago.id)
+            .where(
+                PromesaPago.cliente_id == cliente.id,
+                PromesaPago.estado == EstadoPromesaEnum.activa.value,
+                PromesaPago.fecha_limite >= ahora_utc,
+            )
+            .limit(1)
+        )
+        tiene_promesa = res_prom_act.scalar_one_or_none() is not None
+
+        hoy = date.today()
+        es_bueno = (getattr(cliente, "clasificacion_cliente", None) or "").lower() == "bueno"
+        modalidad = cliente.modalidad_cobro or "mensual"
+        if (
+            cliente.estado == EstadoClienteEnum.activo
+            and cliente.plan_id is not None
+            and cliente.tipo_cliente_id != 3
+            and cliente.fecha_vencimiento is not None
+            and hoy > cliente.fecha_vencimiento
+            and not es_bueno
+            and not tiene_promesa
+        ):
+            dias_vencido = (hoy - cliente.fecha_vencimiento).days
+            if modalidad == "diario" or dias_vencido > settings.DIAS_GRACIA:
+                await establecer_contexto_historial_cliente(
+                    db,
+                    origen="cancelacion_pago",
+                    usuario_id=usuario.id,
+                    motivo=f"Suspensión por cancelación de pago {pago.folio}: {motivo_limpio}",
+                )
+                cliente.estado = EstadoClienteEnum.suspendido
+                accion_mikrotik = {
+                    "cliente_id": cliente.id,
+                    "comentario": f"Suspensión por cancelación de pago {pago.folio}: {cliente.nombre_completo}",
+                }
+
     db.add(LogAuditoria(
         usuario_id=usuario.id,
         accion="CANCELAR_PAGO",
@@ -266,9 +316,14 @@ async def cancelar_pago_transaccional(
         referencia_tabla="pagos",
         referencia_id=pago.id,
         datos_anteriores={"estado": "activo", "monto": float(pago.monto), "folio": pago.folio},
-        datos_nuevos={"estado": "cancelado", "motivo": motivo_limpio},
+        datos_nuevos={
+            "estado": "cancelado",
+            "motivo": motivo_limpio,
+            "cliente_suspendido": accion_mikrotik is not None,
+        },
     ))
 
     await db.flush()
     await db.refresh(pago)
+    setattr(pago, "_accion_mikrotik_cancelacion", accion_mikrotik)
     return pago

@@ -1,3 +1,4 @@
+import asyncio
 import ipaddress
 from datetime import date
 from decimal import Decimal
@@ -12,10 +13,17 @@ from app.config import settings
 from app.core.dependencies import OptionalUser
 from app.core.ratelimit import rate_limit, verificar_limite_clave
 from app.core.client_ip import obtener_ip_cliente
-from app.core.security import generar_firma_recibo, crear_token_portal, verificar_token_portal, comparar_secreto
-from app.models.clientes import Cliente, Pago, Plan, Sector, EstadoClienteEnum
+from app.core.security import (
+    generar_firma_recibo,
+    crear_token_portal,
+    verificar_token_portal,
+    es_hash_bcrypt,
+    hash_portal_password,
+    verify_portal_password,
+)
+from app.models.clientes import Cliente, Pago, Plan, Sector, EstadoClienteEnum, Titular
 from app.models.tickets import Ticket, EstadoTicketEnum, PrioridadEnum
-from app.models.usuarios import Usuario, TipoCuentaEnum
+from app.models.usuarios import Usuario
 from app.schemas.portal import (
     PortalConsultaRequest,
     PortalCambiarPasswordRequest,
@@ -57,13 +65,8 @@ def _validar_titularidad_portal(
     portal_token: Optional[str],
     optional_user: Optional[Usuario],
 ) -> None:
-    if optional_user is not None:
-        tipo_cuenta = getattr(optional_user, "tipo_cuenta", TipoCuentaEnum.personal)
-        if tipo_cuenta == TipoCuentaEnum.personal:
-            return
-        usuario_id = getattr(optional_user, "id", None)
-        if usuario_id is not None and getattr(cliente, "usuario_id", None) == usuario_id:
-            return
+    if optional_user is not None and getattr(optional_user, "rol_id", None) is not None:
+        return
 
     if verificar_token_portal(portal_token) == cliente.id:
         return
@@ -173,10 +176,12 @@ async def consultar_suscriptor(
         termino = digits[-10:]
         await verificar_limite_clave(f"portal_login_tel:{termino}", 6, 60)
         res = await db.execute(
-            select(Cliente).where(
+            select(Cliente)
+            .join(Titular, Cliente.titular_id == Titular.id)
+            .where(
                 Cliente.estado != EstadoClienteEnum.cancelado,
                 Cliente.tipo_cliente_id != 3,
-                or_(Cliente.telefono == termino, Cliente.telefono_alternativo == termino),
+                or_(Titular.telefono == termino, Titular.telefono_alternativo == termino),
             )
         )
         cliente = res.scalars().first()
@@ -192,17 +197,20 @@ async def consultar_suscriptor(
         )
         cliente = res.scalars().first()
 
-    if not cliente or not cliente.portal_password or not payload.password:
+    password_valida = await asyncio.to_thread(
+        verify_portal_password,
+        payload.password,
+        cliente.portal_password if cliente else None,
+    )
+    if not cliente or not cliente.portal_password or not password_valida:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Credenciales inválidas o cuenta sin contraseña de portal configurada. Solicita acceso a soporte.",
+            detail="Credenciales inválidas. Verifica tus datos o solicita acceso a soporte.",
         )
 
-    if not comparar_secreto(payload.password, cliente.portal_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Contraseña de acceso al portal incorrecta.",
-        )
+    if not es_hash_bcrypt(cliente.portal_password):
+        cliente.portal_password = await asyncio.to_thread(hash_portal_password, payload.password)
+        await db.commit()
 
     resumen = await _construir_resumen_cliente(cliente, db)
     resumen.portal_token = crear_token_portal(cliente.id)
@@ -223,23 +231,25 @@ async def cambiar_password_portal(
 
     _validar_titularidad_portal(cliente, portal_token, optional_user)
 
-    es_personal = (
-        optional_user is not None
-        and getattr(optional_user, "tipo_cuenta", TipoCuentaEnum.personal) == TipoCuentaEnum.personal
-    )
+    es_personal = optional_user is not None and getattr(optional_user, "rol_id", None) is not None
     if not es_personal:
         if not cliente.portal_password:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="La contraseña inicial debe ser asignada por un administrador.",
             )
-        if not payload.password_actual or not comparar_secreto(payload.password_actual, cliente.portal_password):
+        actual_ok = await asyncio.to_thread(
+            verify_portal_password,
+            payload.password_actual,
+            cliente.portal_password,
+        )
+        if not payload.password_actual or not actual_ok:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="La contraseña actual es incorrecta.",
             )
 
-    cliente.portal_password = payload.nueva_password.strip()
+    cliente.portal_password = await asyncio.to_thread(hash_portal_password, payload.nueva_password)
     await db.commit()
     return {"ok": True, "mensaje": "Contraseña de acceso actualizada correctamente."}
 
@@ -337,10 +347,7 @@ async def identificar_cliente_aviso_corte(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(60, 60, "portal_aviso")),
 ) -> PortalAvisoCorteResumen:
-    es_personal = (
-        optional_user is not None
-        and getattr(optional_user, "tipo_cuenta", TipoCuentaEnum.personal) == TipoCuentaEnum.personal
-    )
+    es_personal = optional_user is not None and getattr(optional_user, "rol_id", None) is not None
     ip_candidata = (ip_manual if settings.is_development and es_personal and ip_manual else None) or obtener_ip_cliente(request)
     cliente: Optional[Cliente] = None
 
@@ -363,10 +370,12 @@ async def identificar_cliente_aviso_corte(
         if len(termino) >= 10:
             await verificar_limite_clave(f"portal_aviso_tel:{termino}", 6, 60)
             res_alt = await db.execute(
-                select(Cliente).where(
+                select(Cliente)
+                .join(Titular, Cliente.titular_id == Titular.id)
+                .where(
                     Cliente.estado != EstadoClienteEnum.cancelado,
                     Cliente.tipo_cliente_id != 3,
-                    or_(Cliente.telefono == termino, Cliente.telefono_alternativo == termino),
+                    or_(Titular.telefono == termino, Titular.telefono_alternativo == termino),
                 )
             )
             cliente = res_alt.scalars().first()

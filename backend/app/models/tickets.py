@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 from typing import Optional, List, TYPE_CHECKING
-from sqlalchemy import String, Integer, Text, ForeignKey, Enum as SAEnum, func
+from sqlalchemy import String, Integer, BigInteger, Text, ForeignKey, Enum as SAEnum, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -68,7 +68,7 @@ class Ticket(Base):
 class ComentarioTicket(Base):
     __tablename__ = "comentarios_ticket"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), nullable=False)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
     contenido: Mapped[str] = mapped_column(Text, nullable=False)

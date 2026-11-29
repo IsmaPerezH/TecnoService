@@ -123,3 +123,29 @@ def comparar_secreto(proporcionado: Optional[str], esperado: Optional[str]) -> b
     if not proporcionado or not esperado:
         return False
     return hmac.compare_digest(proporcionado.strip().encode("utf-8"), esperado.strip().encode("utf-8"))
+
+
+def es_hash_bcrypt(valor: Optional[str]) -> bool:
+    return bool(valor and valor.startswith(("$2b$", "$2a$", "$2y$")) and len(valor) >= 59)
+
+
+def hash_portal_password(plain_password: Optional[str]) -> Optional[str]:
+    if plain_password is None:
+        return None
+    limpio = plain_password.strip()
+    if not limpio:
+        return None
+    if es_hash_bcrypt(limpio):
+        return limpio
+    return hash_password(limpio)
+
+
+def verify_portal_password(plain_password: Optional[str], stored_password: Optional[str]) -> bool:
+    candidato = (plain_password or "").strip()
+    if not candidato or not stored_password:
+        verify_password(candidato or "dummy", DUMMY_PASSWORD_HASH)
+        return False
+    if es_hash_bcrypt(stored_password):
+        return verify_password(candidato, stored_password)
+    verify_password(candidato, DUMMY_PASSWORD_HASH)
+    return comparar_secreto(candidato, stored_password)

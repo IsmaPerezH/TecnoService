@@ -3,7 +3,7 @@ from datetime import datetime, date
 from decimal import Decimal
 from typing import Optional, List, TYPE_CHECKING
 from sqlalchemy import (
-    String, Integer, Numeric, Text, Date, DateTime, Boolean, ForeignKey,
+    String, Integer, BigInteger, Numeric, Text, Date, DateTime, Boolean, ForeignKey,
     Enum as SAEnum, UniqueConstraint, CheckConstraint, func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -136,6 +136,9 @@ class DetalleVenta(Base):
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
     cantidad: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     precio_unitario: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    costo_unitario_snapshot: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2), nullable=False, default=Decimal("0.00"), server_default="0.00"
+    )
     descuento: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     subtotal: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
 
@@ -147,24 +150,35 @@ class DetalleVenta(Base):
 class MovimientoInventario(Base):
     __tablename__ = "movimientos_inventario"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     producto_id: Mapped[int] = mapped_column(ForeignKey("productos.id"), nullable=False)
     tipo: Mapped[TipoMovEnum] = mapped_column(SAEnum(TipoMovEnum, name="tipo_mov_enum", create_type=False), nullable=False)
+    ubicacion: Mapped[str] = mapped_column(String(20), nullable=False, default="bodega", server_default="bodega")
+    tecnico_id: Mapped[Optional[int]] = mapped_column(ForeignKey("usuarios.id", ondelete="SET NULL"), nullable=True)
     cantidad: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    stock_antes: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    stock_despues: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
+    costo_unitario: Mapped[Optional[Decimal]] = mapped_column(Numeric(10, 2), nullable=True)
     motivo: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     venta_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ventas.id"), nullable=True)
     detalle_venta_id: Mapped[Optional[int]] = mapped_column(ForeignKey("detalle_venta.id"), nullable=True)
     orden_servicio_id: Mapped[Optional[int]] = mapped_column(ForeignKey("ordenes_servicio.id"), nullable=True)
     detalle_orden_id: Mapped[Optional[int]] = mapped_column(ForeignKey("detalle_orden_servicio.id"), nullable=True)
+    vale_id: Mapped[Optional[int]] = mapped_column(ForeignKey("vales_salida_campo.id", ondelete="SET NULL"), nullable=True)
     usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), nullable=False)
     fecha: Mapped[datetime] = mapped_column(server_default=func.now(), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("ubicacion IN ('bodega', 'camioneta', 'vale_campo')", name="chk_mov_ubicacion"),
+    )
 
     producto: Mapped["Producto"] = relationship("Producto", back_populates="movimientos")
     venta: Mapped[Optional["Venta"]] = relationship("Venta", back_populates="movimientos")
     detalle_venta: Mapped[Optional["DetalleVenta"]] = relationship("DetalleVenta", back_populates="movimientos")
     orden_servicio: Mapped[Optional["OrdenServicio"]] = relationship("OrdenServicio", back_populates="movimientos")
     detalle_orden: Mapped[Optional["DetalleOrdenServicio"]] = relationship("DetalleOrdenServicio", back_populates="movimientos")
-    usuario: Mapped["Usuario"] = relationship("Usuario", back_populates="movimientos")
+    usuario: Mapped["Usuario"] = relationship("Usuario", foreign_keys=[usuario_id], back_populates="movimientos")
+    tecnico: Mapped[Optional["Usuario"]] = relationship("Usuario", foreign_keys=[tecnico_id])
 
 
 class ValeSalidaCampo(Base):
@@ -180,6 +194,10 @@ class ValeSalidaCampo(Base):
     fecha_liquidacion: Mapped[Optional[datetime]] = mapped_column(nullable=True)
     notas_liquidacion: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+    __table_args__ = (
+        CheckConstraint("estado IN ('pendiente', 'liquidado', 'cancelado')", name="chk_vales_estado"),
+    )
+
     tecnico: Mapped["Usuario"] = relationship("Usuario", foreign_keys=[tecnico_id])
     registrado_por: Mapped["Usuario"] = relationship("Usuario", foreign_keys=[registrado_por_usuario_id])
     detalles: Mapped[List["DetalleValeSalida"]] = relationship("DetalleValeSalida", back_populates="vale", cascade="all, delete-orphan")
@@ -194,6 +212,14 @@ class DetalleValeSalida(Base):
     cantidad_entregada: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
     cantidad_utilizada: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     cantidad_devuelta: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+
+    __table_args__ = (
+        CheckConstraint(
+            "cantidad_entregada > 0 AND cantidad_utilizada >= 0 AND cantidad_devuelta >= 0 "
+            "AND (cantidad_utilizada + cantidad_devuelta) <= cantidad_entregada",
+            name="chk_det_vales_cantidades",
+        ),
+    )
 
     vale: Mapped["ValeSalidaCampo"] = relationship("ValeSalidaCampo", back_populates="detalles")
     producto: Mapped["Producto"] = relationship("Producto")

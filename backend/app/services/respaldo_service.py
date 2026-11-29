@@ -26,7 +26,20 @@ logger = logging.getLogger(__name__)
 _BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _REPO_ROOT = os.path.abspath(os.path.join(_BACKEND_DIR, ".."))
 CONFIG_PATH = os.path.join(_BACKEND_DIR, "data", "respaldos_mikrotik_config.json")
+KNOWN_HOSTS_PATH = os.path.join(_BACKEND_DIR, "data", "ssh_known_hosts")
 DEFAULT_BACKUP_ROOT = os.path.join(_REPO_ROOT, "backups", "mikrotik")
+
+
+class _TofuHostKeyPolicy(paramiko.MissingHostKeyPolicy):
+    """Trust-On-First-Use: registra la huella SSH en la primera conexión y la persiste."""
+
+    def __init__(self, path: str) -> None:
+        self._path = path
+
+    def missing_host_key(self, client: paramiko.SSHClient, hostname: str, key: paramiko.PKey) -> None:
+        client.get_host_keys().add(hostname, key.get_name(), key)
+        os.makedirs(os.path.dirname(self._path), exist_ok=True)
+        client.save_host_keys(self._path)
 
 DEFAULT_RESPALDO_CONFIG = {
     "habilitado": True,
@@ -84,40 +97,54 @@ def limpiar_carpeta_drive(carpeta: str | None) -> str:
     return "/".join(partes)
 
 
-def obtener_configuracion_respaldos() -> dict:
-    cfg = dict(DEFAULT_RESPALDO_CONFIG)
-    if os.path.isfile(CONFIG_PATH):
+def leer_config_json(ruta: str, defaults: dict) -> dict:
+    cfg = dict(defaults)
+    if os.path.isfile(ruta):
         try:
-            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            with open(ruta, "r", encoding="utf-8") as f:
                 data = json.load(f)
             if isinstance(data, dict):
-                cfg.update({k: data[k] for k in DEFAULT_RESPALDO_CONFIG if k in data})
+                cfg.update({k: data[k] for k in defaults if k in data})
         except Exception as exc:
-            logger.warning("No se pudo leer configuración de respaldos: %s", exc)
+            logger.warning("No se pudo leer configuración (%s): %s", ruta, exc)
     return cfg
+
+
+def guardar_config_json(ruta: str, contenido: dict) -> dict:
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    tmp_path = f"{ruta}.{uuid.uuid4().hex[:6]}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(contenido, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, ruta)
+    return contenido
+
+
+def normalizar_campos_agenda_drive(cfg: dict, datos: dict) -> dict:
+    return {
+        "habilitado": bool(datos.get("habilitado", cfg["habilitado"])),
+        "frecuencia": datos.get("frecuencia", cfg["frecuencia"]),
+        "hora_ejecucion": datos.get("hora_ejecucion", cfg["hora_ejecucion"]),
+        "dia_semana": int(datos.get("dia_semana", cfg["dia_semana"])),
+        "retencion_dias": int(datos.get("retencion_dias", cfg["retencion_dias"])),
+        "drive_habilitado": bool(datos.get("drive_habilitado", cfg["drive_habilitado"])),
+        "rclone_remote": limpiar_nombre_remote(datos.get("rclone_remote", cfg["rclone_remote"])),
+        "rclone_carpeta": limpiar_carpeta_drive(datos.get("rclone_carpeta", cfg["rclone_carpeta"])),
+    }
+
+
+def obtener_configuracion_respaldos() -> dict:
+    return leer_config_json(CONFIG_PATH, DEFAULT_RESPALDO_CONFIG)
 
 
 def guardar_configuracion_respaldos(datos: dict) -> dict:
     cfg = obtener_configuracion_respaldos()
     actualizado = {
         **cfg,
-        "habilitado": bool(datos.get("habilitado", cfg["habilitado"])),
-        "frecuencia": datos.get("frecuencia", cfg["frecuencia"]),
-        "hora_ejecucion": datos.get("hora_ejecucion", cfg["hora_ejecucion"]),
-        "dia_semana": int(datos.get("dia_semana", cfg["dia_semana"])),
+        **normalizar_campos_agenda_drive(cfg, datos),
         "incluir_binario": bool(datos.get("incluir_binario", cfg["incluir_binario"])),
         "incluir_sensibles": bool(datos.get("incluir_sensibles", cfg["incluir_sensibles"])),
-        "retencion_dias": int(datos.get("retencion_dias", cfg["retencion_dias"])),
-        "drive_habilitado": bool(datos.get("drive_habilitado", cfg["drive_habilitado"])),
-        "rclone_remote": limpiar_nombre_remote(datos.get("rclone_remote", cfg["rclone_remote"])),
-        "rclone_carpeta": limpiar_carpeta_drive(datos.get("rclone_carpeta", cfg["rclone_carpeta"])),
     }
-    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
-    tmp_path = CONFIG_PATH + ".tmp"
-    with open(tmp_path, "w", encoding="utf-8") as f:
-        json.dump(actualizado, f, ensure_ascii=False, indent=2)
-    os.replace(tmp_path, CONFIG_PATH)
-    return actualizado
+    return guardar_config_json(CONFIG_PATH, actualizado)
 
 
 def resolver_archivo_respaldo(respaldo: RespaldoMikrotik, tipo: str) -> tuple[str, str]:
@@ -300,7 +327,12 @@ def _extraer_archivos_router_sync(
     os.makedirs(carpeta_destino, exist_ok=True)
 
     ssh = paramiko.SSHClient()
-    ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+    if os.path.isfile(KNOWN_HOSTS_PATH):
+        try:
+            ssh.load_host_keys(KNOWN_HOSTS_PATH)
+        except Exception as exc:
+            logger.warning("No se pudo cargar ssh_known_hosts (%s): %s", KNOWN_HOSTS_PATH, exc)
+    ssh.set_missing_host_key_policy(_TofuHostKeyPolicy(KNOWN_HOSTS_PATH))
     try:
         try:
             ssh.connect(
@@ -425,40 +457,51 @@ def _extraer_archivos_router_sync(
             pass
 
 
-async def _intentar_subida_drive(respaldo: RespaldoMikrotik, cfg: dict) -> None:
+async def aplicar_subida_drive_modelo(
+    respaldo,
+    rutas: list[str],
+    cfg: dict,
+    carpeta_default: str,
+    subcarpeta: str = "",
+    msg_sin_archivos: str = "No hay archivos locales para subir.",
+) -> None:
     if not cfg.get("drive_habilitado"):
         respaldo.drive_estado = "omitido"
         respaldo.drive_error = None
         return
-
-    rutas: list[str] = []
-    for tipo in ("rsc", "backup"):
-        try:
-            ruta, _ = resolver_archivo_respaldo(respaldo, tipo)
-            rutas.append(ruta)
-        except FileNotFoundError:
-            continue
-
     if not rutas:
         respaldo.drive_estado = "omitido"
-        respaldo.drive_error = "No hay archivos locales para subir."
+        respaldo.drive_error = msg_sin_archivos
         return
-
     ok, destino, err = await asyncio.to_thread(
         _subir_archivos_rclone_sync,
         rutas,
         cfg.get("rclone_remote", "gdrive"),
-        cfg.get("rclone_carpeta", "Respaldos-MikroTik"),
-        respaldo.subcarpeta or _slug_seguro(respaldo.router_nombre),
+        cfg.get("rclone_carpeta", carpeta_default),
+        subcarpeta,
     )
     respaldo.drive_destino = destino
-    if ok:
-        respaldo.drive_estado = "subido"
-        respaldo.drive_subido_en = datetime.now(timezone.utc)
-        respaldo.drive_error = None
-    else:
-        respaldo.drive_estado = "error"
-        respaldo.drive_error = err
+    respaldo.drive_estado = "subido" if ok else "error"
+    respaldo.drive_subido_en = datetime.now(timezone.utc) if ok else respaldo.drive_subido_en
+    respaldo.drive_error = None if ok else err
+
+
+async def _intentar_subida_drive(respaldo: RespaldoMikrotik, cfg: dict) -> None:
+    rutas: list[str] = []
+    if cfg.get("drive_habilitado"):
+        for tipo in ("rsc", "backup"):
+            try:
+                ruta, _ = resolver_archivo_respaldo(respaldo, tipo)
+                rutas.append(ruta)
+            except FileNotFoundError:
+                continue
+    await aplicar_subida_drive_modelo(
+        respaldo,
+        rutas,
+        cfg,
+        "Respaldos-MikroTik",
+        respaldo.subcarpeta or _slug_seguro(respaldo.router_nombre),
+    )
 
 
 async def respaldar_router(

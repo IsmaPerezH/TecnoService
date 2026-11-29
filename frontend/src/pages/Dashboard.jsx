@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard,
   RefreshCw,
@@ -13,6 +14,10 @@ import {
   XCircle,
   FileText,
   ChevronRight,
+  TrendingUp,
+  ShoppingBag,
+  Clock,
+  Package,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -62,8 +67,11 @@ const ETIQUETA_ESTADO_TICKET = {
 };
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const verFinanzas = user?.rol_id !== 2;
   const [resumen, setResumen] = useState(null);
   const [operativo, setOperativo] = useState(null);
+  const [analitica, setAnalitica] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actualizado, setActualizado] = useState(null);
@@ -72,12 +80,14 @@ export default function Dashboard() {
   const cargarDatos = useCallback(async ({ silencioso = false } = {}) => {
     if (!silencioso) setLoading(true);
     try {
-      const [rResumen, rOperativo] = await Promise.all([
+      const [rResumen, rOperativo, rAnalitica] = await Promise.all([
         api.get('/dashboard/resumen'),
         api.get('/dashboard/operativo'),
+        api.get('/dashboard/analitica').catch(() => ({ data: null })),
       ]);
       setResumen(rResumen.data);
       setOperativo(rOperativo.data);
+      setAnalitica(rAnalitica.data);
       setActualizado(new Date());
       setError('');
     } catch (err) {
@@ -462,7 +472,88 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 3. Tablas Operativas Unificadas con Pestañas (Gracia, Pagos, Tickets) */}
+      {/* 2.5 Rentabilidad, Retorno de Instalación y Salud de Inventario */}
+      {verFinanzas && analitica && (
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ink-500">Ingreso Recurrente (MRR)</span>
+              <TrendingUp className="w-4 h-4 text-ink-400" strokeWidth={1.75} />
+            </div>
+            <p className="mt-2 text-xl font-semibold text-ink-900 tracking-tight tabular">
+              ${mxn(analitica.recurrencia_isp?.mrr_contratado)}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-500 tabular">
+              <span>ARPU ${mxn(analitica.recurrencia_isp?.arpu)}</span>
+              <span>Adelantado ${mxn(analitica.recurrencia_isp?.ingreso_diferido_adelantado)}</span>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ink-500">Utilidad en Tienda (Mes)</span>
+              <ShoppingBag className="w-4 h-4 text-ink-400" strokeWidth={1.75} />
+            </div>
+            <p className="mt-2 text-xl font-semibold text-ink-900 tracking-tight tabular">
+              ${mxn(analitica.tienda_pos_mes?.utilidad_bruta)}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-500 tabular">
+              <span>Margen {analitica.tienda_pos_mes?.margen_bruto_pct ?? 0}%</span>
+              <span>Costo ${mxn(analitica.tienda_pos_mes?.costo_mercancia_vendida)}</span>
+            </div>
+          </div>
+
+          <div className="card p-4">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ink-500">Retorno por Instalación</span>
+              <Clock className="w-4 h-4 text-ink-400" strokeWidth={1.75} />
+            </div>
+            <p className="mt-2 text-xl font-semibold text-ink-900 tracking-tight tabular">
+              {analitica.economia_instalaciones?.payback_promedio_meses > 0
+                ? `${analitica.economia_instalaciones.payback_promedio_meses} meses`
+                : '—'}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-500 tabular">
+              <span>Subsidio ${mxn(analitica.economia_instalaciones?.subsidio_promedio_por_cliente)}</span>
+              <span>{analitica.economia_instalaciones?.total_instalaciones ?? 0} instalaciones</span>
+            </div>
+          </div>
+
+          <Link
+            to="/inventario"
+            className="card p-4 hover:border-ink-300 transition-colors block cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[12px] font-medium text-ink-500">Valor de Inventario</span>
+              <Package className="w-4 h-4 text-ink-400" strokeWidth={1.75} />
+            </div>
+            <p className="mt-2 text-xl font-semibold text-ink-900 tracking-tight tabular">
+              ${mxn(
+                (Number(analitica.inventario_salud?.valor_bodega_costo) || 0) +
+                  (Number(analitica.inventario_salud?.valor_camionetas_costo) || 0)
+              )}
+            </p>
+            <div className="mt-1.5 flex items-center justify-between text-[11px] tabular">
+              <span className="text-ink-500">
+                Camionetas ${mxn(analitica.inventario_salud?.valor_camionetas_costo)}
+              </span>
+              <span
+                className={`font-medium ${
+                  analitica.inventario_salud?.kardex_bodega_cuadrado
+                    ? 'text-emerald-700'
+                    : 'text-amber-700'
+                }`}
+              >
+                {analitica.inventario_salud?.kardex_bodega_cuadrado
+                  ? 'Kardex cuadrado'
+                  : 'Revisar Kardex'}
+              </span>
+            </div>
+          </Link>
+        </section>
+      )}
+
+      {/* 3. Tablas Operativas Unificadas con Pestañas (Gracia, Pagos, Tickets, Sectores) */}
       <section className="card overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-ink-200 px-5">
           <div className="flex items-center gap-1 overflow-x-auto">
@@ -513,6 +604,24 @@ export default function Dashboard() {
                 {ultimosTickets.length}
               </span>
             </button>
+
+            {verFinanzas && analitica?.recurrencia_isp?.por_sector && (
+              <button
+                type="button"
+                onClick={() => setTabOperativa('sectores')}
+                className={`px-3 py-3 text-xs font-medium border-b-2 transition-colors whitespace-nowrap cursor-pointer flex items-center gap-2 ${
+                  tabOperativa === 'sectores'
+                    ? 'border-brand-500 text-brand-600 font-semibold'
+                    : 'border-transparent text-ink-500 hover:text-ink-800'
+                }`}
+              >
+                <Radio className="w-3.5 h-3.5 text-ink-400 shrink-0" />
+                <span>Ingresos por sector</span>
+                <span className="font-mono text-[11px] bg-ink-100 text-ink-700 px-1.5 py-0.2 rounded tabular">
+                  {analitica.recurrencia_isp.por_sector.length}
+                </span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-3 pb-2.5 sm:pb-0 self-end sm:self-auto">
@@ -853,6 +962,47 @@ export default function Dashboard() {
                 <div className="p-10 text-center text-xs text-ink-500 flex flex-col items-center justify-center">
                   <CheckCircle2 className="w-6 h-6 text-emerald-500 mb-1.5" />
                   <p>Sin tickets pendientes de atención.</p>
+                </div>
+              )
+            )}
+
+            {tabOperativa === 'sectores' && verFinanzas && (
+              (analitica?.recurrencia_isp?.por_sector || []).length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs tabular">
+                    <thead>
+                      <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                        <th className="px-6 py-2.5">Sector</th>
+                        <th className="px-5 py-2.5 text-right">Activos</th>
+                        <th className="px-5 py-2.5 text-right">Suspendidos</th>
+                        <th className="px-5 py-2.5 text-right">ARPU</th>
+                        <th className="px-6 py-2.5 text-right">MRR mensual</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-ink-100">
+                      {analitica.recurrencia_isp.por_sector.map((s) => (
+                        <tr key={s.sector_id} className="hover:bg-ink-50/70 transition-colors">
+                          <td className="px-6 py-3 font-medium text-ink-900">{s.sector}</td>
+                          <td className="px-5 py-3 text-right font-mono text-emerald-700 font-semibold">
+                            {s.clientes_activos}
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono text-ink-600">
+                            {s.clientes_suspendidos}
+                          </td>
+                          <td className="px-5 py-3 text-right font-mono text-ink-700">
+                            ${mxn(s.arpu)}
+                          </td>
+                          <td className="px-6 py-3 text-right font-mono font-semibold text-ink-900">
+                            ${mxn(s.mrr)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-10 text-center text-xs text-ink-500">
+                  Sin sectores activos registrados.
                 </div>
               )
             )}

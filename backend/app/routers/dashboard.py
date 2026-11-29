@@ -3,17 +3,22 @@ from typing import List, Optional
 from decimal import Decimal
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, case, and_, or_, not_, exists
+from sqlalchemy import select, func, case, and_, or_
 from pydantic import BaseModel
 
 from app.database import get_db
 from app.core.dependencies import CurrentUser, RolIdEnum
-from app.models.clientes import Cliente, Pago, EstadoClienteEnum, EstadoPagoEnum, Sector
-from app.models.promesas import PromesaPago, EstadoPromesaEnum
-from app.models.inventario import Venta, EstadoVentaEnum
+from app.models.clientes import (
+    Cliente, Pago, Plan, EstadoClienteEnum, EstadoPagoEnum, Sector, HistorialEstadoCliente, Titular,
+)
+from app.models.inventario import (
+    Venta, DetalleVenta, EstadoVentaEnum, Producto, MovimientoInventario, TipoMovEnum, StockTecnico,
+)
+from app.models.ordenes import OrdenServicio, DetalleOrdenServicio, TipoOrdenEnum, EstadoOrdenEnum
 from app.models.monitoreo import SectorIncidente
 from app.models.tickets import Ticket, EstadoTicketEnum
 from app.config import settings
+from app.services.facturacion import tiene_promesa_activa_sql
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -164,24 +169,18 @@ async def obtener_resumen_dashboard(
         )
     )).scalar() or 0
 
-    metodos_map = {"efectivo": 0.0, "transferencia": 0.0, "tarjeta": 0.0}
-    res_metodos_pagos = await db.execute(
+    metodos_map = {"efectivo": 0.0, "transferencia": 0.0, "deposito": 0.0, "tarjeta": 0.0}
+    for q_met in (
         select(Pago.metodo_pago, func.coalesce(func.sum(Pago.monto), 0))
         .where(Pago.fecha_pago >= inicio_mes, Pago.estado == EstadoPagoEnum.activo)
-        .group_by(Pago.metodo_pago)
-    )
-    for m, monto in res_metodos_pagos.all():
-        met_str = m.value if hasattr(m, "value") else str(m)
-        metodos_map[met_str] = metodos_map.get(met_str, 0.0) + float(monto)
-
-    res_metodos_ventas = await db.execute(
+        .group_by(Pago.metodo_pago),
         select(Venta.metodo_pago, func.coalesce(func.sum(Venta.total), 0))
         .where(Venta.fecha_venta >= inicio_mes, Venta.estado == EstadoVentaEnum.activa)
-        .group_by(Venta.metodo_pago)
-    )
-    for m, monto in res_metodos_ventas.all():
-        met_str = m.value if hasattr(m, "value") else str(m)
-        metodos_map[met_str] = metodos_map.get(met_str, 0.0) + float(monto)
+        .group_by(Venta.metodo_pago),
+    ):
+        for m, monto in (await db.execute(q_met)).all():
+            met_str = m.value if hasattr(m, "value") else str(m)
+            metodos_map[met_str] = metodos_map.get(met_str, 0.0) + float(monto)
 
     dias_gracia = settings.DIAS_GRACIA
     fecha_corte_gracia = hoy - timedelta(days=dias_gracia)
@@ -192,14 +191,8 @@ async def obtener_resumen_dashboard(
         Cliente.tipo_cliente_id != 3,
         Cliente.plan_id.isnot(None),
     )
-    es_bueno_sql = func.lower(func.coalesce(Cliente.clasificacion_cliente, "")) == "bueno"
-    tiene_promesa_sql = exists(
-        select(PromesaPago.id).where(
-            PromesaPago.cliente_id == Cliente.id,
-            PromesaPago.estado == EstadoPromesaEnum.activa.value,
-            PromesaPago.fecha_limite >= ahora_utc,
-        )
-    )
+    es_bueno_sql = func.lower(func.coalesce(Titular.clasificacion_cliente, "")) == "bueno"
+    tiene_promesa_sql = tiene_promesa_activa_sql(ahora_utc)
     cond_al_corriente = and_(
         Cliente.estado != EstadoClienteEnum.suspendido,
         or_(Cliente.fecha_vencimiento.is_(None), Cliente.fecha_vencimiento >= hoy),
@@ -223,7 +216,10 @@ async def obtener_resumen_dashboard(
             func.count(Cliente.id).label("total"),
             func.coalesce(func.sum(case((cond_al_corriente, 1), else_=0)), 0).label("al_corriente"),
             func.coalesce(func.sum(case((cond_en_gracia, 1), else_=0)), 0).label("en_gracia"),
-        ).where(base_clientes)
+        )
+        .select_from(Cliente)
+        .join(Titular, Titular.id == Cliente.titular_id)
+        .where(base_clientes)
     )
     fila_conteo = res_conteos.first()
     total_clientes_val = int(fila_conteo.total or 0) if fila_conteo else 0
@@ -233,6 +229,7 @@ async def obtener_resumen_dashboard(
 
     res_gracia_cli = await db.execute(
         select(Cliente)
+        .join(Titular, Titular.id == Cliente.titular_id)
         .where(base_clientes, cond_en_gracia)
         .order_by(Cliente.fecha_vencimiento.asc(), Cliente.id.asc())
         .limit(50)
@@ -288,7 +285,7 @@ async def obtener_resumen_dashboard(
         ingresos_hoy_ventas=round(float(ingresos_hoy_ventas_val), 2) if ver_finanzas else 0.0,
         total_pagos_mes=int(total_pagos_mes_val) if ver_finanzas else 0,
         total_ventas_mes=int(total_ventas_mes_val) if ver_finanzas else 0,
-        metodos_pago_mes=metodos_map if ver_finanzas else {"efectivo": 0.0, "transferencia": 0.0, "tarjeta": 0.0, "otro": 0.0},
+        metodos_pago_mes=metodos_map if ver_finanzas else {"efectivo": 0.0, "transferencia": 0.0, "deposito": 0.0, "tarjeta": 0.0},
         total_clientes=total_clientes_val,
         clientes_al_corriente=al_corriente_val,
         clientes_en_gracia=en_gracia_val,
@@ -385,8 +382,9 @@ async def obtener_resumen_operativo(
     ultimos_pagos_lista: List[UltimoPagoItem] = []
     if ver_finanzas:
         q_ultimos_pagos = (
-            select(Pago, Cliente.nombre_completo)
+            select(Pago, Titular.nombre_completo)
             .join(Cliente, Pago.cliente_id == Cliente.id)
+            .join(Titular, Cliente.titular_id == Titular.id)
             .where(Pago.estado == EstadoPagoEnum.activo)
             .order_by(Pago.id.desc())
             .limit(6)
@@ -408,8 +406,9 @@ async def obtener_resumen_operativo(
             )
 
     q_ultimos_tickets = (
-        select(Ticket, Cliente.nombre_completo)
+        select(Ticket, Titular.nombre_completo)
         .join(Cliente, Ticket.cliente_id == Cliente.id)
+        .join(Titular, Cliente.titular_id == Titular.id)
         .order_by(Ticket.id.desc())
         .limit(6)
     )
@@ -443,3 +442,299 @@ async def obtener_resumen_operativo(
         ultimos_pagos=ultimos_pagos_lista,
         ultimos_tickets=ultimos_tickets_lista,
     )
+
+
+@router.get("/analitica")
+async def obtener_analitica_negocio(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Indicadores ejecutivos de negocio: MRR, ARPU por torre/tecnología, ingreso diferido, margen POS, Payback y Churn."""
+    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+    hoy = date.today()
+    inicio_mes = hoy.replace(day=1)
+    if hoy.month == 12:
+        inicio_prox_mes = date(hoy.year + 1, 1, 1)
+    else:
+        inicio_prox_mes = date(hoy.year, hoy.month + 1, 1)
+    ahora_utc = datetime.now(timezone.utc)
+    hace_30d = ahora_utc - timedelta(days=30)
+
+    precio_efectivo_expr = func.coalesce(Cliente.precio_contratado, Plan.precio, 0)
+
+    # 1. MRR y ARPU de suscriptores activos de internet
+    res_mrr = (
+        await db.execute(
+            select(
+                func.count(Cliente.id).label("activos"),
+                func.coalesce(func.sum(precio_efectivo_expr), 0).label("mrr"),
+            )
+            .join(Plan, Plan.id == Cliente.plan_id)
+            .where(
+                Cliente.estado == EstadoClienteEnum.activo,
+                Cliente.tipo_cliente_id != 3,
+                Cliente.plan_id.isnot(None),
+            )
+        )
+    ).first()
+    activos_internet = int(res_mrr.activos or 0) if res_mrr else 0
+    mrr_activo = float(res_mrr.mrr or 0) if (res_mrr and ver_finanzas) else 0.0
+    arpu_activo = round(mrr_activo / activos_internet, 2) if (activos_internet > 0 and ver_finanzas) else 0.0
+
+    # Ingresos cobrados en el mes actual vs ingreso diferido (períodos futuros adelantados)
+    cobrado_mes = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(Pago.monto), 0)).where(
+                    Pago.fecha_pago >= inicio_mes,
+                    Pago.estado == EstadoPagoEnum.activo,
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    ingreso_diferido = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(Pago.monto), 0)).where(
+                    Pago.periodo_inicio >= inicio_prox_mes,
+                    Pago.estado == EstadoPagoEnum.activo,
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    eficiencia_cobranza = (
+        round((cobrado_mes / mrr_activo) * 100, 1) if (mrr_activo > 0 and ver_finanzas) else 0.0
+    )
+
+    # Desglose por Sector (Torre)
+    res_sectores = (
+        await db.execute(
+            select(
+                Sector.id,
+                Sector.nombre,
+                func.count(Cliente.id).filter(Cliente.estado == EstadoClienteEnum.activo).label("activos"),
+                func.count(Cliente.id).filter(Cliente.estado == EstadoClienteEnum.suspendido).label("suspendidos"),
+                func.coalesce(
+                    func.sum(precio_efectivo_expr).filter(Cliente.estado == EstadoClienteEnum.activo),
+                    0,
+                ).label("mrr"),
+            )
+            .outerjoin(
+                Cliente,
+                and_(
+                    Cliente.sector_id == Sector.id,
+                    Cliente.estado != EstadoClienteEnum.cancelado,
+                    Cliente.tipo_cliente_id != 3,
+                    Cliente.plan_id.isnot(None),
+                ),
+            )
+            .outerjoin(Plan, Plan.id == Cliente.plan_id)
+            .where(Sector.activo == True)
+            .group_by(Sector.id, Sector.nombre)
+            .order_by(func.coalesce(func.sum(precio_efectivo_expr).filter(Cliente.estado == EstadoClienteEnum.activo), 0).desc())
+        )
+    ).all()
+    por_sector = [
+        {
+            "sector_id": sid,
+            "sector": nom,
+            "clientes_activos": int(act or 0),
+            "clientes_suspendidos": int(susp or 0),
+            "mrr": round(float(mrr or 0), 2) if ver_finanzas else 0.0,
+            "arpu": round(float(mrr or 0) / int(act), 2) if (int(act or 0) > 0 and ver_finanzas) else 0.0,
+        }
+        for sid, nom, act, susp, mrr in res_sectores
+    ]
+
+    # Desglose por Tecnología (Inalámbrico vs Fibra Óptica)
+    res_tec = (
+        await db.execute(
+            select(
+                Plan.tecnologia,
+                func.count(Cliente.id).label("activos"),
+                func.coalesce(func.sum(precio_efectivo_expr), 0).label("mrr"),
+            )
+            .join(Plan, Plan.id == Cliente.plan_id)
+            .where(
+                Cliente.estado == EstadoClienteEnum.activo,
+                Cliente.tipo_cliente_id != 3,
+            )
+            .group_by(Plan.tecnologia)
+        )
+    ).all()
+    por_tecnologia = [
+        {
+            "tecnologia": tec.value if hasattr(tec, "value") else str(tec),
+            "clientes_activos": int(act or 0),
+            "mrr": round(float(mrr or 0), 2) if ver_finanzas else 0.0,
+            "arpu": round(float(mrr or 0) / int(act), 2) if (int(act or 0) > 0 and ver_finanzas) else 0.0,
+        }
+        for tec, act, mrr in res_tec
+    ]
+
+    # 2. Margen Bruto Real en Tienda (POS) usando costo_unitario_snapshot
+    res_vta_mes = (
+        await db.execute(
+            select(
+                func.coalesce(func.sum(DetalleVenta.subtotal), 0).label("subtotal_bruto"),
+                func.coalesce(
+                    func.sum(DetalleVenta.cantidad * DetalleVenta.costo_unitario_snapshot),
+                    0,
+                ).label("costo_ mercancia"),
+            )
+            .join(Venta, Venta.id == DetalleVenta.venta_id)
+            .where(Venta.fecha_venta >= inicio_mes, Venta.estado == EstadoVentaEnum.activa)
+        )
+    ).first()
+    desc_ventas_mes = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(Venta.descuento), 0)).where(
+                    Venta.fecha_venta >= inicio_mes, Venta.estado == EstadoVentaEnum.activa
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    ventas_ingresos_mes = max(0.0, float((res_vta_mes[0] if res_vta_mes else 0) or 0) - desc_ventas_mes)
+    ventas_costo_mes = float((res_vta_mes[1] if res_vta_mes else 0) or 0)
+    ventas_utilidad_mes = round(ventas_ingresos_mes - ventas_costo_mes, 2)
+    ventas_margen_pct = (
+        round((ventas_utilidad_mes / ventas_ingresos_mes) * 100, 1) if ventas_ingresos_mes > 0 else 0.0
+    )
+
+    # 3. Costo Real de Instalación (CAC Técnico) y Retorno (Payback en meses)
+    res_inst = (
+        await db.execute(
+            select(
+                func.count(func.distinct(OrdenServicio.id)),
+                func.coalesce(func.sum(DetalleOrdenServicio.cantidad * DetalleOrdenServicio.costo_unitario_snapshot), 0),
+            )
+            .outerjoin(DetalleOrdenServicio, DetalleOrdenServicio.orden_servicio_id == OrdenServicio.id)
+            .where(
+                OrdenServicio.tipo == TipoOrdenEnum.instalacion,
+                OrdenServicio.estado == EstadoOrdenEnum.completada,
+            )
+        )
+    ).first()
+    total_instalaciones = int((res_inst[0] if res_inst else 0) or 0)
+    costo_mat_inst = float((res_inst[1] if res_inst else 0) or 0)
+    mano_obra_inst = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(OrdenServicio.costo_mano_obra), 0)).where(
+                    OrdenServicio.tipo == TipoOrdenEnum.instalacion,
+                    OrdenServicio.estado == EstadoOrdenEnum.completada,
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    inversion_neta_total = max(0.0, costo_mat_inst - mano_obra_inst)
+    subsidio_prom_inst = round(inversion_neta_total / total_instalaciones, 2) if total_instalaciones > 0 else 0.0
+    payback_meses = (
+        round(subsidio_prom_inst / arpu_activo, 1)
+        if (arpu_activo > 0 and subsidio_prom_inst > 0 and ver_finanzas)
+        else 0.0
+    )
+
+    # 4. Salud del Kardex y Valuación de Inventario
+    val_bodega = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(Producto.stock_actual * Producto.precio_costo), 0)).where(
+                    Producto.activo == True
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    val_camionetas = float(
+        (
+            await db.execute(
+                select(func.coalesce(func.sum(StockTecnico.cantidad * Producto.precio_costo), 0)).join(
+                    Producto, Producto.id == StockTecnico.producto_id
+                )
+            )
+        ).scalar()
+        or 0
+    )
+    delta_kx = case(
+        (
+            MovimientoInventario.tipo.in_([
+                TipoMovEnum.entrada,
+                TipoMovEnum.devolucion,
+                TipoMovEnum.ajuste_entrada,
+            ]),
+            MovimientoInventario.cantidad,
+        ),
+        else_=-MovimientoInventario.cantidad,
+    )
+    filas_kx = (
+        await db.execute(
+            select(MovimientoInventario.producto_id, func.coalesce(func.sum(delta_kx), 0))
+            .where(MovimientoInventario.ubicacion == "bodega")
+            .group_by(MovimientoInventario.producto_id)
+        )
+    ).all()
+    kx_bodega_map = {int(pid): Decimal(str(s)) for pid, s in filas_kx}
+    prods_bodega = (await db.execute(select(Producto.id, Producto.stock_actual))).all()
+    kardex_cuadrado = all(
+        Decimal(str(st or 0)) == kx_bodega_map.get(int(pid), Decimal("0.00"))
+        for pid, st in prods_bodega
+    )
+
+    # 5. Ciclo de vida de suscriptores y Churn (últimos 30 días)
+    res_ev = (
+        await db.execute(
+            select(HistorialEstadoCliente.tipo_evento, func.count(HistorialEstadoCliente.id))
+            .where(HistorialEstadoCliente.fecha >= hace_30d)
+            .group_by(HistorialEstadoCliente.tipo_evento)
+        )
+    ).all()
+    ev_map = {str(ev): int(cnt) for ev, cnt in res_ev}
+    bajas_30d = ev_map.get("cancelacion", 0)
+    base_churn = activos_internet + bajas_30d
+    churn_pct = round((bajas_30d / base_churn) * 100, 2) if base_churn > 0 else 0.0
+
+    return {
+        "recurrencia_isp": {
+            "clientes_activos": activos_internet,
+            "mrr_contratado": round(mrr_activo, 2) if ver_finanzas else 0.0,
+            "arpu": arpu_activo,
+            "cobrado_mes_caja": round(cobrado_mes, 2) if ver_finanzas else 0.0,
+            "ingreso_diferido_adelantado": round(ingreso_diferido, 2) if ver_finanzas else 0.0,
+            "eficiencia_cobranza_pct": eficiencia_cobranza,
+            "por_sector": por_sector,
+            "por_tecnologia": por_tecnologia,
+        },
+        "tienda_pos_mes": {
+            "ingresos_netos": round(ventas_ingresos_mes, 2) if ver_finanzas else 0.0,
+            "costo_mercancia_vendida": round(ventas_costo_mes, 2) if ver_finanzas else 0.0,
+            "utilidad_bruta": ventas_utilidad_mes if ver_finanzas else 0.0,
+            "margen_bruto_pct": ventas_margen_pct if ver_finanzas else 0.0,
+        },
+        "economia_instalaciones": {
+            "total_instalaciones": total_instalaciones,
+            "costo_materiales_instalados": round(costo_mat_inst, 2) if ver_finanzas else 0.0,
+            "mano_obra_cobrada": round(mano_obra_inst, 2) if ver_finanzas else 0.0,
+            "inversion_neta_subsidiada": round(inversion_neta_total, 2) if ver_finanzas else 0.0,
+            "subsidio_promedio_por_cliente": subsidio_prom_inst if ver_finanzas else 0.0,
+            "payback_promedio_meses": payback_meses,
+        },
+        "inventario_salud": {
+            "valor_bodega_costo": round(val_bodega, 2) if ver_finanzas else 0.0,
+            "valor_camionetas_costo": round(val_camionetas, 2) if ver_finanzas else 0.0,
+            "kardex_bodega_cuadrado": kardex_cuadrado,
+        },
+        "ciclo_vida_30d": {
+            "altas": ev_map.get("alta", 0),
+            "suspensiones": ev_map.get("suspension", 0),
+            "reactivaciones": ev_map.get("reactivacion", 0),
+            "cancelaciones": bajas_30d,
+            "cambios_plan": ev_map.get("cambio_plan", 0),
+            "tasa_churn_30d_pct": churn_pct,
+        },
+    }

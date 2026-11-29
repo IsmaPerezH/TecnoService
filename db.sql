@@ -1,4 +1,5 @@
--- Esquema de base de datos para Tecno Service Eben-Ezer (PostgreSQL 16)
+-- Esquema de base de datos inicial para Tecno Service Eben-Ezer (PostgreSQL 16)
+-- Diseñado para inicialización limpia (sin DROP CASCADE destructivos).
 
 BEGIN;
 
@@ -6,57 +7,15 @@ SET TIME ZONE 'America/Mexico_City';
 SET client_encoding = 'UTF8';
 SET standard_conforming_strings = ON;
 
-DROP TABLE IF EXISTS respaldos_bd CASCADE;
-DROP TABLE IF EXISTS respaldos_mikrotik CASCADE;
-DROP TABLE IF EXISTS stock_tecnicos CASCADE;
-DROP TABLE IF EXISTS detalle_vales_salida CASCADE;
-DROP TABLE IF EXISTS vales_salida_campo CASCADE;
-DROP TABLE IF EXISTS sector_incidentes CASCADE;
-DROP TABLE IF EXISTS comentarios_ticket CASCADE;
-DROP TABLE IF EXISTS tickets CASCADE;
-DROP TABLE IF EXISTS movimientos_inventario CASCADE;
-DROP TABLE IF EXISTS detalle_venta CASCADE;
-DROP TABLE IF EXISTS ventas CASCADE;
-DROP TABLE IF EXISTS precios_producto CASCADE;
-DROP TABLE IF EXISTS equipos_cliente CASCADE;
-DROP TABLE IF EXISTS detalle_orden_servicio CASCADE;
-DROP TABLE IF EXISTS ordenes_servicio CASCADE;
-DROP TABLE IF EXISTS productos CASCADE;
-DROP TABLE IF EXISTS notificaciones CASCADE;
-DROP TABLE IF EXISTS pagos CASCADE;
-DROP TABLE IF EXISTS promesas_pago CASCADE;
-DROP TABLE IF EXISTS clientes CASCADE;
-DROP TABLE IF EXISTS planes CASCADE;
-DROP TABLE IF EXISTS tipos_precio CASCADE;
-DROP TABLE IF EXISTS sectores CASCADE;
-DROP TABLE IF EXISTS routers CASCADE;
-DROP TABLE IF EXISTS tipos_cliente CASCADE;
-DROP TABLE IF EXISTS logs_auditoria CASCADE;
-DROP TABLE IF EXISTS usuarios CASCADE;
-DROP TABLE IF EXISTS roles CASCADE;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+DO $$
+BEGIN
+    CREATE EXTENSION IF NOT EXISTS pg_stat_statements;
+EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'pg_stat_statements no disponible en este entorno: %', SQLERRM;
+END $$;
 
-DROP TYPE IF EXISTS tipo_cuenta_enum CASCADE;
-DROP TYPE IF EXISTS tecnologia_enum CASCADE;
-DROP TYPE IF EXISTS estado_cliente_enum CASCADE;
-DROP TYPE IF EXISTS metodo_pago_enum CASCADE;
-DROP TYPE IF EXISTS estado_pago_enum CASCADE;
-DROP TYPE IF EXISTS tipo_notif_enum CASCADE;
-DROP TYPE IF EXISTS canal_notif_enum CASCADE;
-DROP TYPE IF EXISTS estado_notif_enum CASCADE;
-DROP TYPE IF EXISTS tipo_orden_enum CASCADE;
-DROP TYPE IF EXISTS estado_orden_enum CASCADE;
-DROP TYPE IF EXISTS estado_equipo_enum CASCADE;
-DROP TYPE IF EXISTS categoria_prod_enum CASCADE;
-DROP TYPE IF EXISTS unidad_med_enum CASCADE;
-DROP TYPE IF EXISTS tipo_mov_enum CASCADE;
-DROP TYPE IF EXISTS estado_venta_enum CASCADE;
-DROP TYPE IF EXISTS tipo_ticket_enum CASCADE;
-DROP TYPE IF EXISTS estado_ticket_enum CASCADE;
-DROP TYPE IF EXISTS prioridad_enum CASCADE;
-
-DROP FUNCTION IF EXISTS tsee_set_updated_at() CASCADE;
-
-CREATE TYPE tipo_cuenta_enum AS ENUM ('personal', 'cliente_portal');
 CREATE TYPE tecnologia_enum AS ENUM ('inalambrico', 'fibra_optica');
 CREATE TYPE estado_cliente_enum AS ENUM ('activo', 'suspendido', 'pendiente', 'cancelado');
 CREATE TYPE metodo_pago_enum AS ENUM ('efectivo', 'transferencia', 'deposito', 'tarjeta');
@@ -98,16 +57,11 @@ CREATE TABLE usuarios (
     apellido VARCHAR(100) NOT NULL,
     correo VARCHAR(150) NOT NULL UNIQUE,
     contrasena_hash VARCHAR(255) NOT NULL,
-    rol_id INTEGER NULL REFERENCES roles(id) ON DELETE RESTRICT,
-    tipo_cuenta tipo_cuenta_enum NOT NULL DEFAULT 'personal',
+    rol_id INTEGER NOT NULL REFERENCES roles(id) ON DELETE RESTRICT,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     ultimo_acceso_en TIMESTAMPTZ NULL,
     creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT chk_usuarios_tipo_cuenta CHECK (
-        (tipo_cuenta = 'personal' AND rol_id IS NOT NULL) OR
-        (tipo_cuenta = 'cliente_portal' AND rol_id IS NULL)
-    )
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TRIGGER trg_usuarios_updated_at
@@ -128,6 +82,7 @@ CREATE TABLE logs_auditoria (
 );
 CREATE INDEX idx_logs_usuario_fecha ON logs_auditoria(usuario_id, fecha DESC);
 CREATE INDEX idx_logs_modulo ON logs_auditoria(modulo, referencia_tabla);
+CREATE INDEX idx_logs_auditoria_fecha ON logs_auditoria(fecha DESC, id DESC);
 
 CREATE TABLE tipos_cliente (
     id SERIAL PRIMARY KEY,
@@ -170,7 +125,6 @@ CREATE TABLE routers (
     CONSTRAINT chk_routers_modo_control CHECK (modo_control IN ('simple_queue', 'pppoe', 'pcq_address_list', 'queue_tree_cliente', 'solo_corte')),
     CONSTRAINT chk_routers_modo_corte CHECK (modo_corte IN ('address_list', 'pppoe_disable', 'pppoe_address_list'))
 );
-CREATE INDEX idx_routers_host ON routers(host);
 CREATE INDEX idx_routers_activo ON routers(activo) WHERE activo = TRUE;
 
 CREATE TRIGGER trg_routers_updated_at
@@ -186,6 +140,7 @@ CREATE TABLE sectores (
     longitud DECIMAL(11,8) NULL,
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     router_id INTEGER NULL REFERENCES routers(id) ON DELETE SET NULL,
+    sector_padre_id INTEGER NULL REFERENCES sectores(id) ON DELETE SET NULL,
     ip_antena INET NULL,
     umbral_caida_pct INTEGER NOT NULL DEFAULT 70,
     tipo_antena VARCHAR(50) NULL DEFAULT 'repetidor',
@@ -198,12 +153,15 @@ CREATE TABLE sectores (
     mac VARCHAR(50) NULL,
     pais VARCHAR(100) NULL DEFAULT 'México',
     creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_sectores_no_autopadre CHECK (sector_padre_id IS NULL OR sector_padre_id <> id),
     CONSTRAINT chk_sectores_coordenadas CHECK (
         (latitud IS NULL AND longitud IS NULL) OR
         (latitud IS NOT NULL AND longitud IS NOT NULL AND
          latitud BETWEEN -90 AND 90 AND longitud BETWEEN -180 AND 180)
     )
 );
+CREATE INDEX idx_sectores_router_id ON sectores(router_id);
+CREATE INDEX idx_sectores_padre_id ON sectores(sector_padre_id) WHERE sector_padre_id IS NOT NULL;
 
 CREATE TABLE planes (
     id SERIAL PRIMARY KEY,
@@ -240,13 +198,36 @@ CREATE TABLE tipos_precio (
     CONSTRAINT chk_tipos_precio_orden CHECK (orden > 0)
 );
 
-CREATE TABLE clientes (
+CREATE TABLE titulares (
     id SERIAL PRIMARY KEY,
-    tipo_cliente_id INTEGER NOT NULL REFERENCES tipos_cliente(id) ON DELETE RESTRICT,
     nombre_completo VARCHAR(200) NOT NULL,
     telefono VARCHAR(20) NOT NULL,
     telefono_alternativo VARCHAR(20) NULL,
     correo VARCHAR(150) NULL,
+    portal_password VARCHAR(255) NULL,
+    clasificacion_cliente VARCHAR(20) NULL,
+    tipo_precio_pred_id INTEGER NULL REFERENCES tipos_precio(id) ON DELETE RESTRICT,
+    rfc VARCHAR(20) NULL,
+    direccion_fiscal TEXT NULL,
+    notas TEXT NULL,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_titulares_clasificacion CHECK (clasificacion_cliente IS NULL OR clasificacion_cliente IN ('bueno', 'regular', 'malo'))
+);
+CREATE INDEX idx_titulares_telefono ON titulares(telefono);
+CREATE INDEX idx_titulares_nombre_trgm ON titulares USING GIN (nombre_completo gin_trgm_ops);
+CREATE INDEX idx_titulares_telefono_trgm ON titulares USING GIN (telefono gin_trgm_ops);
+
+CREATE TRIGGER trg_titulares_updated_at
+    BEFORE UPDATE ON titulares
+    FOR EACH ROW EXECUTE FUNCTION tsee_set_updated_at();
+
+CREATE TABLE clientes (
+    id SERIAL PRIMARY KEY,
+    titular_id INTEGER NOT NULL REFERENCES titulares(id) ON DELETE RESTRICT,
+    etiqueta_servicio VARCHAR(80) NOT NULL DEFAULT 'Domicilio principal',
+    tipo_cliente_id INTEGER NOT NULL REFERENCES tipos_cliente(id) ON DELETE RESTRICT,
     direccion TEXT NOT NULL,
     latitud DECIMAL(10,8) NULL,
     longitud DECIMAL(11,8) NULL,
@@ -254,12 +235,9 @@ CREATE TABLE clientes (
     plan_id INTEGER NULL REFERENCES planes(id) ON DELETE RESTRICT,
     precio_contratado DECIMAL(10,2) NULL,
     sector_id INTEGER NULL REFERENCES sectores(id) ON DELETE RESTRICT,
-    tipo_precio_pred_id INTEGER NULL REFERENCES tipos_precio(id) ON DELETE RESTRICT,
-    usuario_id INTEGER NULL UNIQUE REFERENCES usuarios(id) ON DELETE SET NULL,
     estado estado_cliente_enum NOT NULL DEFAULT 'pendiente',
     fecha_registro DATE NOT NULL DEFAULT CURRENT_DATE,
     fecha_vencimiento DATE NULL,
-    dia_pago SMALLINT NULL,
     modalidad_cobro VARCHAR(20) NOT NULL DEFAULT 'mensual',
     fecha_instalacion DATE NULL,
     dia_ancla SMALLINT NULL,
@@ -267,27 +245,12 @@ CREATE TABLE clientes (
     mes_gratis BOOLEAN NOT NULL DEFAULT FALSE,
     periodo_gratis_fin DATE NULL,
     fuera_de_horario BOOLEAN NOT NULL DEFAULT FALSE,
-    poza_tierra BOOLEAN DEFAULT FALSE,
     ultimo_pago_fecha DATE NULL,
     tipo_conexion VARCHAR(30) NOT NULL DEFAULT 'auto',
     pppoe_usuario VARCHAR(50) NULL,
     pppoe_password VARCHAR(255) NULL,
-    router_modelo VARCHAR(100) NULL,
-    router_user_default VARCHAR(50) NULL,
-    router_pass_default VARCHAR(255) NULL,
-    router_user_custom VARCHAR(50) NULL,
-    router_pass_custom VARCHAR(255) NULL,
-    wifi_ssid VARCHAR(100) NULL,
-    wifi_password VARCHAR(255) NULL,
-    portal_password VARCHAR(255) NULL,
-    antena_modelo VARCHAR(100) NULL,
-    antena_ip VARCHAR(50) NULL,
-    antena_mac VARCHAR(50) NULL,
-    antena_user VARCHAR(50) NULL,
-    antena_pass VARCHAR(255) NULL,
     creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    CONSTRAINT chk_clientes_dia_pago CHECK (dia_pago IS NULL OR (dia_pago BETWEEN 1 AND 28)),
     CONSTRAINT chk_clientes_dia_ancla CHECK (dia_ancla IS NULL OR (dia_ancla BETWEEN 1 AND 31)),
     CONSTRAINT chk_clientes_modalidad CHECK (modalidad_cobro IN ('mensual', 'diario')),
     CONSTRAINT chk_clientes_precio CHECK (precio_contratado IS NULL OR precio_contratado >= 0),
@@ -299,11 +262,11 @@ CREATE TABLE clientes (
     CONSTRAINT chk_clientes_tipo_conexion CHECK (tipo_conexion IN ('auto', 'simple_queue', 'pppoe', 'pcq_address_list', 'queue_tree_cliente', 'solo_corte'))
 );
 
+CREATE INDEX idx_clientes_titular_id ON clientes(titular_id);
 CREATE INDEX idx_clientes_estado_venc ON clientes(estado, fecha_vencimiento);
 CREATE INDEX idx_clientes_estado_tipo_venc ON clientes(estado, tipo_cliente_id, fecha_vencimiento) WHERE estado <> 'cancelado';
 CREATE INDEX idx_clientes_sector_activo ON clientes(sector_id, estado) WHERE estado <> 'cancelado';
 CREATE INDEX idx_clientes_gps_activos ON clientes(id) WHERE latitud IS NOT NULL AND longitud IS NOT NULL AND estado <> 'cancelado';
-CREATE INDEX idx_clientes_telefono ON clientes(telefono);
 CREATE INDEX idx_clientes_ip ON clientes USING GIST (ip_asignada inet_ops);
 CREATE UNIQUE INDEX uq_clientes_pppoe_usuario
     ON clientes (pppoe_usuario)
@@ -312,9 +275,115 @@ CREATE UNIQUE INDEX uq_clientes_ip_asignada_activa
     ON clientes (ip_asignada)
     WHERE ip_asignada IS NOT NULL AND estado <> 'cancelado';
 
+CREATE TABLE instalacion_equipos_red (
+    id SERIAL PRIMARY KEY,
+    cliente_id INTEGER NOT NULL UNIQUE REFERENCES clientes(id) ON DELETE CASCADE,
+    router_modelo VARCHAR(100) NULL,
+    router_user_default VARCHAR(50) NULL,
+    router_pass_default VARCHAR(255) NULL,
+    router_user_custom VARCHAR(50) NULL,
+    router_pass_custom VARCHAR(255) NULL,
+    wifi_ssid VARCHAR(100) NULL,
+    wifi_password VARCHAR(255) NULL,
+    antena_modelo VARCHAR(100) NULL,
+    antena_ip VARCHAR(50) NULL,
+    antena_mac VARCHAR(50) NULL,
+    antena_user VARCHAR(50) NULL,
+    antena_pass VARCHAR(255) NULL,
+    creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    actualizado_en TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TRIGGER trg_inst_eq_red_updated_at
+    BEFORE UPDATE ON instalacion_equipos_red
+    FOR EACH ROW EXECUTE FUNCTION tsee_set_updated_at();
+
 CREATE TRIGGER trg_clientes_updated_at
     BEFORE UPDATE ON clientes
     FOR EACH ROW EXECUTE FUNCTION tsee_set_updated_at();
+
+CREATE TABLE historial_estado_cliente (
+    id BIGSERIAL PRIMARY KEY,
+    cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    estado_anterior estado_cliente_enum NULL,
+    estado_nuevo estado_cliente_enum NOT NULL,
+    plan_anterior_id INTEGER NULL REFERENCES planes(id) ON DELETE SET NULL,
+    plan_nuevo_id INTEGER NULL REFERENCES planes(id) ON DELETE SET NULL,
+    precio_anterior NUMERIC(10,2) NULL,
+    precio_nuevo NUMERIC(10,2) NULL,
+    sector_id INTEGER NULL REFERENCES sectores(id) ON DELETE SET NULL,
+    tipo_evento VARCHAR(30) NOT NULL,
+    origen VARCHAR(50) NOT NULL DEFAULT 'sistema',
+    usuario_id INTEGER NULL REFERENCES usuarios(id) ON DELETE SET NULL,
+    motivo TEXT NULL,
+    fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_hist_cli_evento CHECK (
+        tipo_evento IN ('alta', 'activacion', 'suspension', 'reactivacion', 'cancelacion', 'cambio_plan', 'cambio_tarifa', 'actualizacion')
+    )
+);
+CREATE INDEX idx_hist_estado_cliente_fecha ON historial_estado_cliente(cliente_id, fecha DESC, id DESC);
+CREATE INDEX idx_hist_estado_evento_fecha ON historial_estado_cliente(tipo_evento, fecha DESC);
+
+CREATE OR REPLACE FUNCTION tsee_registrar_historial_cliente()
+RETURNS TRIGGER AS $$
+DECLARE
+    v_evento VARCHAR(30);
+    v_origen VARCHAR(50);
+    v_usuario_txt TEXT;
+    v_usuario_id INTEGER;
+    v_motivo TEXT;
+BEGIN
+    v_origen := COALESCE(NULLIF(current_setting('tsee.origen_cambio', true), ''), 'sistema');
+    v_usuario_txt := NULLIF(current_setting('tsee.usuario_id', true), '');
+    v_motivo := NULLIF(current_setting('tsee.motivo_cambio', true), '');
+    IF v_usuario_txt IS NOT NULL AND v_usuario_txt ~ '^[0-9]+$' THEN
+        v_usuario_id := v_usuario_txt::integer;
+    ELSE
+        v_usuario_id := NULL;
+    END IF;
+    IF TG_OP = 'INSERT' THEN
+        INSERT INTO historial_estado_cliente (
+            cliente_id, estado_anterior, estado_nuevo, plan_anterior_id, plan_nuevo_id,
+            precio_anterior, precio_nuevo, sector_id, tipo_evento, origen, usuario_id, motivo, fecha
+        ) VALUES (
+            NEW.id, NULL, NEW.estado, NULL, NEW.plan_id,
+            NULL, NEW.precio_contratado, NEW.sector_id, 'alta', v_origen, v_usuario_id,
+            COALESCE(v_motivo, 'Alta inicial de cliente'), COALESCE(NEW.creado_en, NOW())
+        );
+        RETURN NEW;
+    ELSIF TG_OP = 'UPDATE' THEN
+        IF OLD.estado IS DISTINCT FROM NEW.estado
+           OR OLD.plan_id IS DISTINCT FROM NEW.plan_id
+           OR OLD.precio_contratado IS DISTINCT FROM NEW.precio_contratado THEN
+            IF OLD.estado IS DISTINCT FROM NEW.estado THEN
+                IF NEW.estado = 'cancelado' THEN v_evento := 'cancelacion';
+                ELSIF NEW.estado = 'suspendido' THEN v_evento := 'suspension';
+                ELSIF NEW.estado = 'activo' AND OLD.estado = 'suspendido' THEN v_evento := 'reactivacion';
+                ELSIF NEW.estado = 'activo' AND OLD.estado = 'pendiente' THEN v_evento := 'activacion';
+                ELSE v_evento := 'actualizacion';
+                END IF;
+            ELSIF OLD.plan_id IS DISTINCT FROM NEW.plan_id THEN
+                v_evento := 'cambio_plan';
+            ELSE
+                v_evento := 'cambio_tarifa';
+            END IF;
+            INSERT INTO historial_estado_cliente (
+                cliente_id, estado_anterior, estado_nuevo, plan_anterior_id, plan_nuevo_id,
+                precio_anterior, precio_nuevo, sector_id, tipo_evento, origen, usuario_id, motivo
+            ) VALUES (
+                NEW.id, OLD.estado, NEW.estado, OLD.plan_id, NEW.plan_id,
+                OLD.precio_contratado, NEW.precio_contratado, NEW.sector_id, v_evento, v_origen, v_usuario_id, v_motivo
+            );
+        END IF;
+        RETURN NEW;
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_clientes_historial_estado
+    AFTER INSERT OR UPDATE ON clientes
+    FOR EACH ROW EXECUTE FUNCTION tsee_registrar_historial_cliente();
 
 CREATE TABLE pagos (
     id SERIAL PRIMARY KEY,
@@ -335,7 +404,11 @@ CREATE TABLE pagos (
     notas TEXT NULL,
     creado_en TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_pagos_montos CHECK (monto > 0 AND precio_aplicado >= 0),
-    CONSTRAINT chk_pagos_fechas CHECK (periodo_fin >= periodo_inicio)
+    CONSTRAINT chk_pagos_fechas CHECK (periodo_fin >= periodo_inicio),
+    CONSTRAINT excl_pagos_periodo_activo EXCLUDE USING gist (
+        cliente_id WITH =,
+        daterange(periodo_inicio, periodo_fin, '[]') WITH &&
+    ) WHERE (estado = 'activo')
 );
 
 CREATE UNIQUE INDEX uq_pagos_periodo_activo
@@ -388,6 +461,7 @@ CREATE TABLE notificaciones (
 );
 CREATE INDEX idx_notificaciones_pendientes ON notificaciones(estado, programado_en)
     WHERE estado = 'pendiente';
+CREATE INDEX idx_notificaciones_cliente_tipo_fecha ON notificaciones(cliente_id, tipo, programado_en DESC);
 
 CREATE TABLE sector_incidentes (
     id SERIAL PRIMARY KEY,
@@ -407,6 +481,9 @@ CREATE TABLE sector_incidentes (
 
 CREATE INDEX idx_sector_incidentes_abiertos
     ON sector_incidentes (sector_id, iniciado_en DESC)
+    WHERE estado_falla = 'abierto';
+CREATE UNIQUE INDEX uq_sector_incidente_abierto
+    ON sector_incidentes (sector_id)
     WHERE estado_falla = 'abierto';
 
 CREATE TABLE ordenes_servicio (
@@ -461,13 +538,16 @@ CREATE TABLE detalle_orden_servicio (
     descripcion VARCHAR(255) NOT NULL,
     cantidad DECIMAL(10,2) NOT NULL DEFAULT 1.00,
     precio_unitario DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    costo_unitario_snapshot DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     subtotal DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     numero_serie VARCHAR(100) NULL,
     notas TEXT NULL,
     CONSTRAINT chk_det_orden_valores CHECK (
         cantidad > 0 AND precio_unitario >= 0 AND subtotal >= 0
-    )
+    ),
+    CONSTRAINT chk_det_orden_costo_snap CHECK (costo_unitario_snapshot >= 0)
 );
+CREATE INDEX idx_detalle_orden_orden ON detalle_orden_servicio(orden_servicio_id);
 
 CREATE TABLE equipos_cliente (
     id SERIAL PRIMARY KEY,
@@ -507,6 +587,7 @@ CREATE TABLE ventas (
     CONSTRAINT chk_ventas_montos CHECK (descuento >= 0 AND total >= 0)
 );
 CREATE INDEX idx_ventas_cliente_fecha ON ventas(cliente_id, fecha_venta DESC);
+CREATE INDEX idx_ventas_fecha_estado ON ventas(fecha_venta DESC, estado);
 
 CREATE TABLE detalle_venta (
     id SERIAL PRIMARY KEY,
@@ -514,33 +595,43 @@ CREATE TABLE detalle_venta (
     producto_id INTEGER NOT NULL REFERENCES productos(id) ON DELETE RESTRICT,
     cantidad DECIMAL(10,2) NOT NULL,
     precio_unitario DECIMAL(10,2) NOT NULL,
+    costo_unitario_snapshot DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     descuento DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     subtotal DECIMAL(10,2) NOT NULL,
     CONSTRAINT chk_det_venta_valores CHECK (
         cantidad > 0 AND precio_unitario >= 0 AND descuento >= 0 AND subtotal >= 0
-    )
+    ),
+    CONSTRAINT chk_det_venta_costo_snap CHECK (costo_unitario_snapshot >= 0)
 );
+CREATE INDEX idx_detalle_venta_venta ON detalle_venta(venta_id);
 
 CREATE TABLE movimientos_inventario (
     id BIGSERIAL PRIMARY KEY,
     producto_id INTEGER NOT NULL REFERENCES productos(id) ON DELETE RESTRICT,
     tipo tipo_mov_enum NOT NULL,
+    ubicacion VARCHAR(20) NOT NULL DEFAULT 'bodega',
+    tecnico_id INTEGER NULL REFERENCES usuarios(id) ON DELETE SET NULL,
     cantidad DECIMAL(10,2) NOT NULL,
+    stock_antes NUMERIC(10,2) NULL,
+    stock_despues NUMERIC(10,2) NULL,
+    costo_unitario NUMERIC(10,2) NULL,
     motivo TEXT NULL,
     venta_id INTEGER NULL REFERENCES ventas(id) ON DELETE RESTRICT,
     detalle_venta_id INTEGER NULL REFERENCES detalle_venta(id) ON DELETE SET NULL,
     orden_servicio_id INTEGER NULL REFERENCES ordenes_servicio(id) ON DELETE RESTRICT,
     detalle_orden_id INTEGER NULL REFERENCES detalle_orden_servicio(id) ON DELETE SET NULL,
+    vale_id INTEGER NULL,
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
     fecha TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT chk_mov_cantidad_positiva CHECK (cantidad > 0),
+    CONSTRAINT chk_mov_ubicacion CHECK (ubicacion IN ('bodega', 'camioneta', 'vale_campo')),
     CONSTRAINT chk_mov_exclusividad CHECK (
         (tipo = 'salida_venta'
-            AND venta_id IS NOT NULL AND detalle_venta_id IS NOT NULL
+            AND venta_id IS NOT NULL
             AND orden_servicio_id IS NULL AND detalle_orden_id IS NULL)
         OR
         (tipo = 'salida_instalacion'
-            AND orden_servicio_id IS NOT NULL AND detalle_orden_id IS NOT NULL
+            AND orden_servicio_id IS NOT NULL
             AND venta_id IS NULL AND detalle_venta_id IS NULL)
         OR
         (tipo IN ('entrada', 'devolucion', 'ajuste_entrada', 'ajuste_salida')
@@ -549,6 +640,7 @@ CREATE TABLE movimientos_inventario (
     )
 );
 CREATE INDEX idx_movimientos_producto_fecha ON movimientos_inventario(producto_id, fecha DESC);
+CREATE INDEX idx_movimientos_prod_ubic_fecha ON movimientos_inventario(producto_id, ubicacion, id DESC);
 
 CREATE TABLE vales_salida_campo (
     id SERIAL PRIMARY KEY,
@@ -559,8 +651,10 @@ CREATE TABLE vales_salida_campo (
     motivo TEXT NULL,
     fecha_salida TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     fecha_liquidacion TIMESTAMPTZ NULL,
-    notas_liquidacion TEXT NULL
+    notas_liquidacion TEXT NULL,
+    CONSTRAINT chk_vales_estado CHECK (estado IN ('pendiente', 'liquidado', 'cancelado'))
 );
+CREATE INDEX idx_vales_tecnico_estado ON vales_salida_campo(tecnico_id, estado);
 
 CREATE TABLE detalle_vales_salida (
     id SERIAL PRIMARY KEY,
@@ -568,8 +662,17 @@ CREATE TABLE detalle_vales_salida (
     producto_id INTEGER NOT NULL REFERENCES productos(id) ON DELETE RESTRICT,
     cantidad_entregada NUMERIC(10,2) NOT NULL,
     cantidad_utilizada NUMERIC(10,2) NOT NULL DEFAULT 0,
-    cantidad_devuelta NUMERIC(10,2) NOT NULL DEFAULT 0
+    cantidad_devuelta NUMERIC(10,2) NOT NULL DEFAULT 0,
+    CONSTRAINT chk_det_vales_cantidades CHECK (
+        cantidad_entregada > 0 AND cantidad_utilizada >= 0 AND cantidad_devuelta >= 0
+        AND (cantidad_utilizada + cantidad_devuelta) <= cantidad_entregada
+    )
 );
+CREATE INDEX idx_detalle_vales_vale ON detalle_vales_salida(vale_id);
+
+ALTER TABLE movimientos_inventario
+    ADD CONSTRAINT fk_movimientos_vale_id FOREIGN KEY (vale_id) REFERENCES vales_salida_campo(id) ON DELETE SET NULL;
+CREATE INDEX idx_movimientos_vale_id ON movimientos_inventario(vale_id) WHERE vale_id IS NOT NULL;
 
 CREATE TABLE stock_tecnicos (
     id SERIAL PRIMARY KEY,
@@ -581,6 +684,10 @@ CREATE TABLE stock_tecnicos (
     CONSTRAINT chk_stock_tecnico_no_negativo CHECK (cantidad >= 0)
 );
 CREATE INDEX idx_stock_tecnicos_tecnico ON stock_tecnicos(tecnico_id);
+
+CREATE TRIGGER trg_stock_tecnicos_updated_at
+    BEFORE UPDATE ON stock_tecnicos
+    FOR EACH ROW EXECUTE FUNCTION tsee_set_updated_at();
 
 CREATE TABLE respaldos_mikrotik (
     id SERIAL PRIMARY KEY,
@@ -671,10 +778,8 @@ INSERT INTO roles (id, nombre, permisos_json, activo) VALUES
     TRUE);
 SELECT setval('roles_id_seq', (SELECT MAX(id) FROM roles));
 
-INSERT INTO usuarios (id, nombre_usuario, nombre, apellido, correo, contrasena_hash, rol_id, tipo_cuenta, activo) VALUES
-(1, 'admin', 'Administrador', 'Sistema', 'admin@tsee.local', '$2b$12$NvjUj/p/UpNliHtDYSNnDu51oLbhmdslje70WNFUSdY0rAKho11Ne', 1, 'personal', TRUE),
-(2, 'sistema', 'Servicio', 'Automatizado', 'sistema@tsee.local', '$2b$12$DVOXCvssSKTZFg51/a5AZ.vcBJnEFBJP0/JkWafZaVZOgRb6t7KBC', 1, 'personal', TRUE),
-(3, 'tecnico1', 'Tecnico', 'Campo TSEE', 'tecnico@tsee.local', '$2b$12$vf4f1ZdYH3Ghx2cU0oWlQ.hjQD7EqQfa9gZ659Y95UOE7VdRAgpTu', 2, 'personal', TRUE);
+INSERT INTO usuarios (id, nombre_usuario, nombre, apellido, correo, contrasena_hash, rol_id, activo) VALUES
+(1, 'admin', 'Administrador', 'Sistema', 'admin@tsee.local', '$2b$12$NvjUj/p/UpNliHtDYSNnDu51oLbhmdslje70WNFUSdY0rAKho11Ne', 1, TRUE);
 SELECT setval('usuarios_id_seq', (SELECT MAX(id) FROM usuarios));
 
 INSERT INTO tipos_cliente (id, codigo, nombre, descripcion, campos_requeridos, activo) VALUES
@@ -709,10 +814,9 @@ INSERT INTO sectores (id, nombre, descripcion, ubicacion, latitud, longitud, rou
     17.69750000, -97.47110000, NULL, TRUE);
 SELECT setval('sectores_id_seq', (SELECT MAX(id) FROM sectores));
 
+CREATE TABLE alembic_version (
+    version_num VARCHAR(32) NOT NULL PRIMARY KEY
+);
+INSERT INTO alembic_version (version_num) VALUES ('0020');
+
 COMMIT;
-
-
-
-
-
-

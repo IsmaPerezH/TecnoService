@@ -1,11 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from decimal import Decimal
-import html
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from fastapi.responses import HTMLResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, text
+from sqlalchemy import select, or_, func, case, text
 from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.models.inventario import (
@@ -20,6 +19,7 @@ from app.schemas.inventario import (
 )
 from app.core.dependencies import CurrentUser, CurrentAdmin, RolIdEnum
 from app.services.inventario_service import registrar_movimiento_almacen
+from app.services.pdf_service import generar_html_vale_salida
 
 router = APIRouter(prefix="/inventario", tags=["Inventario"])
 
@@ -28,6 +28,16 @@ _VALE_LOAD_OPTIONS = (
     selectinload(ValeSalidaCampo.registrado_por),
     selectinload(ValeSalidaCampo.detalles).selectinload(DetalleValeSalida.producto),
 )
+
+
+def _enum_str(val, default: str = "") -> str:
+    if val is None:
+        return default
+    return val.value if hasattr(val, "value") else str(val)
+
+
+def _nombre_usuario_completo(u: Optional[Usuario], fallback: str) -> str:
+    return f"{u.nombre} {u.apellido}".strip() if u else fallback
 
 
 def _serializar_producto(p: Producto) -> ProductoRead:
@@ -45,11 +55,7 @@ def _mapear_vale_read(v: ValeSalidaCampo) -> ValeSalidaRead:
             producto_id=d.producto_id,
             nombre_producto=d.producto.nombre if d.producto else "Producto",
             modelo_producto=d.producto.modelo if d.producto else None,
-            unidad_medida=(
-                d.producto.unidad_medida.value
-                if d.producto and hasattr(d.producto.unidad_medida, "value")
-                else str(d.producto.unidad_medida)
-            ) if d.producto else "pieza",
+            unidad_medida=_enum_str(d.producto.unidad_medida, "pieza") if d.producto else "pieza",
             cantidad_entregada=d.cantidad_entregada,
             cantidad_utilizada=d.cantidad_utilizada,
             cantidad_devuelta=d.cantidad_devuelta,
@@ -61,10 +67,10 @@ def _mapear_vale_read(v: ValeSalidaCampo) -> ValeSalidaRead:
         id=v.id,
         folio=v.folio,
         tecnico_id=v.tecnico_id,
-        nombre_tecnico=f"{v.tecnico.nombre} {v.tecnico.apellido}" if v.tecnico else f"Técnico #{v.tecnico_id}",
+        nombre_tecnico=_nombre_usuario_completo(v.tecnico, f"Técnico #{v.tecnico_id}"),
         registrado_por_usuario_id=v.registrado_por_usuario_id,
-        nombre_registrador=f"{v.registrado_por.nombre} {v.registrado_por.apellido}" if v.registrado_por else f"Usuario #{v.registrado_por_usuario_id}",
-        estado=v.estado.value if hasattr(v.estado, "value") else str(v.estado),
+        nombre_registrador=_nombre_usuario_completo(v.registrado_por, f"Usuario #{v.registrado_por_usuario_id}"),
+        estado=_enum_str(v.estado),
         motivo=v.motivo,
         fecha_salida=v.fecha_salida,
         fecha_liquidacion=v.fecha_liquidacion,
@@ -218,7 +224,7 @@ async def eliminar_producto(
     current_user: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    producto = (await db.execute(select(Producto).where(Producto.id == producto_id))).scalar_one_or_none()
+    producto = await db.get(Producto, producto_id)
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado.")
 
@@ -227,7 +233,7 @@ async def eliminar_producto(
         await db.commit()
     except Exception:
         await db.rollback()
-        prod_soft = (await db.execute(select(Producto).where(Producto.id == producto_id))).scalar_one_or_none()
+        prod_soft = await db.get(Producto, producto_id)
         if prod_soft:
             prod_soft.activo = False
             await db.commit()
@@ -258,6 +264,8 @@ async def consultar_kardex(
     producto_id: int,
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
+    ubicacion: Optional[str] = Query(None, pattern=r"^(bodega|camioneta|vale_campo)$"),
+    tecnico_id: Optional[int] = Query(None),
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[MovimientoRead]:
@@ -267,13 +275,121 @@ async def consultar_kardex(
 
     query = (
         select(MovimientoInventario)
+        .options(selectinload(MovimientoInventario.usuario))
         .where(MovimientoInventario.producto_id == producto_id)
         .order_by(MovimientoInventario.id.desc())
-        .limit(limite)
-        .offset(offset)
     )
-    res = await db.execute(query)
-    return [MovimientoRead.model_validate(m) for m in res.scalars().all()]
+    if ubicacion:
+        query = query.where(MovimientoInventario.ubicacion == ubicacion)
+    if tecnico_id is not None:
+        query = query.where(MovimientoInventario.tecnico_id == tecnico_id)
+
+    res = await db.execute(query.limit(limite).offset(offset))
+    salida: List[MovimientoRead] = []
+    for m in res.scalars().all():
+        dto = MovimientoRead.model_validate(m)
+        if m.usuario:
+            dto.nombre_usuario = m.usuario.nombre_usuario
+        salida.append(dto)
+    return salida
+
+
+@router.get("/reconciliacion")
+async def reconciliar_kardex_inventario(
+    current_user: CurrentUser,
+    db: AsyncSession = Depends(get_db),
+):
+    """Audita que el saldo acumulado del Kardex coincida con stock_actual (bodega) y stock_tecnicos (camionetas)."""
+    delta_expr = case(
+        (
+            MovimientoInventario.tipo.in_([
+                TipoMovEnum.entrada,
+                TipoMovEnum.devolucion,
+                TipoMovEnum.ajuste_entrada,
+            ]),
+            MovimientoInventario.cantidad,
+        ),
+        else_=-MovimientoInventario.cantidad,
+    )
+    res_kardex = await db.execute(
+        select(
+            MovimientoInventario.producto_id,
+            MovimientoInventario.ubicacion,
+            func.coalesce(func.sum(delta_expr), 0).label("saldo"),
+        )
+        .where(MovimientoInventario.ubicacion.in_(["bodega", "camioneta"]))
+        .group_by(MovimientoInventario.producto_id, MovimientoInventario.ubicacion)
+    )
+    kardex_map: dict[tuple[int, str], Decimal] = {
+        (int(pid), str(ub)): Decimal(str(saldo))
+        for pid, ub, saldo in res_kardex.all()
+    }
+
+    res_cam = await db.execute(
+        select(StockTecnico.producto_id, func.coalesce(func.sum(StockTecnico.cantidad), 0))
+        .group_by(StockTecnico.producto_id)
+    )
+    cam_map = {int(pid): Decimal(str(cant)) for pid, cant in res_cam.all()}
+
+    res_vales = await db.execute(
+        select(
+            DetalleValeSalida.producto_id,
+            func.coalesce(
+                func.sum(
+                    DetalleValeSalida.cantidad_entregada
+                    - DetalleValeSalida.cantidad_utilizada
+                    - DetalleValeSalida.cantidad_devuelta
+                ),
+                0,
+            ),
+        )
+        .join(ValeSalidaCampo, ValeSalidaCampo.id == DetalleValeSalida.vale_id)
+        .where(ValeSalidaCampo.estado == EstadoValeEnum.pendiente.value)
+        .group_by(DetalleValeSalida.producto_id)
+    )
+    vales_map = {int(pid): Decimal(str(cant)) for pid, cant in res_vales.all()}
+
+    productos = (await db.execute(select(Producto).order_by(Producto.id))).scalars().all()
+    items = []
+    todo_cuadrado = True
+    for p in productos:
+        st_bod = Decimal(str(p.stock_actual or 0))
+        kx_bod = kardex_map.get((p.id, "bodega"), Decimal("0.00"))
+        diff_bod = st_bod - kx_bod
+
+        st_cam = cam_map.get(p.id, Decimal("0.00"))
+        kx_cam = kardex_map.get((p.id, "camioneta"), Decimal("0.00"))
+        diff_cam = st_cam - kx_cam
+
+        en_vales = vales_map.get(p.id, Decimal("0.00"))
+        costo_u = Decimal(str(p.precio_costo or 0))
+        cuadra_item = (diff_bod == Decimal("0.00")) and (diff_cam == Decimal("0.00"))
+        if not cuadra_item:
+            todo_cuadrado = False
+
+        items.append({
+            "producto_id": p.id,
+            "nombre": p.nombre,
+            "unidad_medida": _enum_str(p.unidad_medida, "pieza"),
+            "precio_costo": float(costo_u),
+            "stock_bodega": float(st_bod),
+            "saldo_kardex_bodega": float(kx_bod),
+            "diferencia_bodega": float(diff_bod),
+            "stock_camionetas": float(st_cam),
+            "saldo_kardex_camionetas": float(kx_cam),
+            "diferencia_camionetas": float(diff_cam),
+            "stock_vales_pendientes": float(en_vales),
+            "existencia_total_empresa": float(st_bod + st_cam + en_vales),
+            "valor_total_costo": float(((st_bod + st_cam + en_vales) * costo_u).quantize(Decimal("0.01"))),
+            "cuadrado": cuadra_item,
+        })
+
+    return {
+        "cuadrado": todo_cuadrado,
+        "total_productos": len(items),
+        "productos_con_desfase": sum(1 for it in items if not it["cuadrado"]),
+        "items": items,
+    }
 
 
 @router.post("/vales", response_model=ValeSalidaRead, status_code=status.HTTP_201_CREATED)
@@ -291,7 +407,7 @@ async def crear_vale_salida(
 
     await db.execute(text("SELECT pg_advisory_xact_lock(202604)"))
 
-    now = datetime.now()
+    now = datetime.now(timezone.utc)
     base_folio = f"VAL-CAMPO-{now.strftime('%Y%m%d%H%M%S')}"
     folio = base_folio
     sufijo = 1
@@ -320,6 +436,7 @@ async def crear_vale_salida(
             cantidad=item.cantidad,
             motivo=f"Salida a campo en resguardo de técnico. Folio: {folio}",
             usuario=current_user,
+            vale_id=vale.id,
         )
 
         db.add(DetalleValeSalida(
@@ -397,7 +514,10 @@ async def liquidar_vale_salida(
     for item in data.detalles:
         d = map_detalles.get(item.detalle_id)
         if not d:
-            continue
+            raise HTTPException(
+                status_code=400,
+                detail=f"El detalle_id {item.detalle_id} no pertenece al vale {vale.folio}.",
+            )
         if item.cantidad_utilizada < 0 or item.cantidad_devuelta < 0:
             raise HTTPException(status_code=400, detail="Las cantidades utilizada y devuelta no pueden ser negativas.")
         if item.cantidad_utilizada + item.cantidad_devuelta > d.cantidad_entregada:
@@ -419,10 +539,11 @@ async def liquidar_vale_salida(
                 cantidad=item.cantidad_devuelta,
                 motivo=f"Devolución de material de campo sobrante. Vale Folio: {vale.folio}",
                 usuario=current_user,
+                vale_id=vale.id,
             )
 
     vale.estado = "liquidado"
-    vale.fecha_liquidacion = datetime.now()
+    vale.fecha_liquidacion = datetime.now(timezone.utc)
     if data.notas_liquidacion:
         vale.notas_liquidacion = data.notas_liquidacion
 
@@ -445,157 +566,44 @@ async def imprimir_vale_salida(
     if current_user.rol_id == RolIdEnum.TECNICO and vale.tecnico_id != current_user.id:
         raise HTTPException(status_code=403, detail="Solo puedes imprimir tus propios vales de resguardo.")
 
-    nombre_tec = html.escape(f"{vale.tecnico.nombre} {vale.tecnico.apellido}" if vale.tecnico else f"Técnico #{vale.tecnico_id}")
-    nombre_reg = html.escape(
-        f"{vale.registrado_por.nombre} {vale.registrado_por.apellido}"
-        if vale.registrado_por
-        else f"Usuario #{vale.registrado_por_usuario_id}"
-    )
-    folio_esc = html.escape(str(vale.folio))
-    motivo_esc = html.escape(vale.motivo or "Salida regular a instalaciones")
-    estado_esc = html.escape(vale.estado.value.upper() if hasattr(vale.estado, "value") else str(vale.estado).upper())
-    fecha_str = vale.fecha_salida.strftime("%d/%m/%Y %H:%M")
-
-    filas_html = ""
-    for idx, d in enumerate(vale.detalles, 1):
-        nombre_p = html.escape(d.producto.nombre if d.producto else "Producto")
-        modelo_p = html.escape(d.producto.modelo if d.producto and d.producto.modelo else "-")
-        unidad_p = html.escape(
-            d.producto.unidad_medida.value
-            if d.producto and hasattr(d.producto.unidad_medida, "value")
-            else "pieza"
-        )
-        filas_html += f"""
-        <tr>
-            <td style="text-align: center;">{idx}</td>
-            <td><strong>{nombre_p}</strong></td>
-            <td>{modelo_p}</td>
-            <td style="text-align: center;">{int(d.cantidad_entregada)} {unidad_p}</td>
-            <td style="text-align: center;">________</td>
-            <td style="text-align: center;">________</td>
-        </tr>
-        """
-
-    html_content = f"""
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <title>Vale de Salida a Campo - {folio_esc}</title>
-        <style>
-            body {{ font-family: Arial, sans-serif; margin: 20px; color: #1f2937; font-size: 13px; }}
-            .header {{ display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px; }}
-            .header h1 {{ margin: 0; font-size: 20px; color: #1e40af; }}
-            .header p {{ margin: 2px 0 0 0; color: #6b7280; font-size: 12px; }}
-            .badge {{ display: inline-block; background-color: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 12px; }}
-            .info-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; background-color: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }}
-            .info-item {{ font-size: 13px; }}
-            .info-item strong {{ color: #374151; }}
-            table {{ width: 100%; border-collapse: collapse; margin-bottom: 25px; }}
-            th {{ background-color: #f1f5f9; color: #334155; text-align: left; padding: 8px 12px; border: 1px solid #cbd5e1; font-size: 12px; }}
-            td {{ padding: 8px 12px; border: 1px solid #e2e8f0; font-size: 12px; }}
-            .signatures {{ margin-top: 50px; display: flex; justify-content: space-between; gap: 40px; }}
-            .sig-box {{ flex: 1; text-align: center; border-top: 1px solid #94a3b8; padding-top: 8px; }}
-            .sig-box p {{ margin: 4px 0 0 0; font-size: 12px; color: #475569; }}
-            @media print {{
-                .no-print {{ display: none !important; }}
-                body {{ margin: 0 !important; padding: 0 !important; background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }}
-                .info-grid, table, th, td, div, span {{ box-shadow: none !important; text-shadow: none !important; filter: none !important; }}
-                .info-grid {{ background: #ffffff !important; border: 1px solid #64748b !important; }}
-                .badge {{ background: #ffffff !important; color: #000000 !important; border: 1px solid #1e40af !important; }}
-                th {{ background: #f1f5f9 !important; color: #000000 !important; border: 1px solid #475569 !important; }}
-                td {{ border: 1px solid #cbd5e1 !important; }}
-            }}
-        </style>
-    </head>
-    <body>
-        <div class="no-print" style="margin-bottom: 15px; text-align: right;">
-            <button onclick="window.print()" style="background-color: #2563eb; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">Imprimir Vale</button>
-        </div>
-
-        <div class="header">
-            <div>
-                <h1>TECNO-SERVICE ISP</h1>
-                <p>Control de Inventario y Resguardo de Equipos en Campo</p>
-            </div>
-            <div>
-                <span class="badge">FOLIO: {folio_esc}</span>
-            </div>
-        </div>
-
-        <div class="info-grid">
-            <div class="info-item"><strong>Técnico Asignado:</strong> {nombre_tec}</div>
-            <div class="info-item"><strong>Fecha de Salida:</strong> {fecha_str}</div>
-            <div class="info-item"><strong>Entregado Por:</strong> {nombre_reg}</div>
-            <div class="info-item"><strong>Estado Vale:</strong> {estado_esc}</div>
-            <div class="info-item" style="grid-column: span 2;"><strong>Motivo / Ruta:</strong> {motivo_esc}</div>
-        </div>
-
-        <h3>Material y Equipos Entregados en Resguardo</h3>
-        <table>
-            <thead>
-                <tr>
-                    <th style="width: 40px; text-align: center;">#</th>
-                    <th>Producto / Equipo</th>
-                    <th>Modelo</th>
-                    <th style="text-align: center;">Cantidad Entregada</th>
-                    <th style="text-align: center;">Usado (Campo)</th>
-                    <th style="text-align: center;">Devuelto (Bodega)</th>
-                </tr>
-            </thead>
-            <tbody>
-                {filas_html}
-            </tbody>
-        </table>
-
-        <p style="font-size: 11px; color: #64748b; margin-bottom: 40px;">
-            * El técnico firmante se hace responsable del cuidado y custodia de los equipos descritos en este vale hasta su liquidación formal en almacén.
-        </p>
-
-        <div class="signatures">
-            <div class="sig-box">
-                <strong>{nombre_tec}</strong>
-                <p>Firma de Conformidad del Técnico</p>
-            </div>
-            <div class="sig-box">
-                <strong>{nombre_reg}</strong>
-                <p>Firma del Almacenista / Responsable</p>
-            </div>
-        </div>
-    </body>
-    </html>
-    """
-    return HTMLResponse(content=html_content)
+    datos = {
+        "folio": str(vale.folio),
+        "nombre_tecnico": _nombre_usuario_completo(vale.tecnico, f"Técnico #{vale.tecnico_id}"),
+        "nombre_registrador": _nombre_usuario_completo(
+            vale.registrado_por, f"Usuario #{vale.registrado_por_usuario_id}"
+        ),
+        "motivo": vale.motivo or "Salida regular a instalaciones",
+        "estado": _enum_str(vale.estado).upper(),
+        "fecha_salida": vale.fecha_salida.strftime("%d/%m/%Y %H:%M"),
+        "detalles": [
+            {
+                "nombre": d.producto.nombre if d.producto else "Producto",
+                "modelo": d.producto.modelo if d.producto and d.producto.modelo else "-",
+                "unidad": _enum_str(d.producto.unidad_medida, "pieza") if d.producto else "pieza",
+                "cantidad": f"{Decimal(d.cantidad_entregada).normalize():f}",
+            }
+            for d in (vale.detalles or [])
+        ],
+    }
+    return HTMLResponse(content=generar_html_vale_salida(datos))
 
 
 def _mapear_stock_tecnico_read(st: StockTecnico) -> StockTecnicoItemRead:
     prod = st.producto
-    tec = st.tecnico
     precio_costo = Decimal(prod.precio_costo) if prod and prod.precio_costo is not None else Decimal("0")
     cant = Decimal(st.cantidad)
-    valor_estimado = (cant * precio_costo).quantize(Decimal("0.01"))
-    cat = (
-        prod.categoria.value
-        if prod and hasattr(prod.categoria, "value")
-        else str(prod.categoria)
-    ) if prod else "otro"
-    uni = (
-        prod.unidad_medida.value
-        if prod and hasattr(prod.unidad_medida, "value")
-        else str(prod.unidad_medida)
-    ) if prod else "pieza"
     return StockTecnicoItemRead(
         id=st.id,
         tecnico_id=st.tecnico_id,
-        nombre_tecnico=f"{tec.nombre} {tec.apellido}".strip() if tec else f"Técnico #{st.tecnico_id}",
+        nombre_tecnico=_nombre_usuario_completo(st.tecnico, f"Técnico #{st.tecnico_id}"),
         producto_id=st.producto_id,
         nombre_producto=prod.nombre if prod else f"Producto #{st.producto_id}",
         modelo_producto=prod.modelo if prod else None,
-        categoria=cat,
-        unidad_medida=uni,
+        categoria=_enum_str(prod.categoria, "otro") if prod else "otro",
+        unidad_medida=_enum_str(prod.unidad_medida, "pieza") if prod else "pieza",
         cantidad=cant,
         precio_costo=precio_costo,
-        valor_estimado=valor_estimado,
+        valor_estimado=(cant * precio_costo).quantize(Decimal("0.01")),
         actualizado_en=st.actualizado_en,
     )
 
@@ -664,10 +672,25 @@ async def traspasar_stock_a_tecnico(
             .with_for_update()
         )
         st = res_st.scalar_one_or_none()
+        disp_previo = Decimal(str(st.cantidad)) if st else Decimal("0.00")
+        nuevo_saldo = disp_previo + cant
         if st:
-            st.cantidad = Decimal(st.cantidad) + cant
+            st.cantidad = nuevo_saldo
         else:
-            db.add(StockTecnico(tecnico_id=data.tecnico_id, producto_id=prod_id, cantidad=cant))
+            db.add(StockTecnico(tecnico_id=data.tecnico_id, producto_id=prod_id, cantidad=nuevo_saldo))
+
+        db.add(MovimientoInventario(
+            producto_id=prod_id,
+            tipo=TipoMovEnum.entrada,
+            ubicacion="camioneta",
+            tecnico_id=data.tecnico_id,
+            cantidad=cant,
+            stock_antes=disp_previo,
+            stock_despues=nuevo_saldo,
+            costo_unitario=mov.costo_unitario,
+            motivo=f"Ingreso a camioneta de {nombre_tec} desde bodega{sufijo_motivo}",
+            usuario_id=current_user.id,
+        ))
         await db.flush()
         resumen_log.append({"producto_id": prod_id, "cantidad": float(cant), "movimiento_id": mov.id})
 
@@ -722,7 +745,20 @@ async def devolver_stock_de_tecnico(
                 detail=f"El técnico solo tiene {disp} disponible de '{prod.nombre}' en camioneta.",
             )
 
-        st.cantidad = disp - cant
+        nuevo_saldo_cam = disp - cant
+        st.cantidad = nuevo_saldo_cam
+        db.add(MovimientoInventario(
+            producto_id=prod_id,
+            tipo=TipoMovEnum.ajuste_salida,
+            ubicacion="camioneta",
+            tecnico_id=data.tecnico_id,
+            cantidad=cant,
+            stock_antes=disp,
+            stock_despues=nuevo_saldo_cam,
+            costo_unitario=Decimal(str(prod.precio_costo or 0)),
+            motivo=f"Devolución a bodega desde camioneta de {nombre_tec}{sufijo_motivo}",
+            usuario_id=current_user.id,
+        ))
         mov = await registrar_movimiento_almacen(
             db=db,
             producto_id=prod_id,

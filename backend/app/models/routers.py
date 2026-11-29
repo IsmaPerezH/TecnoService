@@ -3,6 +3,7 @@ from typing import Optional, List, TYPE_CHECKING
 from sqlalchemy import String, Boolean, Integer, Text, ForeignKey, DateTime, CheckConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
+from app.core.crypto import EncryptedString
 
 if TYPE_CHECKING:
     from app.models.clientes import Sector
@@ -18,7 +19,7 @@ class Router(Base):
     puerto: Mapped[int] = mapped_column(Integer, nullable=False, default=8728)
     puerto_ssh: Mapped[int] = mapped_column(Integer, nullable=False, default=22)
     usuario: Mapped[str] = mapped_column(String(100), nullable=False, default="admin")
-    password_enc: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    password_enc: Mapped[str] = mapped_column(EncryptedString(255), nullable=False, default="")
     ubicacion: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     modelo_hardware: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     modo_control: Mapped[str] = mapped_column(String(30), nullable=False, default="simple_queue", server_default="simple_queue")

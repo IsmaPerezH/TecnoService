@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
-from app.models.usuarios import TipoCuentaEnum, Usuario
+from app.models.usuarios import Usuario
 
 
 class RolRead(BaseModel):
@@ -18,8 +18,7 @@ class UsuarioRead(BaseModel):
     nombre: str
     apellido: str
     correo: str
-    rol_id: Optional[int]
-    tipo_cuenta: TipoCuentaEnum
+    rol_id: int
     activo: bool
     ultimo_acceso_en: Optional[datetime] = None
     creado_en: datetime
@@ -40,7 +39,6 @@ class UsuarioConRol(UsuarioRead):
             apellido=u.apellido,
             correo=u.correo,
             rol_id=u.rol_id,
-            tipo_cuenta=u.tipo_cuenta,
             activo=u.activo,
             ultimo_acceso_en=u.ultimo_acceso_en,
             creado_en=u.creado_en,

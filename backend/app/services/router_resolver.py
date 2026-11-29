@@ -345,57 +345,55 @@ async def aprovisionar_servicio_mikrotik(
     elif modo == "solo_corte":
         modo_aplicado = "solo_corte"
     elif cliente.ip_asignada:
+        ip_str = str(cliente.ip_asignada)
+        burst_kw = {
+            "burst_limit_bajada_mbps": plan_obj.burst_limit_bajada_mbps if plan_obj else None,
+            "burst_limit_subida_mbps": plan_obj.burst_limit_subida_mbps if plan_obj else None,
+            "burst_threshold_mbps": plan_obj.burst_threshold_mbps if plan_obj else None,
+            "burst_time_segundos": plan_obj.burst_time_segundos if plan_obj else None,
+            "prioridad": plan_obj.prioridad if plan_obj else 8,
+        }
+        limit_kw = {
+            "limit_at_bajada_mbps": plan_obj.limit_at_bajada_mbps if plan_obj else None,
+            "limit_at_subida_mbps": plan_obj.limit_at_subida_mbps if plan_obj else None,
+        }
         if modo == "pcq_address_list":
             await asyncio.to_thread(
                 mikrotik_service.configurar_pcq_address_list_cliente,
                 nombre_cliente=cliente.nombre_completo,
-                ip=str(cliente.ip_asignada),
+                ip=ip_str,
                 bajada_mbps=bajada_mbps,
                 subida_mbps=subida_mbps,
                 plan_id=plan_obj.id if plan_obj else None,
                 nombre_plan=plan_obj.nombre if plan_obj else "Basico",
                 router=target_router,
-                burst_limit_bajada_mbps=plan_obj.burst_limit_bajada_mbps if plan_obj else None,
-                burst_limit_subida_mbps=plan_obj.burst_limit_subida_mbps if plan_obj else None,
-                burst_threshold_mbps=plan_obj.burst_threshold_mbps if plan_obj else None,
-                burst_time_segundos=plan_obj.burst_time_segundos if plan_obj else None,
-                prioridad=plan_obj.prioridad if plan_obj else 8,
                 cliente_id=cliente.id,
+                **burst_kw,
             )
             modo_aplicado = "pcq_address_list"
         elif modo == "queue_tree_cliente":
             await asyncio.to_thread(
                 mikrotik_service.configurar_queue_tree_cliente,
                 nombre_cliente=cliente.nombre_completo,
-                ip=str(cliente.ip_asignada),
+                ip=ip_str,
                 bajada_mbps=bajada_mbps,
                 subida_mbps=subida_mbps,
                 router=target_router,
-                limit_at_bajada_mbps=plan_obj.limit_at_bajada_mbps if plan_obj else None,
-                limit_at_subida_mbps=plan_obj.limit_at_subida_mbps if plan_obj else None,
-                burst_limit_bajada_mbps=plan_obj.burst_limit_bajada_mbps if plan_obj else None,
-                burst_limit_subida_mbps=plan_obj.burst_limit_subida_mbps if plan_obj else None,
-                burst_threshold_mbps=plan_obj.burst_threshold_mbps if plan_obj else None,
-                burst_time_segundos=plan_obj.burst_time_segundos if plan_obj else None,
-                prioridad=plan_obj.prioridad if plan_obj else 8,
                 cliente_id=cliente.id,
+                **limit_kw,
+                **burst_kw,
             )
             modo_aplicado = "queue_tree_cliente"
         elif modo == "simple_queue" or usar_defaults_si_sin_plan:
             await asyncio.to_thread(
                 mikrotik_service.configurar_simple_queue,
                 nombre_cliente=f"TSEE-{cliente.id}-{cliente.nombre_completo[:24]}",
-                ip=str(cliente.ip_asignada),
+                ip=ip_str,
                 bajada_mbps=bajada_mbps,
                 subida_mbps=subida_mbps,
                 router=target_router,
-                limit_at_bajada_mbps=plan_obj.limit_at_bajada_mbps if plan_obj else None,
-                limit_at_subida_mbps=plan_obj.limit_at_subida_mbps if plan_obj else None,
-                burst_limit_bajada_mbps=plan_obj.burst_limit_bajada_mbps if plan_obj else None,
-                burst_limit_subida_mbps=plan_obj.burst_limit_subida_mbps if plan_obj else None,
-                burst_threshold_mbps=plan_obj.burst_threshold_mbps if plan_obj else None,
-                burst_time_segundos=plan_obj.burst_time_segundos if plan_obj else None,
-                prioridad=plan_obj.prioridad if plan_obj else 8,
+                **limit_kw,
+                **burst_kw,
             )
             modo_aplicado = "simple_queue"
 

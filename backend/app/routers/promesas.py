@@ -31,11 +31,13 @@ async def crear_promesa_pago(
         notas=payload.notas,
     )
 
+    servicio_reactivado = bool(getattr(promesa, "_servicio_reactivado", True))
     limite_txt = promesa.fecha_limite.strftime("%d/%m/%Y a las %H:%M hrs")
+    msg_red = "Servicio reactivado." if servicio_reactivado else "Aviso: pendiente de sincronizar en router."
     return PromesaPagoRespuesta(
-        mensaje=f"Promesa de {promesa.horas_prorroga}h otorgada exitosamente. Servicio reactivado.",
+        mensaje=f"Promesa de {promesa.horas_prorroga}h otorgada exitosamente. {msg_red}",
         promesa=PromesaPagoRead.model_validate(promesa),
-        servicio_reactivado=True,
+        servicio_reactivado=servicio_reactivado,
         cliente_nombre=cliente.nombre_completo,
         fecha_limite_txt=limite_txt,
     )

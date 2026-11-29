@@ -16,6 +16,7 @@ class SectorBase(BaseModel):
     clave_precompartida: Optional[str] = Field(None, max_length=255)
     pais: Optional[str] = Field("México", max_length=100)
     router_id: Optional[int] = None
+    sector_padre_id: Optional[int] = None
     ubicacion: Optional[str] = None
     latitud: Optional[float] = None
     longitud: Optional[float] = None
@@ -41,6 +42,7 @@ class SectorUpdate(BaseModel):
     clave_precompartida: Optional[str] = None
     pais: Optional[str] = None
     router_id: Optional[int] = None
+    sector_padre_id: Optional[int] = None
     ubicacion: Optional[str] = None
     latitud: Optional[float] = None
     longitud: Optional[float] = None
@@ -63,6 +65,7 @@ class SectorResponse(BaseModel):
     clave_precompartida: Optional[str] = None
     pais: Optional[str] = "México"
     router_id: Optional[int] = None
+    sector_padre_id: Optional[int] = None
     router_nombre: Optional[str] = None
     ubicacion: Optional[str] = None
     latitud: Optional[float] = None

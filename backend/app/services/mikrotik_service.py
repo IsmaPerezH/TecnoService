@@ -1838,21 +1838,16 @@ def vincular_arp_mac(
         if existentes:
             datos[".id"] = existentes[0][".id"]
             arp_path.update(**datos)
-            return {
-                "resultado": "actualizado",
-                "ip": clean_ip,
-                "mac": clean_mac,
-                "interfaz": iface_resuelta,
-                "mensaje": f"Vinculación ARP actualizada para {clean_ip} -> {clean_mac} ({iface_resuelta})",
-            }
-
-        arp_path.add(**datos)
+            estado_res, verbo = "actualizado", "actualizada"
+        else:
+            arp_path.add(**datos)
+            estado_res, verbo = "creado", "estática creada"
         return {
-            "resultado": "creado",
+            "resultado": estado_res,
             "ip": clean_ip,
             "mac": clean_mac,
             "interfaz": iface_resuelta,
-            "mensaje": f"Vinculación ARP estática creada para {clean_ip} -> {clean_mac} ({iface_resuelta})",
+            "mensaje": f"Vinculación ARP {verbo} para {clean_ip} -> {clean_mac} ({iface_resuelta})",
         }
     finally:
         api.close()
@@ -1967,26 +1962,35 @@ def obtener_trafico_cola_cliente(
     parent_up = getattr(router, "queue_parent_up", None) or "Upload"
 
     api = obtener_conexion_mikrotik(router, timeout=2.0)
-    try:
-        if modo == "queue_tree_cliente" and clean_ip:
-            try:
-                qt_info = _extraer_trafico_queue_tree(
-                    list(api.path("ip", "firewall", "mangle")),
-                    list(api.path("queue", "tree")),
-                    clean_ip,
-                    parent_down=parent_down,
-                    parent_up=parent_up,
+
+    def _intentar_queue_tree() -> dict | None:
+        if not clean_ip:
+            return None
+        try:
+            qt_info = _extraer_trafico_queue_tree(
+                list(api.path("ip", "firewall", "mangle")),
+                list(api.path("queue", "tree")),
+                clean_ip,
+                parent_down=parent_down,
+                parent_up=parent_up,
+            )
+            if qt_info:
+                return _aplicar_metricas_trafico(
+                    resultado,
+                    qt_info["bajada_bps"],
+                    qt_info["subida_bps"],
+                    qt_info["bytes_total"],
+                    qt_info["limite_max"],
                 )
-                if qt_info:
-                    return _aplicar_metricas_trafico(
-                        resultado,
-                        qt_info["bajada_bps"],
-                        qt_info["subida_bps"],
-                        qt_info["bytes_total"],
-                        qt_info["limite_max"],
-                    )
-            except Exception:
-                pass
+        except Exception:
+            pass
+        return None
+
+    try:
+        if modo == "queue_tree_cliente":
+            qt_res = _intentar_queue_tree()
+            if qt_res:
+                return qt_res
 
         simple_path = api.path("queue", "simple")
         encontrada = None
@@ -1998,8 +2002,7 @@ def obtener_trafico_cola_cliente(
             )
             encontrada = _buscar_simple_queue(queues_ip, clean_ip, None, None)
         if not encontrada and (queue_name or pppoe_usuario):
-            queues = list(simple_path)
-            encontrada = _buscar_simple_queue(queues, clean_ip, queue_name, pppoe_usuario)
+            encontrada = _buscar_simple_queue(list(simple_path), clean_ip, queue_name, pppoe_usuario)
         if encontrada:
             up_bps, down_bps = _parsear_rate_bps(encontrada.get("rate", "0/0"))
             return _aplicar_metricas_trafico(
@@ -2010,25 +2013,10 @@ def obtener_trafico_cola_cliente(
                 encontrada.get("max-limit", "N/A"),
             )
 
-        if modo != "queue_tree_cliente" and clean_ip:
-            try:
-                qt_info = _extraer_trafico_queue_tree(
-                    list(api.path("ip", "firewall", "mangle")),
-                    list(api.path("queue", "tree")),
-                    clean_ip,
-                    parent_down=parent_down,
-                    parent_up=parent_up,
-                )
-                if qt_info:
-                    return _aplicar_metricas_trafico(
-                        resultado,
-                        qt_info["bajada_bps"],
-                        qt_info["subida_bps"],
-                        qt_info["bytes_total"],
-                        qt_info["limite_max"],
-                    )
-            except Exception:
-                pass
+        if modo != "queue_tree_cliente":
+            qt_res = _intentar_queue_tree()
+            if qt_res:
+                return qt_res
 
         if clean_ip and modo == "pcq_address_list":
             try:

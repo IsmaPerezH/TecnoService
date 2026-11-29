@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Vale de Salida a Campo - {{ folio }}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; color: #1f2937; font-size: 13px; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #2563eb; padding-bottom: 12px; margin-bottom: 20px; }
+        .header h1 { margin: 0; font-size: 20px; color: #1e40af; }
+        .header p { margin: 2px 0 0 0; color: #6b7280; font-size: 12px; }
+        .badge { display: inline-block; background-color: #dbeafe; color: #1e40af; padding: 4px 10px; border-radius: 6px; font-weight: bold; font-size: 12px; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; background-color: #f8fafc; padding: 12px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .info-item { font-size: 13px; }
+        .info-item strong { color: #374151; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 25px; }
+        th { background-color: #f1f5f9; color: #334155; text-align: left; padding: 8px 12px; border: 1px solid #cbd5e1; font-size: 12px; }
+        td { padding: 8px 12px; border: 1px solid #e2e8f0; font-size: 12px; }
+        .signatures { margin-top: 50px; display: flex; justify-content: space-between; gap: 40px; }
+        .sig-box { flex: 1; text-align: center; border-top: 1px solid #94a3b8; padding-top: 8px; }
+        .sig-box p { margin: 4px 0 0 0; font-size: 12px; color: #475569; }
+        @media print {
+            .no-print { display: none !important; }
+            body { margin: 0 !important; padding: 0 !important; background: #ffffff !important; color: #000000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .info-grid, table, th, td, div, span { box-shadow: none !important; text-shadow: none !important; filter: none !important; }
+            .info-grid { background: #ffffff !important; border: 1px solid #64748b !important; }
+            .badge { background: #ffffff !important; color: #000000 !important; border: 1px solid #1e40af !important; }
+            th { background: #f1f5f9 !important; color: #000000 !important; border: 1px solid #475569 !important; }
+            td { border: 1px solid #cbd5e1 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div class="no-print" style="margin-bottom: 15px; text-align: right;">
+        <button onclick="window.print()" style="background-color: #2563eb; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: bold;">Imprimir Vale</button>
+    </div>
+
+    <div class="header">
+        <div>
+            <h1>TECNO-SERVICE ISP</h1>
+            <p>Control de Inventario y Resguardo de Equipos en Campo</p>
+        </div>
+        <div>
+            <span class="badge">FOLIO: {{ folio }}</span>
+        </div>
+    </div>
+
+    <div class="info-grid">
+        <div class="info-item"><strong>Técnico Asignado:</strong> {{ nombre_tecnico }}</div>
+        <div class="info-item"><strong>Fecha de Salida:</strong> {{ fecha_salida }}</div>
+        <div class="info-item"><strong>Entregado Por:</strong> {{ nombre_registrador }}</div>
+        <div class="info-item"><strong>Estado Vale:</strong> {{ estado }}</div>
+        <div class="info-item" style="grid-column: span 2;"><strong>Motivo / Ruta:</strong> {{ motivo }}</div>
+    </div>
+
+    <h3>Material y Equipos Entregados en Resguardo</h3>
+    <table>
+        <thead>
+            <tr>
+                <th style="width: 40px; text-align: center;">#</th>
+                <th>Producto / Equipo</th>
+                <th>Modelo</th>
+                <th style="text-align: center;">Cantidad Entregada</th>
+                <th style="text-align: center;">Usado (Campo)</th>
+                <th style="text-align: center;">Devuelto (Bodega)</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for d in detalles %}
+            <tr>
+                <td style="text-align: center;">{{ loop.index }}</td>
+                <td><strong>{{ d.nombre }}</strong></td>
+                <td>{{ d.modelo }}</td>
+                <td style="text-align: center;">{{ d.cantidad }} {{ d.unidad }}</td>
+                <td style="text-align: center;">________</td>
+                <td style="text-align: center;">________</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <p style="font-size: 11px; color: #64748b; margin-bottom: 40px;">
+        * El técnico firmante se hace responsable del cuidado y custodia de los equipos descritos en este vale hasta su liquidación formal en almacén.
+    </p>
+
+    <div class="signatures">
+        <div class="sig-box">
+            <strong>{{ nombre_tecnico }}</strong>
+            <p>Firma de Conformidad del Técnico</p>
+        </div>
+        <div class="sig-box">
+            <strong>{{ nombre_registrador }}</strong>
+            <p>Firma del Almacenista / Responsable</p>
+        </div>
+    </div>
+</body>
+</html>

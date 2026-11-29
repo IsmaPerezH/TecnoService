@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import RolIdEnum
-from app.models.usuarios import Usuario, TipoCuentaEnum
+from app.models.usuarios import Usuario
 from app.services import agente_service
 from app.services.whatsapp_service import es_numero_admin_whatsapp, normalizar_clave_telefono
 
@@ -111,7 +111,6 @@ async def _obtener_admin_por_defecto(db: AsyncSession) -> Optional[Usuario]:
         select(Usuario)
         .where(
             Usuario.rol_id == int(RolIdEnum.ADMINISTRADOR),
-            Usuario.tipo_cuenta == TipoCuentaEnum.personal,
             Usuario.activo.is_(True),
         )
         .order_by(Usuario.id.asc())

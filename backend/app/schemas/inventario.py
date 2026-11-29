@@ -67,7 +67,12 @@ class MovimientoRead(BaseModel):
     id: int
     producto_id: int
     tipo: TipoMovEnum
+    ubicacion: str = "bodega"
+    tecnico_id: Optional[int] = None
     cantidad: Decimal
+    stock_antes: Optional[Decimal] = None
+    stock_despues: Optional[Decimal] = None
+    costo_unitario: Optional[Decimal] = None
     motivo: Optional[str]
     usuario_id: int
     nombre_usuario: Optional[str] = None
@@ -86,7 +91,7 @@ class VentaCreate(BaseModel):
     cliente_id: Optional[int] = None
     nombre_comprador_snapshot: Optional[str] = Field(None, max_length=150)
     tipo_precio_id: int = 1
-    metodo_pago: str = Field(default="efectivo", pattern=r"^(efectivo|transferencia|tarjeta)$")
+    metodo_pago: str = Field(default="efectivo", pattern=r"^(efectivo|transferencia|deposito|tarjeta)$")
     descuento: Decimal = Field(default=Decimal("0"), ge=0)
     notas: Optional[str] = Field(None, max_length=500)
     detalles: List[DetalleVentaCreate] = Field(..., min_length=1)
@@ -103,6 +108,7 @@ class DetalleVentaRead(BaseModel):
     nombre_producto: Optional[str] = None
     cantidad: Decimal
     precio_unitario: Decimal
+    costo_unitario_snapshot: Decimal = Decimal("0.00")
     subtotal: Decimal
 
     model_config = ConfigDict(from_attributes=True)
@@ -117,6 +123,8 @@ class VentaRead(BaseModel):
     nombre_tipo_precio: Optional[str] = None
     descuento: Decimal
     total: Decimal
+    costo_total_snapshot: Decimal = Decimal("0.00")
+    utilidad_bruta: Decimal = Decimal("0.00")
     metodo_pago: str
     estado: str
     fecha_venta: Union[datetime, date]

@@ -20,12 +20,10 @@ const BACKEND_WEBHOOK_URL = (
 const MAX_BODY_BYTES = 64 * 1024;
 const logger = pino({ level: "silent" });
 
-function validarApiKey(req, urlObj) {
+function validarApiKey(req) {
   if (!API_KEY) return false;
   const authHeader = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "").trim();
-  const candidata = String(
-    req.headers["apikey"] || authHeader || urlObj.searchParams.get("apikey") || ""
-  ).trim();
+  const candidata = String(req.headers["apikey"] || authHeader || "").trim();
   if (!candidata) return false;
   const bufA = Buffer.from(candidata, "utf8");
   const bufB = Buffer.from(API_KEY, "utf8");

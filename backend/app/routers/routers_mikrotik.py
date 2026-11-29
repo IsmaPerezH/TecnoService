@@ -599,20 +599,25 @@ async def estado_router(
         )
 
 
+async def _obtener_router_activo_req(
+    router_id: int, db: AsyncSession, msg_inactivo: str = "El router está inactivo en el sistema."
+):
+    db_router = await db.get(Router, router_id)
+    if not db_router:
+        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
+    router_dto = await obtener_router_por_id(router_id, db)
+    if not router_dto:
+        raise HTTPException(status_code=400, detail=msg_inactivo)
+    return db_router, router_dto
+
+
 @router.get("/{router_id}/morosos")
 async def morosos_de_router(
     router_id: int,
     current_user: CurrentUser,
     db: AsyncSession = Depends(get_db),
 ):
-    db_router = await db.get(Router, router_id)
-    if not db_router:
-        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
-
-    router_dto = await obtener_router_por_id(router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="El router está desactivado en el sistema.")
-
+    _, router_dto = await _obtener_router_activo_req(router_id, db, "El router está desactivado en el sistema.")
     try:
         return await asyncio.to_thread(mikrotik_service.listar_clientes_suspendidos_mikrotik, router=router_dto)
     except Exception as e:
@@ -627,14 +632,7 @@ async def aprovisionar_walled_garden_router(
     puerto_servidor_aviso: int = 8000,
     db: AsyncSession = Depends(get_db),
 ):
-    db_router = await db.get(Router, router_id)
-    if not db_router:
-        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
-
-    router_dto = await obtener_router_por_id(router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="El router está inactivo en el sistema.")
-
+    db_router, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         resultado = await asyncio.to_thread(
             mikrotik_service.aprovisionar_walled_garden,
@@ -662,18 +660,8 @@ async def escanear_vecinos_router(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Escanea vecinos físicos en Capa 2 (MNDP / CDP / LLDP) mediante /ip/neighbor en RouterOS
-    para detectar otros MikroTik o antenas AP conectados en red.
-    """
-    db_router = await db.get(Router, router_id)
-    if not db_router:
-        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
-
-    router_dto = await obtener_router_por_id(router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="El router está inactivo en el sistema.")
-
+    """Escanea vecinos físicos en Capa 2 (MNDP / CDP / LLDP) mediante /ip/neighbor en RouterOS."""
+    db_router, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         vecinos_raw = await asyncio.to_thread(mikrotik_service.escanear_vecinos_en_router, router=router_dto)
     except Exception as e:
@@ -684,7 +672,6 @@ async def escanear_vecinos_router(
 
     routers_bd = (await db.execute(select(Router))).scalars().all()
     sectores_bd = (await db.execute(select(Sector))).scalars().all()
-
     routers_por_ip = {str(r.host).strip(): r for r in routers_bd if r.host}
     sectores_por_ip = {str(s.ip_antena).strip(): s for s in sectores_bd if s.ip_antena}
     sectores_por_mac = {s.mac.strip().upper(): s for s in sectores_bd if s.mac}
@@ -693,29 +680,17 @@ async def escanear_vecinos_router(
     for v in vecinos_raw:
         ip_v = (v.get("ip") or "").strip()
         mac_v = (v.get("mac") or "").strip().upper()
-
-        ya_reg = False
-        reg_como = None
-        reg_nombre = None
-
-        if ip_v and ip_v in routers_por_ip:
-            ya_reg = True
-            reg_como = "router"
-            reg_nombre = routers_por_ip[ip_v].nombre
-        elif ip_v and ip_v in sectores_por_ip:
-            ya_reg = True
-            reg_como = "sector"
-            reg_nombre = sectores_por_ip[ip_v].nombre
-        elif mac_v and mac_v in sectores_por_mac:
-            ya_reg = True
-            reg_como = "sector"
-            reg_nombre = sectores_por_mac[mac_v].nombre
-
+        reg_como, reg_obj = (
+            ("router", routers_por_ip[ip_v]) if ip_v and ip_v in routers_por_ip
+            else ("sector", sectores_por_ip[ip_v]) if ip_v and ip_v in sectores_por_ip
+            else ("sector", sectores_por_mac[mac_v]) if mac_v and mac_v in sectores_por_mac
+            else (None, None)
+        )
         vecinos_resultado.append({
             **v,
-            "ya_registrado": ya_reg,
+            "ya_registrado": reg_obj is not None,
             "registrado_como": reg_como,
-            "nombre_registrado": reg_nombre,
+            "nombre_registrado": reg_obj.nombre if reg_obj else None,
         })
 
     return {
@@ -733,14 +708,7 @@ async def detectar_configuracion_de_router(
     db: AsyncSession = Depends(get_db),
 ):
     """Inspecciona un router MikroTik existente y sugiere su configuración de control, cortes y Queue Tree."""
-    db_router = await db.get(Router, router_id)
-    if not db_router:
-        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
-
-    router_dto = await obtener_router_por_id(router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="El router está inactivo en el sistema.")
-
+    _, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         return await asyncio.to_thread(mikrotik_service.detectar_configuracion_router, router=router_dto)
     except Exception as e:
@@ -756,14 +724,7 @@ async def escanear_importacion_router(
     current_admin: CurrentAdmin,
     db: AsyncSession = Depends(get_db),
 ):
-    db_router = await db.get(Router, router_id)
-    if not db_router:
-        raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
-
-    router_dto = await obtener_router_por_id(router_id, db)
-    if not router_dto:
-        raise HTTPException(status_code=400, detail="El router está inactivo en el sistema.")
-
+    db_router, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         escaneo = await asyncio.to_thread(mikrotik_service.escanear_clientes_en_router, router=router_dto)
     except Exception as e:

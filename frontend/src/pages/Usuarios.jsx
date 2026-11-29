@@ -16,6 +16,7 @@ import {
   CreditCard,
   KeyRound,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmModal, AlertBanner, ToastNotification, Skeleton, SkeletonTableRows } from '../components/ui';
 
@@ -37,6 +38,9 @@ export default function Usuarios({ embedded = false }) {
 
   const [usuarioAToggle, setUsuarioAToggle] = useState(null);
   const [procesandoToggle, setProcesandoToggle] = useState(false);
+
+  const [usuarioAEliminar, setUsuarioAEliminar] = useState(null);
+  const [procesandoEliminar, setProcesandoEliminar] = useState(false);
 
   const [formNuevo, setFormNuevo] = useState({
     nombre_usuario: '',
@@ -271,6 +275,29 @@ export default function Usuarios({ embedded = false }) {
       return;
     }
     setUsuarioAToggle(u);
+  };
+
+  const confirmarEliminarUsuario = async () => {
+    if (!usuarioAEliminar) return;
+    setProcesandoEliminar(true);
+    try {
+      await api.delete(`/usuarios/${usuarioAEliminar.id}?permanente=true`);
+      setUsuarios((prev) => prev.filter((u) => u.id !== usuarioAEliminar.id));
+      setAlerta({
+        type: 'success',
+        title: 'Usuario eliminado',
+        text: `La cuenta '${usuarioAEliminar.nombre_usuario}' fue eliminada del sistema.`,
+      });
+    } catch (err) {
+      setAlerta({
+        type: 'error',
+        title: 'No se pudo eliminar',
+        text: err.response?.data?.detail || 'Error al eliminar el usuario.',
+      });
+    } finally {
+      setProcesandoEliminar(false);
+      setUsuarioAEliminar(null);
+    }
   };
 
   return (
@@ -524,6 +551,21 @@ export default function Usuarios({ embedded = false }) {
                               <UserCheck className="h-3.5 w-3.5" />
                             )}
                           </button>
+
+                          {u.nombre_usuario?.toLowerCase() !== 'admin' && (
+                            <button
+                              onClick={() => !esActual && setUsuarioAEliminar(u)}
+                              disabled={esActual}
+                              title={esActual ? 'No puedes eliminar tu propia cuenta' : 'Eliminar usuario'}
+                              className={`rounded-lg p-1.5 transition-colors ${
+                                esActual
+                                  ? 'opacity-25 cursor-not-allowed text-ink-300'
+                                  : 'text-ink-500 hover:bg-red-50 hover:text-red-700 cursor-pointer'
+                              }`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -899,6 +941,17 @@ export default function Usuarios({ embedded = false }) {
         loading={procesandoToggle}
         onConfirm={confirmarToggleActivo}
         onCancel={() => setUsuarioAToggle(null)}
+      />
+
+      <ConfirmModal
+        open={Boolean(usuarioAEliminar)}
+        title="Eliminar usuario"
+        message={`¿Eliminar permanentemente la cuenta de '${usuarioAEliminar?.nombre_usuario}'? Si tenía material asignado en camioneta, se reintegrará automáticamente a bodega.`}
+        confirmLabel="Eliminar"
+        tone="danger"
+        loading={procesandoEliminar}
+        onConfirm={confirmarEliminarUsuario}
+        onCancel={() => setUsuarioAEliminar(null)}
       />
 
       {/* Notificación flotante no bloqueante */}

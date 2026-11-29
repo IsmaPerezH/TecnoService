@@ -1,13 +1,14 @@
 import asyncio
+import ipaddress
 import json
 import logging
 import re
-import socket
 import unicodedata
 from datetime import date, datetime
 from typing import Optional
 import httpx
-from sqlalchemy import select, func
+from sqlalchemy import select, func, or_, cast
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -19,6 +20,7 @@ from app.models.clientes import (
     Pago,
     EstadoPagoEnum,
     TipoNotifEnum,
+    Titular,
 )
 from app.models.routers import Router
 from app.models.ordenes import EquipoCliente
@@ -192,12 +194,63 @@ def _obtener_modelos_gemini(cfg: dict) -> list[str]:
     return modelos_unicos
 
 
-async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
+async def _invocar_gemini(
+    system_instruction: str,
+    contenido: str,
+    *,
+    temperature: float,
+    max_tokens: int,
+    json_mode: bool = False,
+    timeout: float = 8.0,
+) -> Optional[str]:
     cfg = obtener_configuracion()
     keys = obtener_gemini_api_keys()
     if not keys:
         return None
 
+    gen_cfg = {
+        "temperature": temperature,
+        "maxOutputTokens": max_tokens,
+        "thinkingConfig": {"thinkingBudget": 0},
+    }
+    if json_mode:
+        gen_cfg["responseMimeType"] = "application/json"
+
+    payload = {
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": [{"parts": [{"text": contenido}]}],
+        "generationConfig": gen_cfg,
+    }
+    modelos_unicos = _obtener_modelos_gemini(cfg)
+
+    try:
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            for idx, key in enumerate(keys):
+                headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
+                for model in modelos_unicos:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+                    r = await client.post(url, headers=headers, json=payload)
+                    if r.status_code == 200:
+                        parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
+                        texto = "".join(p.get("text", "") for p in parts).strip()
+                        if texto:
+                            return texto
+                    elif r.status_code in (429, 403, 503):
+                        logger.warning(
+                            "Gemini API Key #%d agotó cuota o arrojó HTTP %s con modelo %s. Probando siguiente clave...",
+                            idx + 1,
+                            r.status_code,
+                            model,
+                        )
+                        break
+                    elif r.status_code != 404:
+                        break
+    except Exception as exc:
+        logger.warning("Fallo al consultar Gemini: %s", exc)
+    return None
+
+
+async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
     instruccion = (
         "Eres el clasificador de herramientas del Agente de Red de Tecno Service Eben-Ezer (TSEE).\n"
         "Analiza la instrucción o consulta del operador y responde ÚNICAMENTE un objeto JSON válido con las claves:\n"
@@ -213,63 +266,13 @@ async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
         "4. Si el usuario pide abrir/crear un ticket o reportar una falla, usa 'crear_ticket'.\n"
         "5. Si es una pregunta ('¿por qué está lento...?') o tiene negación ('no suspendas'), usa 'diagnostico_cliente'."
     )
-
-    modelos_unicos = _obtener_modelos_gemini(cfg)
-
-    payload = {
-        "system_instruction": {"parts": [{"text": instruccion}]},
-        "contents": [{"parts": [{"text": mensaje}]}],
-        "generationConfig": {
-            "temperature": 0.0,
-            "maxOutputTokens": 300,
-            "responseMimeType": "application/json",
-            "thinkingConfig": {"thinkingBudget": 0},
-        },
-    }
-
-    ips_locales: list[Optional[str]] = []
+    raw = await _invocar_gemini(instruccion, mensaje, temperature=0.0, max_tokens=300, json_mode=True, timeout=7.5)
+    if not raw:
+        return None
     try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            ip_cand = info[4][0]
-            if (
-                ip_cand
-                and not ip_cand.startswith(("127.", "169.254.", "192.168.10.", "192.168.56.", "172.", "100."))
-                and ip_cand not in ips_locales
-            ):
-                ips_locales.append(ip_cand)
+        return json.loads(raw)
     except Exception:
-        pass
-    ips_locales.append(None)
-
-    for idx, key in enumerate(keys):
-        headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
-        for ip_loc in ips_locales:
-            transport = httpx.AsyncHTTPTransport(local_address=ip_loc) if ip_loc else None
-            try:
-                async with httpx.AsyncClient(transport=transport, timeout=7.5) as client:
-                    for model in modelos_unicos:
-                        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                        r = await client.post(url, headers=headers, json=payload)
-                        if r.status_code == 200:
-                            data = r.json()
-                            parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
-                            for part in parts:
-                                if part.get("text"):
-                                    return json.loads(part["text"])
-                        elif r.status_code in (429, 403, 503):
-                            logger.warning(
-                                "Gemini API Key #%d agotó cuota o arrojó HTTP %s con modelo %s. Probando siguiente clave...",
-                                idx + 1,
-                                r.status_code,
-                                model,
-                            )
-                            break
-                        elif r.status_code != 404:
-                            break
-            except Exception:
-                continue
-
-    return None
+        return None
 
 
 async def sintetizar_respuesta_con_llm(
@@ -278,13 +281,6 @@ async def sintetizar_respuesta_con_llm(
     contexto_datos: dict,
     respuesta_base: str,
 ) -> str:
-    cfg = obtener_configuracion()
-    keys = obtener_gemini_api_keys()
-    if not keys:
-        return respuesta_base
-
-    modelos_unicos = _obtener_modelos_gemini(cfg)
-
     system_instruction = (
         "Eres el asistente inteligente de operaciones y redes de Tecno Service Eben-Ezer (TSEE), un proveedor de internet (ISP) en México.\n"
         "Tu objetivo es dar una respuesta clara, concisa, técnica pero humana al operador.\n\n"
@@ -295,7 +291,6 @@ async def sintetizar_respuesta_con_llm(
         "4. En diagnósticos de red, interpreta los valores: si el ping es menor a 35ms es excelente; si la latencia es alta o hay pérdida, señálalo; si la cola simple está cerca del límite contratado, menciona saturación de ancho de banda local.\n"
         "5. Usa formato Markdown limpio con negritas para nombres y código para direcciones IP o comandos."
     )
-
     prompt = (
         f"Instrucción del operador: \"{mensaje_usuario}\"\n"
         f"Intención del sistema: {intencion}\n"
@@ -303,44 +298,8 @@ async def sintetizar_respuesta_con_llm(
         f"Respuesta técnica preliminar de referencia:\n{respuesta_base}\n\n"
         "Genera la respuesta final para el operador en español, clara, profesional y lista para leer:"
     )
-
-    payload = {
-        "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {
-            "temperature": 0.2,
-            "maxOutputTokens": 800,
-            "thinkingConfig": {"thinkingBudget": 0},
-        },
-    }
-
-    try:
-        async with httpx.AsyncClient(timeout=8.5) as client:
-            for idx, key in enumerate(keys):
-                headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
-                for model in modelos_unicos:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                    r = await client.post(url, headers=headers, json=payload)
-                    if r.status_code == 200:
-                        data = r.json()
-                        parts = (((data.get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
-                        text_out = "".join(p.get("text", "") for p in parts).strip()
-                        if text_out:
-                            return text_out
-                    elif r.status_code in (429, 403, 503):
-                        logger.warning(
-                            "Gemini API Key #%d agotó cuota o arrojó HTTP %s con modelo %s. Probando siguiente clave...",
-                            idx + 1,
-                            r.status_code,
-                            model,
-                        )
-                        break
-                    elif r.status_code != 404:
-                        break
-    except Exception as exc:
-        logger.warning("No se pudo sintetizar respuesta con Gemini: %s", exc)
-
-    return respuesta_base
+    texto = await _invocar_gemini(system_instruction, prompt, temperature=0.2, max_tokens=800, timeout=8.5)
+    return texto or respuesta_base
 
 
 async def buscar_clientes_rag(
@@ -348,35 +307,54 @@ async def buscar_clientes_rag(
     texto_busqueda: str,
     historial: Optional[list[dict]] = None,
 ) -> list[Cliente]:
-    res = await db.execute(
+    base_query = (
         select(Cliente)
         .options(selectinload(Cliente.plan), selectinload(Cliente.sector))
         .where(Cliente.estado != EstadoClienteEnum.cancelado)
-        .order_by(Cliente.id.asc())
     )
-    todos = list(res.scalars().all())
-    if not todos:
-        return []
 
-    def _buscar_en_texto(raw_text: str) -> tuple[bool, list[Cliente]]:
+    async def _buscar_en_texto_sql(raw_text: str) -> tuple[bool, list[Cliente]]:
         norm_query = _normalizar_texto(raw_text)
 
         ip_match = re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", raw_text)
         if ip_match:
             ip_buscada = ip_match.group(0)
-            return True, [c for c in todos if c.ip_asignada and str(c.ip_asignada).split("/")[0] == ip_buscada]
+            try:
+                ip_valida = str(ipaddress.ip_address(ip_buscada))
+            except ValueError:
+                return True, []
+            res = await db.execute(base_query.where(Cliente.ip_asignada == cast(ip_valida, INET)).limit(5))
+            return True, list(res.scalars().all())
 
         id_match = re.search(r"(?:cliente|suscriptor|id|#)\s*#?(\d+)\b", norm_query) or re.match(r"^\s*#?(\d+)\s*$", norm_query)
         if id_match:
             cid = int(id_match.group(1))
-            return True, [c for c in todos if c.id == cid]
+            res = await db.execute(base_query.where(Cliente.id == cid).limit(1))
+            return True, list(res.scalars().all())
 
         tokens = [t for t in re.findall(r"[a-z0-9]+", norm_query) if t not in STOPWORDS_RAG and len(t) >= 3]
         if not tokens:
             return False, []
 
+        conds = []
+        for tok in tokens[:6]:
+            patron = f"%{tok}%"
+            conds.append(Titular.nombre_completo.ilike(patron))
+            if len(tok) >= 4 and tok.isdigit():
+                conds.append(Titular.telefono.ilike(patron))
+
+        res = await db.execute(
+            base_query.join(Titular, Cliente.titular_id == Titular.id)
+            .where(or_(*conds))
+            .order_by(Cliente.id.asc())
+            .limit(50)
+        )
+        candidatos = list(res.scalars().all())
+        if not candidatos:
+            return True, []
+
         puntuados: list[tuple[int, Cliente]] = []
-        for c in todos:
+        for c in candidatos:
             palabras_nombre = _normalizar_texto(c.nombre_completo).split()
             tel_norm = _normalizar_texto(c.telefono or "")
             score = 0
@@ -396,7 +374,7 @@ async def buscar_clientes_rag(
         mejor = puntuados[0][0]
         return True, [c for sc, c in puntuados if sc == mejor]
 
-    tiene_entidad, encontrados = _buscar_en_texto(texto_busqueda)
+    tiene_entidad, encontrados = await _buscar_en_texto_sql(texto_busqueda)
     if encontrados or tiene_entidad:
         return encontrados
 
@@ -404,7 +382,7 @@ async def buscar_clientes_rag(
         for item in reversed(historial[-4:]):
             texto_prev = (item or {}).get("texto") or (item or {}).get("mensaje") or ""
             if texto_prev:
-                _, enc_prev = _buscar_en_texto(texto_prev)
+                _, enc_prev = await _buscar_en_texto_sql(texto_prev)
                 if len(enc_prev) == 1:
                     return enc_prev
 
@@ -711,6 +689,109 @@ async def _respuesta_desambiguacion(db: AsyncSession, candidatos: list[Cliente],
     )
 
 
+async def _resolver_cliente_unico(
+    db: AsyncSession,
+    intencion: str,
+    texto_rag: str,
+    historial: Optional[list[dict]],
+    msg_vacio: str,
+    accion_label: str,
+    cmd_plantilla: str,
+) -> tuple[Optional[Cliente], Optional[dict]]:
+    candidatos = await buscar_clientes_rag(db, texto_rag, historial=historial)
+    if not candidatos:
+        return None, _respuesta_agente(intencion, msg_vacio)
+    if len(candidatos) > 1:
+        return None, await _respuesta_desambiguacion(db, candidatos, accion_label, cmd_plantilla)
+    return candidatos[0], None
+
+
+def _pedir_confirmacion(
+    intencion: str,
+    pregunta: str,
+    titulo: str,
+    comando: str,
+    peligro: bool,
+    ficha: Optional[dict] = None,
+) -> dict:
+    tarjeta = {
+        "tipo": "confirmacion_requerida",
+        "accion_titulo": titulo,
+        "comando_confirmado": comando,
+        "peligro": peligro,
+    }
+    if ficha is not None:
+        tarjeta["cliente"] = ficha
+    return _respuesta_agente(intencion, pregunta, tarjetas=[tarjeta], requiere_confirmacion=True)
+
+
+_CAMBIOS_ESTADO_AGENTE = {
+    "suspender_servicio": {
+        "msg_vacio": "No localicé al suscriptor que deseas suspender. Indica el nombre completo o la dirección IP del cliente.",
+        "desamb_label": "suspender servicio",
+        "cmd_tpl": "Suspende el servicio del cliente #{id}",
+        "pregunta": "¿Confirmas suspender el servicio de **{nombre}**?",
+        "titulo_conf": "Confirmar suspensión",
+        "peligro": True,
+        "subtipo": "suspension",
+        "nuevo_estado": EstadoClienteEnum.suspendido,
+        "auditoria": "AGENTE_SUSPENDER_CLIENTE",
+        "comentario_mk": "Corte por Agente ({usuario})",
+        "acc_err": "Fallo al aplicar corte en MikroTik para {ip}",
+        "msg_err": (
+            "**No se pudo suspender a {nombre}** porque el router MikroTik no respondió o rechazó la conexión. "
+            "El estado en la base de datos se mantuvo en **{estado_previo}** para evitar desincronización."
+        ),
+        "acc_ok": "Corte en MikroTik ('morosos') aplicado a {ip}",
+        "msg_ok": (
+            "El servicio de **{nombre}** (IP `{ip}`) fue cambiado a **suspendido** "
+            "y bloqueado en la lista `morosos` del router MikroTik."
+        ),
+    },
+    "cancelar_servicio": {
+        "msg_vacio": "Indica el nombre o dirección IP del suscriptor cuyo servicio deseas cancelar.",
+        "desamb_label": "cancelar servicio",
+        "cmd_tpl": "Cancela el servicio del cliente #{id}",
+        "pregunta": "¿Confirmas dar de baja el servicio de **{nombre}**?",
+        "titulo_conf": "Confirmar baja del servicio",
+        "peligro": True,
+        "subtipo": "cancelacion",
+        "nuevo_estado": EstadoClienteEnum.cancelado,
+        "auditoria": "AGENTE_CANCELAR_CLIENTE",
+        "comentario_mk": "Baja por Agente ({usuario})",
+        "acc_err": "Fallo al cortar tráfico en MikroTik para {ip}",
+        "msg_err": (
+            "**No se pudo cancelar el servicio de {nombre}** porque el router MikroTik no respondió al bloqueo de tráfico. "
+            "El estado en la base de datos se mantuvo en **{estado_previo}** para no dejar la IP activa sin control."
+        ),
+        "acc_ok": "Baja registrada y tráfico bloqueado en MikroTik ({ip})",
+        "msg_ok": "El servicio de **{nombre}** quedó en estado **cancelado** y su IP fue bloqueada en MikroTik.",
+    },
+    "reactivar_servicio": {
+        "msg_vacio": "No localicé al suscriptor que deseas reactivar. Indica su nombre completo o dirección IP.",
+        "desamb_label": "reactivar servicio",
+        "cmd_tpl": "Reactiva el servicio del cliente #{id}",
+        "pregunta": "¿Confirmas activar el servicio de **{nombre}**?",
+        "titulo_conf": "Confirmar activación",
+        "peligro": False,
+        "subtipo": "reactivacion",
+        "nuevo_estado": EstadoClienteEnum.activo,
+        "auditoria": "AGENTE_REACTIVAR_CLIENTE",
+        "comentario_mk": None,
+        "acc_err": "Fallo al reactivar en MikroTik ({ip})",
+        "msg_err": (
+            "**No se pudo reactivar a {nombre} en MikroTik** porque el router no respondió o rechazó las credenciales. "
+            "Verifica la conexión del router antes de reintentar."
+        ),
+        "acc_ok": "IP {ip} retirada de 'morosos' en MikroTik",
+        "msg_ok": (
+            "El servicio de **{nombre}** (IP `{ip}`) ha sido **reactivado** "
+            "en el router MikroTik y en la base de datos."
+        ),
+    },
+}
+
+
 async def procesar_mensaje_agente(
     db: AsyncSession,
     usuario_admin: Usuario,
@@ -728,10 +809,7 @@ async def procesar_mensaje_agente(
     horas_prorroga_detectadas = _extraer_horas_prorroga(mensaje)
 
     if intencion == "saludo":
-        return _respuesta_agente(
-            "saludo",
-            "Hola. ¿En qué te ayudo hoy?",
-        )
+        return _respuesta_agente("saludo", "Hola. ¿En qué te ayudo hoy?")
 
     if not es_pregunta_o_neg:
         llm_res = await clasificar_intencion_con_llm(mensaje)
@@ -762,29 +840,27 @@ async def procesar_mensaje_agente(
     respuesta_texto = ""
 
     if intencion == "reiniciar_sesion":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No encontré ningún suscriptor que coincida con tu indicación para reiniciar su sesión. Indica su nombre completo o su IP (ej. `192.168.30.10`).",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "reiniciar sesión", "Reinicia la sesión del cliente #{id}")
+        cli, err = await _resolver_cliente_unico(
+            db,
+            intencion,
+            texto_para_rag,
+            historial,
+            "No encontré ningún suscriptor que coincida con tu indicación para reiniciar su sesión. Indica su nombre completo o su IP (ej. `192.168.30.10`).",
+            "reiniciar sesión",
+            "Reinicia la sesión del cliente #{id}",
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         ficha = await _armar_ficha_cliente(db, cli)
         if not confirmado:
-            return _respuesta_agente(
+            return _pedir_confirmacion(
                 intencion,
                 f"¿Confirmas reiniciar la sesión de **{cli.nombre_completo}**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": "Confirmar reinicio",
-                    "comando_confirmado": f"Reinicia la sesión del cliente #{cli.id}",
-                    "peligro": False,
-                    "cliente": ficha,
-                }],
-                requiere_confirmacion=True,
+                "Confirmar reinicio",
+                f"Reinicia la sesión del cliente #{cli.id}",
+                False,
+                ficha,
             )
 
         router_dto = await obtener_router_de_cliente(cli, db)
@@ -830,182 +906,74 @@ async def procesar_mensaje_agente(
                 f"{' '.join(res_mk.get('detalles', []))}"
             )
 
-    elif intencion == "suspender_servicio":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No localicé al suscriptor que deseas suspender. Indica el nombre completo o la dirección IP del cliente.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "suspender servicio", "Suspende el servicio del cliente #{id}")
+    elif intencion in _CAMBIOS_ESTADO_AGENTE:
+        spec = _CAMBIOS_ESTADO_AGENTE[intencion]
+        cli, err = await _resolver_cliente_unico(
+            db, intencion, texto_para_rag, historial, spec["msg_vacio"], spec["desamb_label"], spec["cmd_tpl"]
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         ficha = await _armar_ficha_cliente(db, cli)
+        cmd_conf = (
+            f"Activa el servicio del cliente #{cli.id}"
+            if intencion == "reactivar_servicio"
+            else spec["cmd_tpl"].format(id=cli.id)
+        )
         if not confirmado:
-            return _respuesta_agente(
+            return _pedir_confirmacion(
                 intencion,
-                f"¿Confirmas suspender el servicio de **{cli.nombre_completo}**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": "Confirmar suspensión",
-                    "comando_confirmado": f"Suspende el servicio del cliente #{cli.id}",
-                    "peligro": True,
-                    "cliente": ficha,
-                }],
-                requiere_confirmacion=True,
+                spec["pregunta"].format(nombre=cli.nombre_completo),
+                spec["titulo_conf"],
+                cmd_conf,
+                spec["peligro"],
+                ficha,
             )
 
         estado_previo = cli.estado.value if hasattr(cli.estado, "value") else str(cli.estado)
-        ok_mk = await suspender_cliente_mikrotik(cli, db, comentario=f"Corte por Agente ({usuario_admin.nombre_usuario})")
-        if not ok_mk:
-            ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"Fallo al aplicar corte en MikroTik para {cli.ip_asignada}", "ok": False})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "suspension", "cliente": ficha, "mikrotik_ok": False})
-            respuesta_texto = (
-                f"**No se pudo suspender a {cli.nombre_completo}** porque el router MikroTik no respondió o rechazó la conexión. "
-                f"El estado en la base de datos se mantuvo en **{estado_previo}** para evitar desincronización."
+        if spec["comentario_mk"]:
+            ok_mk = await suspender_cliente_mikrotik(
+                cli, db, comentario=spec["comentario_mk"].format(usuario=usuario_admin.nombre_usuario)
             )
         else:
-            cli.estado = EstadoClienteEnum.suspendido
+            ok_mk = await reactivar_cliente_mikrotik(cli, db)
+
+        ctx_fmt = {"nombre": cli.nombre_completo, "ip": cli.ip_asignada, "estado_previo": estado_previo}
+        if not ok_mk:
+            ficha = await _armar_ficha_cliente(db, cli)
+            acciones_ejecutadas.append({"texto": spec["acc_err"].format(**ctx_fmt), "ok": False})
+            tarjetas.append({"tipo": "accion_red", "subtipo": spec["subtipo"], "cliente": ficha, "mikrotik_ok": False})
+            respuesta_texto = spec["msg_err"].format(**ctx_fmt)
+        else:
+            cli.estado = spec["nuevo_estado"]
             db.add(LogAuditoria(
                 usuario_id=usuario_admin.id,
-                accion="AGENTE_SUSPENDER_CLIENTE",
+                accion=spec["auditoria"],
                 modulo="AGENTE_IA",
                 referencia_tabla="clientes",
                 referencia_id=cli.id,
                 datos_anteriores={"estado": estado_previo},
-                datos_nuevos={"estado": "suspendido", "mikrotik_ok": True},
+                datos_nuevos={"estado": spec["nuevo_estado"].value, "mikrotik_ok": True},
             ))
             await db.commit()
             ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"Corte en MikroTik ('morosos') aplicado a {cli.ip_asignada}", "ok": True})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "suspension", "cliente": ficha, "mikrotik_ok": True})
-            respuesta_texto = (
-                f"El servicio de **{cli.nombre_completo}** (IP `{cli.ip_asignada}`) fue cambiado a **suspendido** "
-                f"y bloqueado en la lista `morosos` del router MikroTik."
-            )
-
-    elif intencion == "cancelar_servicio":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "Indica el nombre o dirección IP del suscriptor cuyo servicio deseas cancelar.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "cancelar servicio", "Cancela el servicio del cliente #{id}")
-
-        cli = candidatos[0]
-        ficha = await _armar_ficha_cliente(db, cli)
-        if not confirmado:
-            return _respuesta_agente(
-                intencion,
-                f"¿Confirmas dar de baja el servicio de **{cli.nombre_completo}**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": "Confirmar baja del servicio",
-                    "comando_confirmado": f"Cancela el servicio del cliente #{cli.id}",
-                    "peligro": True,
-                    "cliente": ficha,
-                }],
-                requiere_confirmacion=True,
-            )
-
-        estado_previo = cli.estado.value if hasattr(cli.estado, "value") else str(cli.estado)
-        ok_mk = await suspender_cliente_mikrotik(cli, db, comentario=f"Baja por Agente ({usuario_admin.nombre_usuario})")
-        if not ok_mk:
-            ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"Fallo al cortar tráfico en MikroTik para {cli.ip_asignada}", "ok": False})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "cancelacion", "cliente": ficha, "mikrotik_ok": False})
-            respuesta_texto = (
-                f"**No se pudo cancelar el servicio de {cli.nombre_completo}** porque el router MikroTik no respondió al bloqueo de tráfico. "
-                f"El estado en la base de datos se mantuvo en **{estado_previo}** para no dejar la IP activa sin control."
-            )
-        else:
-            cli.estado = EstadoClienteEnum.cancelado
-            db.add(LogAuditoria(
-                usuario_id=usuario_admin.id,
-                accion="AGENTE_CANCELAR_CLIENTE",
-                modulo="AGENTE_IA",
-                referencia_tabla="clientes",
-                referencia_id=cli.id,
-                datos_anteriores={"estado": estado_previo},
-                datos_nuevos={"estado": "cancelado", "mikrotik_ok": True},
-            ))
-            await db.commit()
-            ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"Baja registrada y tráfico bloqueado en MikroTik ({cli.ip_asignada})", "ok": True})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "cancelacion", "cliente": ficha, "mikrotik_ok": True})
-            respuesta_texto = f"El servicio de **{cli.nombre_completo}** quedó en estado **cancelado** y su IP fue bloqueada en MikroTik."
-
-    elif intencion == "reactivar_servicio":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No localicé al suscriptor que deseas reactivar. Indica su nombre completo o dirección IP.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "reactivar servicio", "Reactiva el servicio del cliente #{id}")
-
-        cli = candidatos[0]
-        ficha = await _armar_ficha_cliente(db, cli)
-        if not confirmado:
-            return _respuesta_agente(
-                intencion,
-                f"¿Confirmas activar el servicio de **{cli.nombre_completo}**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": "Confirmar activación",
-                    "comando_confirmado": f"Activa el servicio del cliente #{cli.id}",
-                    "peligro": False,
-                    "cliente": ficha,
-                }],
-                requiere_confirmacion=True,
-            )
-
-        estado_previo = cli.estado.value if hasattr(cli.estado, "value") else str(cli.estado)
-        ok_mk = await reactivar_cliente_mikrotik(cli, db)
-        if not ok_mk:
-            ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"Fallo al reactivar en MikroTik ({cli.ip_asignada})", "ok": False})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "reactivacion", "cliente": ficha, "mikrotik_ok": False})
-            respuesta_texto = (
-                f"**No se pudo reactivar a {cli.nombre_completo} en MikroTik** porque el router no respondió o rechazó las credenciales. "
-                f"Verifica la conexión del router antes de reintentar."
-            )
-        else:
-            cli.estado = EstadoClienteEnum.activo
-            db.add(LogAuditoria(
-                usuario_id=usuario_admin.id,
-                accion="AGENTE_REACTIVAR_CLIENTE",
-                modulo="AGENTE_IA",
-                referencia_tabla="clientes",
-                referencia_id=cli.id,
-                datos_anteriores={"estado": estado_previo},
-                datos_nuevos={"estado": "activo", "mikrotik_ok": True},
-            ))
-            await db.commit()
-            ficha = await _armar_ficha_cliente(db, cli)
-            acciones_ejecutadas.append({"texto": f"IP {cli.ip_asignada} retirada de 'morosos' en MikroTik", "ok": True})
-            tarjetas.append({"tipo": "accion_red", "subtipo": "reactivacion", "cliente": ficha, "mikrotik_ok": True})
-            respuesta_texto = (
-                f"El servicio de **{cli.nombre_completo}** (IP `{cli.ip_asignada}`) ha sido **reactivado** "
-                f"en el router MikroTik y en la base de datos."
-            )
+            acciones_ejecutadas.append({"texto": spec["acc_ok"].format(**ctx_fmt), "ok": True})
+            tarjetas.append({"tipo": "accion_red", "subtipo": spec["subtipo"], "cliente": ficha, "mikrotik_ok": True})
+            respuesta_texto = spec["msg_ok"].format(**ctx_fmt)
 
     elif intencion == "enviar_whatsapp":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No encontré al suscriptor a quien deseas enviar el aviso de WhatsApp. Verifica su nombre o IP (o indica explícitamente `'Envía recordatorio de WhatsApp a todos los vencidos'` si deseas un envío en lote).",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "enviar aviso de WhatsApp", "Envía aviso de WhatsApp al cliente #{id}")
+        cli, err = await _resolver_cliente_unico(
+            db,
+            intencion,
+            texto_para_rag,
+            historial,
+            "No encontré al suscriptor a quien deseas enviar el aviso de WhatsApp. Verifica su nombre o IP (o indica explícitamente `'Envía recordatorio de WhatsApp a todos los vencidos'` si deseas un envío en lote).",
+            "enviar aviso de WhatsApp",
+            "Envía aviso de WhatsApp al cliente #{id}",
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         ficha = await _armar_ficha_cliente(db, cli)
         soporte = obtener_telefono_soporte()
         msg_wa = (
@@ -1049,16 +1017,12 @@ async def procesar_mensaje_agente(
         if not vencidos:
             respuesta_texto = "Actualmente todos los suscriptores están al corriente en sus pagos; no hay clientes vencidos."
         elif not confirmado:
-            return _respuesta_agente(
+            return _pedir_confirmacion(
                 intencion,
                 f"¿Confirmas enviar avisos de WhatsApp a los **{len(vencidos)} clientes vencidos**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": f"Confirmar envío masivo ({len(vencidos)} clientes)",
-                    "comando_confirmado": "Envía aviso de WhatsApp a todos los clientes vencidos",
-                    "peligro": True,
-                }],
-                requiere_confirmacion=True,
+                f"Confirmar envío masivo ({len(vencidos)} clientes)",
+                "Envía aviso de WhatsApp a todos los clientes vencidos",
+                True,
             )
         else:
             soporte = obtener_telefono_soporte()
@@ -1086,16 +1050,18 @@ async def procesar_mensaje_agente(
             )
 
     elif intencion == "crear_ticket":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "Indica el nombre completo o la IP del suscriptor para quien deseas abrir el ticket de soporte.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "crear ticket de soporte", f"Crea un ticket para el cliente #{{id}}: {mensaje}")
+        cli, err = await _resolver_cliente_unico(
+            db,
+            intencion,
+            texto_para_rag,
+            historial,
+            "Indica el nombre completo o la IP del suscriptor para quien deseas abrir el ticket de soporte.",
+            "crear ticket de soporte",
+            f"Crea un ticket para el cliente #{{id}}: {mensaje}",
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         tipo_tkt = TipoTicketEnum.lentitud
         if any(w in norm for w in ("sin internet", "no tiene internet", "caido", "corta", "apagado")):
             tipo_tkt = TipoTicketEnum.sin_internet
@@ -1133,27 +1099,25 @@ async def procesar_mensaje_agente(
         )
 
     elif intencion == "consultar_saldo":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No encontré al suscriptor que deseas consultar. Indica su nombre completo o dirección IP.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "consultar saldo", "Consulta el saldo del cliente #{id}")
+        cli, err = await _resolver_cliente_unico(
+            db,
+            intencion,
+            texto_para_rag,
+            historial,
+            "No encontré al suscriptor que deseas consultar. Indica su nombre completo o dirección IP.",
+            "consultar saldo",
+            "Consulta el saldo del cliente #{id}",
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         datos_saldo = await tool_consultar_saldo(db, cli)
         ficha = datos_saldo["cliente"]
         acciones_ejecutadas.append({
             "texto": f"Estado de cuenta consultado para {cli.nombre_completo} ({datos_saldo['situacion']})",
             "ok": True,
         })
-        tarjetas.append({
-            "tipo": "estado_cuenta",
-            "datos": datos_saldo,
-            "cliente": ficha,
-        })
+        tarjetas.append({"tipo": "estado_cuenta", "datos": datos_saldo, "cliente": ficha})
         respuesta_base = (
             f"Estado de cuenta para **{cli.nombre_completo}** (ID #{cli.id}, IP `{ficha['ip_asignada']}`):\n"
             f"- **Plan contratado:** {ficha['plan']} (${datos_saldo['monto_mensual']:.2f} MXN/mes en {ficha['sector']})\n"
@@ -1164,38 +1128,32 @@ async def procesar_mensaje_agente(
             + (f"\n- **Promesa activa:** Prórroga de {datos_saldo['promesa_activa']['horas']}h hasta {datos_saldo['promesa_activa']['fecha_limite']}" if datos_saldo.get("promesa_activa") else "")
         )
         respuesta_texto = await sintetizar_respuesta_con_llm(
-            mensaje_usuario=mensaje,
-            intencion=intencion,
-            contexto_datos=datos_saldo,
-            respuesta_base=respuesta_base,
+            mensaje_usuario=mensaje, intencion=intencion, contexto_datos=datos_saldo, respuesta_base=respuesta_base
         )
 
     elif intencion == "promesa_pago":
-        candidatos = await buscar_clientes_rag(db, texto_para_rag, historial=historial)
-        if not candidatos:
-            return _respuesta_agente(
-                intencion,
-                "No localicé al suscriptor para quien deseas registrar la promesa de pago o prórroga. Indica su nombre completo o dirección IP.",
-            )
-        if len(candidatos) > 1:
-            return await _respuesta_desambiguacion(db, candidatos, "promesa de pago", "Otorga promesa de pago al cliente #{id}")
+        cli, err = await _resolver_cliente_unico(
+            db,
+            intencion,
+            texto_para_rag,
+            historial,
+            "No localicé al suscriptor para quien deseas registrar la promesa de pago o prórroga. Indica su nombre completo o dirección IP.",
+            "promesa de pago",
+            "Otorga promesa de pago al cliente #{id}",
+        )
+        if err:
+            return err
 
-        cli = candidatos[0]
         ficha = await _armar_ficha_cliente(db, cli)
         horas = horas_prorroga_detectadas
-
         if not confirmado:
-            return _respuesta_agente(
+            return _pedir_confirmacion(
                 intencion,
                 f"¿Confirmas otorgar prórroga de {horas}h a **{cli.nombre_completo}**?",
-                tarjetas=[{
-                    "tipo": "confirmacion_requerida",
-                    "accion_titulo": f"Confirmar prórroga ({horas}h)",
-                    "comando_confirmado": f"Otorga promesa de pago de {horas} horas al cliente #{cli.id}",
-                    "peligro": False,
-                    "cliente": ficha,
-                }],
-                requiere_confirmacion=True,
+                f"Confirmar prórroga ({horas}h)",
+                f"Otorga promesa de pago de {horas} horas al cliente #{cli.id}",
+                False,
+                ficha,
             )
 
         try:

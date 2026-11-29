@@ -1,3 +1,4 @@
+from decimal import Decimal
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,7 +9,11 @@ from app.models.ordenes import OrdenServicio, EquipoCliente, EstadoOrdenEnum
 from app.models.clientes import Cliente
 from app.schemas.ordenes import OrdenServicioRead, OrdenServicioCreate, InstalacionWizardCreate, EquipoClienteRead
 from app.core.dependencies import CurrentUser, TecnicoUser
-from app.services.orden_service import crear_orden_servicio_transaccional, procesar_instalacion_wizard
+from app.services.orden_service import (
+    crear_orden_servicio_transaccional,
+    ejecutar_aprovisionamiento_pos_instalacion,
+    procesar_instalacion_wizard,
+)
 
 router = APIRouter(prefix="/ordenes", tags=["Ordenes de Servicio"])
 
@@ -21,6 +26,13 @@ _ORDEN_LOAD_OPTIONS = (
 
 def serializar_orden_con_relaciones(orden: OrdenServicio) -> OrdenServicioRead:
     dto = OrdenServicioRead.model_validate(orden)
+    dto.costo_materiales_snapshot = sum(
+        (
+            Decimal(str(d.cantidad)) * Decimal(str(getattr(d, "costo_unitario_snapshot", None) or 0))
+            for d in (orden.detalles or [])
+        ),
+        Decimal("0.00"),
+    ).quantize(Decimal("0.01"))
     if orden.cliente:
         dto.nombre_cliente = orden.cliente.nombre_completo
         dto.telefono_cliente = orden.cliente.telefono
@@ -39,7 +51,17 @@ async def registrar_instalacion_wizard(
     current_user: TecnicoUser,
     db: AsyncSession = Depends(get_db),
 ) -> OrdenServicioRead:
-    orden = await procesar_instalacion_wizard(db=db, data=data, usuario=current_user)
+    orden = await procesar_instalacion_wizard(
+        db=db,
+        data=data,
+        usuario=current_user,
+        ejecutar_mikrotik=False,
+    )
+    accion_mk = getattr(orden, "_accion_mikrotik_pendiente", None)
+    # Liberar bloqueos FOR UPDATE sobre Cliente, Producto, StockTecnico y Vales antes de I/O de red hacia MikroTik.
+    await db.commit()
+    if accion_mk:
+        await ejecutar_aprovisionamiento_pos_instalacion(db, accion_mk)
     res = await db.execute(select(OrdenServicio).where(OrdenServicio.id == orden.id).options(*_ORDEN_LOAD_OPTIONS))
     return serializar_orden_con_relaciones(res.scalar_one())
 
