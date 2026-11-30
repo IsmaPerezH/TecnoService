@@ -583,8 +583,15 @@ export default function RouteresAdmin({ embedded = false }) {
   };
 
   useEffect(() => {
-    cargarRouters();
-    cargarAntenas();
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      cargarRouters();
+      cargarAntenas();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const pingRouter = async (r) => {
@@ -770,7 +777,103 @@ export default function RouteresAdmin({ embedded = false }) {
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Vista móvil de routers */}
+            <div className="md:hidden divide-y divide-ink-100">
+              {routers.map((r) => {
+                const e = estados[r.id];
+                return (
+                  <div
+                    key={r.id}
+                    className={`p-4 space-y-2.5 text-xs ${!r.activo ? 'opacity-50' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-ink-900 truncate">{r.nombre}</p>
+                        <p className="font-mono text-[11px] text-ink-600 tabular mt-0.5">{r.host}</p>
+                      </div>
+                      <div className="shrink-0 text-right">{estadoBadge(r)}</div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-600">
+                      <span>
+                        {etiquetaModoControl(r.modo_control, true)} ·{' '}
+                        {r.modo_corte === 'pppoe_disable'
+                          ? 'Corte PPPoE'
+                          : `Corte: ${r.lista_morosos || 'morosos'}`}
+                      </span>
+                      {r.modelo_hardware && (
+                        <span className="font-mono text-ink-700">{r.modelo_hardware}</span>
+                      )}
+                    </div>
+
+                    {e?.estado === 'conectado' && e.recursos && (
+                      <div className="flex items-center gap-2 text-[11px] text-ink-500 font-mono tabular">
+                        <span>CPU: <strong className="text-ink-800">{e.recursos.cpu_load}</strong></span>
+                        <span>·</span>
+                        <span>RAM libre: <strong className="text-ink-800">{e.recursos.free_memory_mb}MB</strong></span>
+                      </div>
+                    )}
+                    {e?.estado === 'sin_conexion' && e.error && (
+                      <p className="text-[11px] text-red-600 truncate">{e.error}</p>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-ink-100">
+                      <span className="text-[11px] text-ink-500 truncate">
+                        {r.ubicacion || 'Sin ubicación'}
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => pingRouter(r)}
+                          disabled={pingLoading[r.id]}
+                          title="Verificar conexión ahora"
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 hover:text-emerald-700 cursor-pointer"
+                        >
+                          <RefreshCw
+                            className={`h-4 w-4 ${pingLoading[r.id] ? 'animate-spin text-emerald-600' : ''}`}
+                          />
+                        </button>
+                        {esAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => respaldarRouterAhora(r)}
+                            disabled={respaldandoId === r.id}
+                            title="Respaldar configuración ahora"
+                            className="grid h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 hover:text-brand-700 cursor-pointer"
+                          >
+                            {respaldandoId === r.id ? (
+                              <Loader2 className="h-4 w-4 animate-spin text-brand-600" />
+                            ) : (
+                              <HardDrive className="h-4 w-4" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setModalForm(r)}
+                          title="Editar configuración"
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 hover:text-brand-700 cursor-pointer"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => desactivarRouter(r)}
+                          title="Eliminar router"
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <PowerOff className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Vista escritorio */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
@@ -890,6 +993,7 @@ export default function RouteresAdmin({ embedded = false }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

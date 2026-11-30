@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
 
-export function comprimirImagenArchivo(file, maxDim = 1280, quality = 0.82) {
+function comprimirImagenArchivo(file, maxDim = 1280, quality = 0.82) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -69,21 +69,25 @@ export default function CamaraFotoProducto({ open, onClose, onFotoCapturada, ana
   useEffect(() => {
     if (!open) return undefined;
 
-    setErrorCamara('');
-    setSinHttps(false);
-
+    let cancelado = false;
     const esContextoSeguro =
       typeof window !== 'undefined' &&
       (window.isSecureContext ||
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1');
 
+    queueMicrotask(() => {
+      if (cancelado) return;
+      setErrorCamara('');
+      setSinHttps(!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia);
+    });
+
     if (!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia) {
-      setSinHttps(true);
-      return undefined;
+      return () => {
+        cancelado = true;
+      };
     }
 
-    let cancelado = false;
     const iniciarCamara = async () => {
       setIniciando(true);
       try {

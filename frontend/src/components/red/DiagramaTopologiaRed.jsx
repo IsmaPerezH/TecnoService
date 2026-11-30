@@ -148,7 +148,13 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
   }, []);
 
   useEffect(() => {
-    cargarTopologiaBase();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarTopologiaBase();
+    });
+    return () => {
+      activo = false;
+    };
   }, [cargarTopologiaBase]);
 
   // Normalizar lista de routers
@@ -182,8 +188,15 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
     const existe = listaRouters.some((r) => r.id === routerSeleccionadoId);
     if (!existe) {
       const conSectores = listaRouters.find((r) => r.sectores.length > 0) || listaRouters[0];
-      setRouterSeleccionadoId(conSectores.id);
+      let activo = true;
+      queueMicrotask(() => {
+        if (activo) setRouterSeleccionadoId(conSectores.id);
+      });
+      return () => {
+        activo = false;
+      };
     }
+    return undefined;
   }, [listaRouters, routerSeleccionadoId]);
 
   const routerActivo = useMemo(() => {
@@ -193,15 +206,26 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
   const sectores = useMemo(() => routerActivo?.sectores || [], [routerActivo]);
 
   useEffect(() => {
+    let activo = true;
     if (sectores.length === 0) {
-      setSectorSeleccionadoId(null);
-      setDatosSectorEnVivo(null);
-      return;
+      queueMicrotask(() => {
+        if (!activo) return;
+        setSectorSeleccionadoId(null);
+        setDatosSectorEnVivo(null);
+      });
+      return () => {
+        activo = false;
+      };
     }
     const pertenece = sectores.some((s) => s.id === sectorSeleccionadoId);
     if (!pertenece) {
-      setSectorSeleccionadoId(sectores[0].id);
+      queueMicrotask(() => {
+        if (activo) setSectorSeleccionadoId(sectores[0].id);
+      });
     }
+    return () => {
+      activo = false;
+    };
   }, [sectores, sectorSeleccionadoId]);
 
   const sectorActivoBase = useMemo(() => {
@@ -231,11 +255,17 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
   }, []);
 
   useEffect(() => {
-    if (sectorSeleccionadoId) {
+    if (!sectorSeleccionadoId) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
       setBusquedaCliente('');
       setPaginaRamas(1);
       verificarSectorEnVivo(sectorSeleccionadoId);
-    }
+    });
+    return () => {
+      activo = false;
+    };
   }, [sectorSeleccionadoId, verificarSectorEnVivo]);
 
   // Sondeo periódico cada 20s del sector activo (pausa si la pestaña está oculta o el usuario lo pausa)
@@ -389,7 +419,9 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
   useEffect(() => {
     if (!dropdownAbierto || modoBuscador !== 'red') return;
     let cancelado = false;
-    setBuscandoRed(true);
+    queueMicrotask(() => {
+      if (!cancelado) setBuscandoRed(true);
+    });
     const timer = setTimeout(async () => {
       try {
         const res = await api.get('/clientes', {

@@ -33,17 +33,23 @@ export default function ModalEscanerVecinos({
   });
 
   useEffect(() => {
-    if (open) {
-      const idValido =
-        routersReales.find((r) => r.id === routerInicialId)?.id ||
-        routersReales[0]?.id ||
-        '';
+    if (!open) return;
+    let activo = true;
+    const idValido =
+      routersReales.find((r) => r.id === routerInicialId)?.id ||
+      routersReales[0]?.id ||
+      '';
+    queueMicrotask(() => {
+      if (!activo) return;
       setRouterId(idValido);
       setMensajeOk('');
       setError('');
       setFormRouterIdx(null);
-    }
-  }, [open, routerInicialId]);
+    });
+    return () => {
+      activo = false;
+    };
+  }, [open, routerInicialId, routersReales]);
 
   const ejecutarEscaneo = useCallback(async (idObjetivo) => {
     const id = idObjetivo || routerId;
@@ -65,9 +71,14 @@ export default function ModalEscanerVecinos({
   }, [routerId]);
 
   useEffect(() => {
-    if (open && routerId) {
-      ejecutarEscaneo(routerId);
-    }
+    if (!open || !routerId) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) ejecutarEscaneo(routerId);
+    });
+    return () => {
+      activo = false;
+    };
   }, [open, routerId, ejecutarEscaneo]);
 
   const registrarComoSector = async (vecino, idx) => {

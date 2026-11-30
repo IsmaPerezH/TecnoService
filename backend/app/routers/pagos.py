@@ -119,6 +119,7 @@ async def listar_pagos(
     for p in res.scalars().all():
         dto = PagoRead.model_validate(p)
         dto.cliente_nombre = p.cliente.nombre_completo if p.cliente else None
+        dto.cliente_telefono = p.cliente.telefono if p.cliente else None
         salida.append(dto)
     return salida
 

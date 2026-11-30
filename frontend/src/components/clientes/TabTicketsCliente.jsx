@@ -34,7 +34,13 @@ export default function TabTicketsCliente({ clienteId }) {
   }, [clienteId]);
 
   useEffect(() => {
-    cargarTicketsCliente();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarTicketsCliente();
+    });
+    return () => {
+      activo = false;
+    };
   }, [cargarTicketsCliente]);
 
   const handleCrearTicketCliente = async (e) => {

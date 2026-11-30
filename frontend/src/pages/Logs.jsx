@@ -195,7 +195,13 @@ export default function Logs({ embedded = false }) {
   }, [offset, buscarAplicado, modulo, accion, fechaDesde, fechaHasta]);
 
   useEffect(() => {
-    cargarLogs();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarLogs();
+    });
+    return () => {
+      activo = false;
+    };
   }, [cargarLogs]);
 
   const hayFiltros = Boolean(buscar || modulo || accion || fechaDesde || fechaHasta);

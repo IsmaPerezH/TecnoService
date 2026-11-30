@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -35,7 +35,6 @@ import {
 import {
   PageTabs,
   Modal,
-  AlertBanner,
   ToastNotification,
   ConfirmModal,
   SemaforoBadge,
@@ -142,8 +141,19 @@ export default function ClienteDetalle() {
     }
   };
 
+  const cargarClienteRef = useRef(cargarCliente);
   useEffect(() => {
-    cargarCliente();
+    cargarClienteRef.current = cargarCliente;
+  });
+
+  useEffect(() => {
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarClienteRef.current();
+    });
+    return () => {
+      activo = false;
+    };
   }, [id]);
 
   // Diagnóstico MikroTik (Ping ICMP y sesión)
@@ -162,15 +172,29 @@ export default function ClienteDetalle() {
     }
   };
 
+  const ejecutarDiagnosticoRef = useRef(ejecutarDiagnostico);
   useEffect(() => {
-    if (cliente && (cliente.ip_asignada || cliente.pppoe_usuario)) {
-      ejecutarDiagnostico();
-    }
-  }, [cliente?.id, cliente?.ip_asignada, cliente?.pppoe_usuario]);
+    ejecutarDiagnosticoRef.current = ejecutarDiagnostico;
+  });
+
+  const clienteIdActual = cliente?.id;
+  const clienteIpActual = cliente?.ip_asignada;
+  const clientePppoeActual = cliente?.pppoe_usuario;
+
+  useEffect(() => {
+    if (!clienteIdActual || (!clienteIpActual && !clientePppoeActual)) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) ejecutarDiagnosticoRef.current();
+    });
+    return () => {
+      activo = false;
+    };
+  }, [clienteIdActual, clienteIpActual, clientePppoeActual]);
 
   // Sondeo en tiempo real de consumo con backoff exponencial si el router no responde
   useEffect(() => {
-    if (!cliente || !cliente.ip_asignada) return;
+    if (!clienteIdActual || !clienteIpActual) return;
 
     let cancelado = false;
     let timerId = null;
@@ -179,7 +203,7 @@ export default function ClienteDetalle() {
 
     const sondearTrafico = async () => {
       try {
-        const res = await api.get(`/mikrotik/clientes/${cliente.id}/trafico`);
+        const res = await api.get(`/mikrotik/clientes/${clienteIdActual}/trafico`);
         if (!cancelado) {
           setTraficoEnVivo(res.data);
           fallosConsecutivos = 0;
@@ -199,7 +223,7 @@ export default function ClienteDetalle() {
       cancelado = true;
       if (timerId) clearTimeout(timerId);
     };
-  }, [cliente?.id, cliente?.ip_asignada]);
+  }, [clienteIdActual, clienteIpActual]);
 
   // Cargar historial de pagos al cargar el cliente
   const cargarPagos = () => {
@@ -216,9 +240,21 @@ export default function ClienteDetalle() {
       .finally(() => setCargandoPagos(false));
   };
 
+  const cargarPagosRef = useRef(cargarPagos);
   useEffect(() => {
-    cargarPagos();
-  }, [cliente?.id]);
+    cargarPagosRef.current = cargarPagos;
+  });
+
+  useEffect(() => {
+    if (!clienteIdActual) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarPagosRef.current();
+    });
+    return () => {
+      activo = false;
+    };
+  }, [clienteIdActual]);
 
   const imprimirReciboDirecto = async (pagoId, copias = 1) => {
     setImprimiendoRecibo(true);

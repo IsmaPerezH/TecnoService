@@ -40,12 +40,19 @@ export default function EscanerCodigoBarras({
     setCamaraActiva(false);
   };
 
+  const onDetectadoRef = useRef(onDetectado);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onDetectadoRef.current = onDetectado;
+    onCloseRef.current = onClose;
+  }, [onDetectado, onClose]);
+
   useEffect(() => {
     if (!open) return undefined;
 
+    let cancelado = false;
     detectadoRef.current = false;
-    setErrorCamara('');
-    setSinHttps(false);
 
     const esContextoSeguro =
       typeof window !== 'undefined' &&
@@ -53,12 +60,18 @@ export default function EscanerCodigoBarras({
         window.location.hostname === 'localhost' ||
         window.location.hostname === '127.0.0.1');
 
+    queueMicrotask(() => {
+      if (cancelado) return;
+      setErrorCamara('');
+      setSinHttps(!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia);
+    });
+
     if (!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia) {
-      setSinHttps(true);
-      return undefined;
+      return () => {
+        cancelado = true;
+      };
     }
 
-    let cancelado = false;
     const iniciar = async () => {
       setIniciando(true);
       try {
@@ -76,8 +89,8 @@ export default function EscanerCodigoBarras({
             if (!codigo || detectadoRef.current) return;
             detectadoRef.current = true;
             await detenerCamara();
-            onDetectado?.(codigo);
-            onClose?.();
+            onDetectadoRef.current?.(codigo);
+            onCloseRef.current?.();
           },
           () => {}
         );

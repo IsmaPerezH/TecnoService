@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import {
@@ -33,14 +33,6 @@ export default function Perfil() {
   const [guardandoPassword, setGuardandoPassword] = useState(false);
 
   const [alerta, setAlerta] = useState(null);
-
-  useEffect(() => {
-    if (user) {
-      setNombre(user.nombre || '');
-      setApellido(user.apellido || '');
-      setCorreo(user.correo || '');
-    }
-  }, [user]);
 
   const abrirModalEditar = () => {
     if (user) {

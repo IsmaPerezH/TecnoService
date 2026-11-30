@@ -51,7 +51,7 @@ const etiquetaPeriodo = (modo, { fecha, mes, anio, desde, hasta }) => {
 
 const fmt = (n) => Number(n || 0).toFixed(2);
 
-export const imprimirCorteCaja = (
+const imprimirCorteCaja = (
   corte,
   { tituloDocumento, encabezadoImpresion, columnaPersona = 'Cliente', periodoTexto }
 ) => {
@@ -86,46 +86,69 @@ export const imprimirCorteCaja = (
         .join('')
     : '';
 
+  const logoUrl = `${window.location.origin}/logo-tsee.png`;
+
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <title>${escapeHtml(tituloDocumento)} - ${escapeHtml(periodo)}</title>
   <style>
-    @page { size: letter portrait; margin: 10mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; font-size: 11px; }
-    body { padding: 15px; color: #0f172a; }
-    .header { border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .title { font-size: 15px; font-weight: bold; }
-    .grid-totales { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
-    .box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px 12px; }
-    .box-title { font-size: 10px; color: #475569; }
-    .box-val { font-size: 15px; font-weight: bold; font-family: monospace; margin-top: 4px; }
-    h3 { font-size: 12px; margin: 14px 0 4px; }
-    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10.5px; }
-    th { background: #f8fafc; padding: 6px 8px; text-align: left; border-bottom: 1.5px solid #0f172a; font-weight: 600; }
-    td { padding: 5px 8px; border-bottom: 1px solid #cbd5e1; }
-    .mono { font-family: monospace; font-variant-numeric: tabular-nums; }
-    .b { font-weight: bold; } .r { text-align: right; } .muted { color: #475569; } .cap { text-transform: capitalize; }
-    .dias { width: 50%; }
+    @page { size: letter portrait; margin: 10mm 12mm; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.5px; }
+    body { color: #111827; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .header { border-bottom: 1.5px solid #111827; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .logo-wrap { width: 96px; height: 42px; display: flex; align-items: center; flex-shrink: 0; }
+    .logo-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
+    .empresa-info { flex: 1; text-align: center; }
+    .empresa-nombre { font-size: 13.5px; font-weight: 800; letter-spacing: 0.2px; }
+    .empresa-dir { font-size: 9px; color: #374151; margin-top: 1px; }
+    .tel-rojo { color: #b91c1c; font-weight: 700; }
+    .doc-meta { text-align: right; font-size: 9.5px; color: #374151; flex-shrink: 0; }
+    .doc-badge { border: 1px solid #111827; padding: 4px 8px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; display: inline-block; }
+    .sub-bar { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px 10px; margin-bottom: 12px; font-size: 10px; }
+    .grid-totales { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .box { border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 10px; }
+    .box-total { border: 1.5px solid #111827; background: #f8fafc; }
+    .box-title { font-size: 9.5px; color: #475569; }
+    .box-val { font-size: 14px; font-weight: 700; font-family: Consolas, monospace; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    h3 { font-size: 11px; margin: 12px 0 4px; font-weight: 700; }
+    table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10px; }
+    th { background: #f1f5f9; padding: 6px 8px; text-align: left; border-top: 1px solid #cbd5e1; border-bottom: 1.5px solid #111827; font-weight: 700; }
+    td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
+    .mono { font-family: Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .b { font-weight: 700; } .r { text-align: right; } .muted { color: #475569; } .cap { text-transform: capitalize; }
+    .dias { width: 52%; }
   </style>
 </head>
 <body>
   <div class="header">
-    <div>
-      <div class="title">${escapeHtml(encabezadoImpresion)}</div>
-      <div>Periodo: <strong>${escapeHtml(periodo)}</strong> · Operaciones: ${Number(corte.total_operaciones || 0)}</div>
+    <div class="logo-wrap">
+      <img src="${logoUrl}" alt="Tecno Service Eben-Ezer" />
     </div>
-    <div class="mono" style="text-align: right;">
-      Emitido: ${escapeHtml(new Date().toLocaleString('es-MX'))}
+    <div class="empresa-info">
+      <div class="empresa-nombre">TECNO SERVICE EBEN-EZER</div>
+      <div class="empresa-dir">Insurgentes 2 Prim sección · Villa Tejúpam de la Unión</div>
+      <div class="empresa-dir">
+        RFC: CUPL901126IF7 · Tel: <span class="tel-rojo">9531281949</span> y <span class="tel-rojo">9512871670</span>
+      </div>
+    </div>
+    <div class="doc-meta">
+      <div class="doc-badge">${escapeHtml(tituloDocumento)}</div>
+      <div class="mono">Emitido: ${escapeHtml(new Date().toLocaleString('es-MX'))}</div>
     </div>
   </div>
 
+  <div class="sub-bar">
+    <div><strong>${escapeHtml(encabezadoImpresion)}</strong></div>
+    <div>Periodo: <strong>${escapeHtml(periodo)}</strong> · Operaciones: <strong class="mono">${Number(corte.total_operaciones || 0)}</strong></div>
+  </div>
+
   <div class="grid-totales">
-    <div class="box"><div class="box-title">Efectivo</div><div class="box-val">$${fmt(corte.totales_por_metodo.efectivo_total)}</div></div>
-    <div class="box"><div class="box-title">Transferencias SPEI</div><div class="box-val">$${fmt(corte.totales_por_metodo.spei_total)}</div></div>
-    <div class="box"><div class="box-title">Tarjetas</div><div class="box-val">$${fmt(corte.totales_por_metodo.tarjeta_total)}</div></div>
-    <div class="box"><div class="box-title">${multiDia ? 'Total del periodo' : 'Total del día'}</div><div class="box-val">$${fmt(corte.gran_total)}</div></div>
+    <div class="box"><div class="box-title">Efectivo</div><div class="box-val">MX$${fmt(corte.totales_por_metodo.efectivo_total)}</div></div>
+    <div class="box"><div class="box-title">Transferencias SPEI</div><div class="box-val">MX$${fmt(corte.totales_por_metodo.spei_total)}</div></div>
+    <div class="box"><div class="box-title">Tarjetas</div><div class="box-val">MX$${fmt(corte.totales_por_metodo.tarjeta_total)}</div></div>
+    <div class="box box-total"><div class="box-title">${multiDia ? 'Total del periodo' : 'Total del día'}</div><div class="box-val">MX$${fmt(corte.gran_total)}</div></div>
   </div>
 
   ${
@@ -238,7 +261,13 @@ export default function PanelCorteDiario({
   }, [params, rangoInvalido]);
 
   useEffect(() => {
-    consultar();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) consultar();
+    });
+    return () => {
+      activo = false;
+    };
   }, [consultar]);
 
   const periodoTexto = etiquetaPeriodo(modo, { fecha, mes, anio, desde, hasta });

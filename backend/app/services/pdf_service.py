@@ -146,4 +146,6 @@ def generar_html_recibo(datos_recibo: dict) -> str:
 
 def generar_html_vale_salida(datos_vale: dict) -> str:
     template = env.get_template("vale_salida_campo.html")
-    return template.render(**datos_vale)
+    contexto = dict(datos_vale)
+    contexto.setdefault("logo_data_uri", _obtener_logo_data_uri())
+    return template.render(**contexto)

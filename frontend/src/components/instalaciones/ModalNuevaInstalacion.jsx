@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Wrench,
   Radio,
@@ -131,37 +131,68 @@ export default function ModalNuevaInstalacion({
     .filter((p) => p.categoria === 'conector')
     .sort(ordenarPorOrigen);
 
+  const stockPreferidoRef = useRef({
+    cablesStock,
+    conectoresStock,
+    disponibleEnCamioneta,
+    cableProductoId,
+    conectoresProductoId,
+  });
   useEffect(() => {
-    const preferirCamioneta = origenMaterial !== 'bodega';
-    const cableEnCam = preferirCamioneta
-      ? cablesStock.find((p) => (disponibleEnCamioneta[p.id] || 0) > 0)
-      : null;
-    const cablePreferido =
-      cableEnCam ||
-      cablesStock.find((p) => parseFloat(p.stock_actual || 0) > 0) ||
-      cablesStock[0];
-    if (cablePreferido && (!cableProductoId || cableEnCam || origenMaterial === 'bodega')) {
-      const targetId = String(cablePreferido.id);
-      if (cableProductoId !== targetId) {
-        setCableProductoId(targetId);
+    stockPreferidoRef.current = {
+      cablesStock,
+      conectoresStock,
+      disponibleEnCamioneta,
+      cableProductoId,
+      conectoresProductoId,
+    };
+  });
+
+  useEffect(() => {
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      const {
+        cablesStock: cablesCur,
+        conectoresStock: conectoresCur,
+        disponibleEnCamioneta: dispCamCur,
+        cableProductoId: cableIdCur,
+        conectoresProductoId: conIdCur,
+      } = stockPreferidoRef.current;
+      const preferirCamioneta = origenMaterial !== 'bodega';
+      const cableEnCam = preferirCamioneta
+        ? cablesCur.find((p) => (dispCamCur[p.id] || 0) > 0)
+        : null;
+      const cablePreferido =
+        cableEnCam ||
+        cablesCur.find((p) => parseFloat(p.stock_actual || 0) > 0) ||
+        cablesCur[0];
+      if (cablePreferido && (!cableIdCur || cableEnCam || origenMaterial === 'bodega')) {
+        const targetId = String(cablePreferido.id);
+        if (cableIdCur !== targetId) {
+          setCableProductoId(targetId);
+        }
       }
-    }
-    const conectorEnCam = preferirCamioneta
-      ? conectoresStock.find((p) => (disponibleEnCamioneta[p.id] || 0) > 0)
-      : null;
-    const conectorPreferido =
-      conectorEnCam ||
-      conectoresStock.find((p) => parseFloat(p.stock_actual || 0) > 0) ||
-      conectoresStock[0];
-    if (
-      conectorPreferido &&
-      (!conectoresProductoId || conectorEnCam || origenMaterial === 'bodega')
-    ) {
-      const targetId = String(conectorPreferido.id);
-      if (conectoresProductoId !== targetId) {
-        setConectoresProductoId(targetId);
+      const conectorEnCam = preferirCamioneta
+        ? conectoresCur.find((p) => (dispCamCur[p.id] || 0) > 0)
+        : null;
+      const conectorPreferido =
+        conectorEnCam ||
+        conectoresCur.find((p) => parseFloat(p.stock_actual || 0) > 0) ||
+        conectoresCur[0];
+      if (
+        conectorPreferido &&
+        (!conIdCur || conectorEnCam || origenMaterial === 'bodega')
+      ) {
+        const targetId = String(conectorPreferido.id);
+        if (conIdCur !== targetId) {
+          setConectoresProductoId(targetId);
+        }
       }
-    }
+    });
+    return () => {
+      activo = false;
+    };
   }, [tecnicoId, origenMaterial, productos, vales, stockTecnicos]);
 
   useEffect(() => {
@@ -204,21 +235,34 @@ export default function ModalNuevaInstalacion({
   };
 
   useEffect(() => {
+    let activo = true;
     const idStr = clienteInicialId ? String(clienteInicialId) : '';
-    setClienteId(idStr);
-    if (!idStr) {
-      setClienteSeleccionado(null);
-    }
+    queueMicrotask(() => {
+      if (!activo) return;
+      setClienteId(idStr);
+      if (!idStr) {
+        setClienteSeleccionado(null);
+      }
+    });
+    return () => {
+      activo = false;
+    };
   }, [clienteInicialId]);
 
   useEffect(() => {
-    if (origenInicial) {
+    if (!origenInicial) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
       setOrigenMaterial(origenInicial);
       if (origenInicial === 'sin_stock') {
         setCableMetros('0');
         setConectoresCant('0');
       }
-    }
+    });
+    return () => {
+      activo = false;
+    };
   }, [origenInicial]);
   const planSeleccionado = planes.find((p) => String(p.id) === String(planId));
   const tecnicoSeleccionado = tecnicos.find((t) => String(t.id) === String(tecnicoId));

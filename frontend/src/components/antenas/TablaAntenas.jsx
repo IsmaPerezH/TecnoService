@@ -2,7 +2,6 @@ import React, { useState, useMemo } from 'react';
 import {
   Radio,
   Plus,
-  RefreshCw,
   Copy,
   Check,
   Eye,
@@ -162,7 +161,176 @@ export default function TablaAntenas({
             }
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Vista móvil para técnicos en torre */}
+            <div className="md:hidden divide-y divide-ink-100">
+              {antenasFiltradas.map((a) => {
+                const passVisible = passwordsVisibles[a.id];
+                const claveVisible = clavesVisibles[a.id];
+
+                return (
+                  <div
+                    key={a.id}
+                    className={`p-4 space-y-2.5 text-xs ${!a.activo ? 'opacity-60 bg-ink-50/30' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-ink-900 truncate">{a.nombre}</p>
+                        {a.latitud != null && a.longitud != null && (
+                          <a
+                            href={`https://www.google.com/maps?q=${a.latitud},${a.longitud}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-brand-600 hover:underline"
+                          >
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span>
+                              {Number(a.latitud).toFixed(5)}, {Number(a.longitud).toFixed(5)}
+                            </span>
+                          </a>
+                        )}
+                      </div>
+                      <span className="rounded-md border border-ink-200 bg-ink-50 px-2 py-0.5 text-[11px] font-medium text-ink-700 shrink-0">
+                        {a.tipo_antena === 'ptp' ? 'PtP' : 'Repetidor'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 rounded-lg border border-ink-100 bg-ink-50/60 p-2.5 text-[11px]">
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-ink-500 block">IP / MAC</span>
+                        <div className="flex items-center gap-1.5 font-mono text-ink-900">
+                          <span className="truncate">{a.ip_antena || '—'}</span>
+                          {a.ip_antena && (
+                            <button
+                              type="button"
+                              onClick={() => copiarTexto(a.ip_antena, `m-ip-${a.id}`)}
+                              className="text-ink-400 hover:text-brand-600 shrink-0 cursor-pointer"
+                              aria-label="Copiar IP"
+                            >
+                              {copiado === `m-ip-${a.id}` ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        {a.mac && (
+                          <span className="font-mono text-[10px] text-ink-500 block truncate">
+                            {a.mac}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-ink-500 block">SSID / Radio</span>
+                        <span className="font-mono font-semibold text-ink-900 block truncate">
+                          {a.ssid || '—'}
+                        </span>
+                        <span className="font-mono text-[10px] text-ink-500 block truncate">
+                          {[a.frecuencia, a.canal].filter(Boolean).join(' · ') || '—'}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-ink-500 block">Acceso Web/SSH</span>
+                        <span className="font-mono text-ink-800 block truncate">
+                          {a.usuario || '—'}
+                        </span>
+                        {a.password && (
+                          <div className="flex items-center gap-1.5 font-mono text-[10px] text-ink-600">
+                            <span className="truncate">{passVisible ? a.password : '••••••••'}</span>
+                            <button
+                              type="button"
+                              onClick={() => togglePassword(a.id)}
+                              className="text-ink-400 hover:text-ink-700 shrink-0 cursor-pointer"
+                              aria-label="Ver contraseña"
+                            >
+                              {passVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copiarTexto(a.password, `m-pass-${a.id}`)}
+                              className="text-ink-400 hover:text-brand-600 shrink-0 cursor-pointer"
+                              aria-label="Copiar contraseña"
+                            >
+                              {copiado === `m-pass-${a.id}` ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="min-w-0">
+                        <span className="text-[10px] text-ink-500 block">Clave Enlace (PSK)</span>
+                        {a.clave_precompartida ? (
+                          <div className="flex items-center gap-1.5 font-mono text-ink-800 mt-0.5">
+                            <span className="truncate">
+                              {claveVisible ? a.clave_precompartida : '••••••••'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => toggleClave(a.id)}
+                              className="text-ink-400 hover:text-ink-700 shrink-0 cursor-pointer"
+                              aria-label="Ver clave enlace"
+                            >
+                              {claveVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copiarTexto(a.clave_precompartida, `m-psk-${a.id}`)}
+                              className="text-ink-400 hover:text-brand-600 shrink-0 cursor-pointer"
+                              aria-label="Copiar clave enlace"
+                            >
+                              {copiado === `m-psk-${a.id}` ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-ink-400">—</span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-ink-100">
+                      <span className="text-[11px] text-ink-600 truncate">
+                        Router: <strong className="text-ink-900">{a.router_nombre || 'Sin asignar'}</strong>
+                        {' · '}
+                        <span className="font-mono tabular">{a.total_clientes ?? 0} cli</span>
+                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setModalAntena(a)}
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 hover:text-brand-600 cursor-pointer"
+                          title="Editar antena"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={eliminandoId === a.id}
+                          onClick={() => handleEliminar(a)}
+                          className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer disabled:opacity-50"
+                          title="Eliminar antena"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Vista escritorio */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-[12px]">
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
@@ -371,6 +539,7 @@ export default function TablaAntenas({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

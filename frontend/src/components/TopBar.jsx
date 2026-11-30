@@ -85,30 +85,42 @@ export default function TopBar({
 
   // Búsqueda en vivo con debounce de 220ms
   useEffect(() => {
+    let activo = true;
     const term = busqueda.trim();
     if (!term) {
-      setClientesEncontrados([]);
-      setBuscando(false);
-      return;
+      queueMicrotask(() => {
+        if (!activo) return;
+        setClientesEncontrados([]);
+        setBuscando(false);
+      });
+      return () => {
+        activo = false;
+      };
     }
 
-    setBuscando(true);
+    queueMicrotask(() => {
+      if (activo) setBuscando(true);
+    });
     const timer = setTimeout(async () => {
       try {
         const res = await api.get('/clientes', {
           params: { buscar: term, limite: 6, solo_internet: true },
         });
+        if (!activo) return;
         setClientesEncontrados(res.data || []);
         setIndiceActivo((res.data || []).length > 0 ? 0 : -1);
         setDropdownBusquedaAbierto(true);
       } catch (err) {
         console.error('Error al buscar clientes:', err);
       } finally {
-        setBuscando(false);
+        if (activo) setBuscando(false);
       }
     }, 220);
 
-    return () => clearTimeout(timer);
+    return () => {
+      activo = false;
+      clearTimeout(timer);
+    };
   }, [busqueda]);
 
   useEffect(() => {

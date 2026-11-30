@@ -183,15 +183,24 @@ export default function ModalClienteForm({
 
   useEffect(() => {
     if (!open) return;
-    setTabModal(tabInicial || 'titular');
-    setErrorForm('');
-    setGpsMensaje('');
-    setFormData(construirEstadoInicial(cliente, catalogos, tipoInicialComprador));
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      setTabModal(tabInicial || 'titular');
+      setErrorForm('');
+      setGpsMensaje('');
+      setFormData(construirEstadoInicial(cliente, catalogos, tipoInicialComprador));
+    });
     api
       .get('/routers')
-      .then((res) => setRouters(res.data || []))
+      .then((res) => {
+        if (activo) setRouters(res.data || []);
+      })
       .catch(() => {});
-  }, [open, cliente, tipoInicialComprador, tabInicial]);
+    return () => {
+      activo = false;
+    };
+  }, [open, cliente, catalogos, tipoInicialComprador, tabInicial]);
 
   if (!open) return null;
 

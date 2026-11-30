@@ -44,7 +44,13 @@ export default function AvisoCorte() {
   };
 
   useEffect(() => {
-    cargarEstadoSuspension();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarEstadoSuspension();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const copiarClabe = (clabe) => {

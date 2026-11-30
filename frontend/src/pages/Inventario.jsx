@@ -206,20 +206,36 @@ export default function Inventario() {
   }, []);
 
   useEffect(() => {
-    cargarProductos();
-    cargarTecnicos();
-    cargarVales();
-    cargarStockTecnicos();
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      cargarProductos();
+      cargarTecnicos();
+      cargarVales();
+      cargarStockTecnicos();
+    });
+    return () => {
+      activo = false;
+    };
   }, [cargarProductos, cargarTecnicos, cargarVales, cargarStockTecnicos]);
 
   useEffect(() => {
-    if (location.state?.tab === 'vales') {
-      setTabActiva('vales');
-      cargarVales();
-    } else if (location.state?.tab === 'tecnicos') {
-      setTabActiva('tecnicos');
-      cargarStockTecnicos();
-    }
+    const tabDestino = location.state?.tab;
+    if (tabDestino !== 'vales' && tabDestino !== 'tecnicos') return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      if (tabDestino === 'vales') {
+        setTabActiva('vales');
+        cargarVales();
+      } else if (tabDestino === 'tecnicos') {
+        setTabActiva('tecnicos');
+        cargarStockTecnicos();
+      }
+    });
+    return () => {
+      activo = false;
+    };
   }, [location.state?.tab, cargarVales, cargarStockTecnicos]);
 
   const handleCrearVale = async (e) => {
@@ -801,6 +817,75 @@ export default function Inventario() {
               />
             }
           >
+            {/* Vista móvil para escaneo y consulta rápida en bodega */}
+            <div className="md:hidden divide-y divide-ink-100">
+              {filtrados.map((p) => {
+                const esBajoStock = parseFloat(p.stock_actual || 0) <= 3;
+                return (
+                  <div key={p.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-sm text-ink-900 truncate">{p.nombre}</p>
+                        <p className="text-[11px] text-ink-500 mt-0.5 truncate">
+                          <span className="font-mono text-ink-700">{p.modelo || 'Sin modelo'}</span>
+                          {' · '}
+                          <span className="capitalize">{p.categoria}</span>
+                        </p>
+                      </div>
+                      <Badge tone={esBajoStock ? 'bad' : 'ok'}>
+                        {esBajoStock ? 'Bajo stock' : 'Normal'}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <span className="text-ink-500">
+                        Costo:{' '}
+                        <strong className="font-mono text-ink-900 tabular">
+                          ${parseFloat(p.precio_costo || 0).toFixed(2)}
+                        </strong>
+                      </span>
+                      <span className="font-mono tabular font-bold text-xs">
+                        <span className={esBajoStock ? 'text-red-600' : 'text-ink-900'}>
+                          {p.stock_actual}
+                        </span>{' '}
+                        <span className="text-[11px] font-normal text-ink-500">{p.unidad_medida}</span>
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-2 pt-2 border-t border-ink-100">
+                      <button
+                        type="button"
+                        onClick={() => abrirModalKardex(p, 'todas')}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-ink-200 bg-white text-ink-700 hover:bg-ink-50 font-medium cursor-pointer"
+                        title="Ver movimientos"
+                      >
+                        <Clock className="w-3.5 h-3.5 text-ink-500" />
+                        <span>Movimientos</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => abrirModalEditar(p)}
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-ink-200 bg-white text-ink-600 hover:text-brand-600 cursor-pointer"
+                        title="Editar"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setProductoAEliminar(p)}
+                        className="grid h-8 w-8 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Vista escritorio */}
+            <div className="hidden md:block">
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50">
@@ -867,6 +952,7 @@ export default function Inventario() {
                 })}
               </tbody>
             </table>
+            </div>
           </DataTableContainer>
         </>
       )}

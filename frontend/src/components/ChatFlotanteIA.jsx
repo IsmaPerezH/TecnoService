@@ -140,12 +140,15 @@ export default function ChatFlotanteIA({ abierto = false, onClose }) {
     }
   }, [abierto]);
 
+  const msgIdRef = useRef(1);
+
   const enviarInstruccion = async (instruccionManual = null, confirmado = false) => {
     const texto = (instruccionManual || inputMensaje).trim();
     if (!texto || enviando) return;
 
+    msgIdRef.current += 1;
     const msgUser = {
-      id: `u-${Date.now()}`,
+      id: `u-${msgIdRef.current}`,
       rol: 'usuario',
       timestamp: new Date().toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }),
       texto,

@@ -15,7 +15,6 @@ import {
   Wrench,
   CreditCard,
   KeyRound,
-  RefreshCw,
   Trash2,
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmModal, AlertBanner, ToastNotification, Skeleton, SkeletonTableRows } from '../components/ui';
@@ -87,7 +86,13 @@ export default function Usuarios({ embedded = false }) {
   };
 
   useEffect(() => {
-    cargarDatos();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarDatos();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const metricas = useMemo(() => {

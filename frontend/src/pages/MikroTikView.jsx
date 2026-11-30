@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
 import {
@@ -157,15 +157,32 @@ export default function MikroTikView({ embedded = false }) {
     }
   };
 
+  const cargarDatosRef = useRef(cargarDatos);
   useEffect(() => {
-    cargarRouters();
+    cargarDatosRef.current = cargarDatos;
+  });
+
+  useEffect(() => {
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarRouters();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (routerSel) {
+    if (!routerSel) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
       setFiltroListaFirewall('todas');
-      cargarDatos();
-    }
+      cargarDatosRef.current();
+    });
+    return () => {
+      activo = false;
+    };
   }, [routerSel]);
 
   const handleSuspenderSubmit = async (e) => {

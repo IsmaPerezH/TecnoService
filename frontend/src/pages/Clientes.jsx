@@ -133,7 +133,13 @@ export default function Clientes() {
   };
 
   useEffect(() => {
-    cargarCatalogos();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarCatalogos();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const abrirModalNuevo = () => {
@@ -220,18 +226,18 @@ export default function Clientes() {
     }
   };
 
+  const idsMonitoreoKey = itemsPaginados
+    .filter((c) => !esCompradorCliente(c) && (c.ip_asignada || c.pppoe_usuario))
+    .map((c) => c.id)
+    .slice(0, 5)
+    .join(',');
+
   useEffect(() => {
-    if (!monitoreoTablaEnVivo || tabPadron !== 'internet' || itemsPaginados.length === 0) {
+    if (!monitoreoTablaEnVivo || tabPadron !== 'internet' || !idsMonitoreoKey) {
       return;
     }
 
-    const idsParaMonitorear = itemsPaginados
-      .filter((c) => !esCompradorCliente(c) && (c.ip_asignada || c.pppoe_usuario))
-      .map((c) => c.id)
-      .slice(0, 5);
-
-    if (idsParaMonitorear.length === 0) return;
-
+    const idsParaMonitorear = idsMonitoreoKey.split(',').map((id) => Number(id));
     let cancelado = false;
 
     const consultarTraficoLote = async () => {
@@ -254,7 +260,7 @@ export default function Clientes() {
       cancelado = true;
       clearInterval(intervalId);
     };
-  }, [monitoreoTablaEnVivo, tabPadron, pagina, itemsPaginados.map((c) => c.id).join(',')]);
+  }, [monitoreoTablaEnVivo, tabPadron, pagina, idsMonitoreoKey]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -264,6 +270,7 @@ export default function Clientes() {
   }, [buscar]);
 
   useEffect(() => {
+    let activo = true;
     const prev = prevFiltrosRef.current;
     const filtrosCambiaron =
       prev.buscarDebounced !== buscarDebounced ||
@@ -272,17 +279,31 @@ export default function Clientes() {
     if (filtrosCambiaron) {
       prevFiltrosRef.current = { buscarDebounced, filtroSemaforo, tabPadron };
       if (pagina !== 1) {
-        setPagina(1);
-        return;
+        queueMicrotask(() => {
+          if (activo) setPagina(1);
+        });
+        return () => {
+          activo = false;
+        };
       }
     }
-    cargarClientes();
+    queueMicrotask(() => {
+      if (activo) cargarClientes();
+    });
+    return () => {
+      activo = false;
+    };
   }, [buscarDebounced, filtroSemaforo, tabPadron, pagina, cargarClientes]);
 
   useEffect(() => {
-    if (vista === 'mapa') {
-      cargarClientesMapa();
-    }
+    if (vista !== 'mapa') return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarClientesMapa();
+    });
+    return () => {
+      activo = false;
+    };
   }, [vista, cargarClientesMapa]);
 
   return (

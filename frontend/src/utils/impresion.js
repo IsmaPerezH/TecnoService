@@ -695,21 +695,22 @@ export function imprimirFormatoOrdenBlanco(variante = 'general') {
 
 
 /**
- * Genera e imprime un ticket térmico / carta de venta en mostrador.
+ * Genera e imprime una nota / ticket de venta en mostrador con identidad oficial TSEE.
  */
 export function imprimirTicketVenta(venta) {
   if (!venta) return;
 
   const fechaStr = formatearFechaHora(venta.creado_en || venta.fecha_venta || new Date());
+  const logoUrl = `${window.location.origin}/logo-tsee.png`;
 
   const renglonesHtml = (venta.detalles || [])
     .map(
       (d) => `
       <tr>
-        <td style="padding: 4px 6px; border-bottom: 1px solid #cbd5e1; font-family: 'JetBrains Mono', monospace; text-align: center;">${parseFloat(d.cantidad).toFixed(2)}</td>
-        <td style="padding: 4px 6px; border-bottom: 1px solid #cbd5e1; font-weight: 600;">${escapeHtml(d.nombre_producto)}</td>
-        <td style="padding: 4px 6px; border-bottom: 1px solid #cbd5e1; text-align: right; font-family: 'JetBrains Mono', monospace;">$${parseFloat(d.precio_unitario).toFixed(2)}</td>
-        <td style="padding: 4px 6px; border-bottom: 1px solid #cbd5e1; text-align: right; font-family: 'JetBrains Mono', monospace; font-weight: bold;">$${parseFloat(d.subtotal).toFixed(2)}</td>
+        <td style="padding: 5px 6px; border-bottom: 1px solid #e2e8f0; font-family: Consolas, monospace; text-align: center;">${parseFloat(d.cantidad).toFixed(2)}</td>
+        <td style="padding: 5px 6px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${escapeHtml(d.nombre_producto)}</td>
+        <td style="padding: 5px 6px; border-bottom: 1px solid #e2e8f0; text-align: right; font-family: Consolas, monospace;">MX$${parseFloat(d.precio_unitario).toFixed(2)}</td>
+        <td style="padding: 5px 6px; border-bottom: 1px solid #e2e8f0; text-align: right; font-family: Consolas, monospace; font-weight: 700;">MX$${parseFloat(d.subtotal).toFixed(2)}</td>
       </tr>
     `
     )
@@ -719,9 +720,9 @@ export function imprimirTicketVenta(venta) {
   const descuentoHtml =
     descuentoNum > 0
       ? `
-      <div style="display: flex; justify-content: space-between; font-size: 10px; color: #475569; margin-bottom: 2px;">
+      <div style="display: flex; justify-content: space-between; font-size: 10px; color: #475569; margin-bottom: 4px; padding: 0 2px;">
         <span>Descuento:</span>
-        <span style="font-family: 'JetBrains Mono', monospace;">-$${descuentoNum.toFixed(2)} MXN</span>
+        <span style="font-family: Consolas, monospace;">-MX$${descuentoNum.toFixed(2)}</span>
       </div>
     `
       : '';
@@ -730,11 +731,11 @@ export function imprimirTicketVenta(venta) {
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Ticket de Venta #${escapeHtml(venta.id)}</title>
+  <title>Nota de Venta #${escapeHtml(venta.id)}</title>
   <style>
     @page {
       size: letter portrait;
-      margin: 8mm 12mm 0 12mm;
+      margin: 8mm 12mm;
     }
     * {
       box-sizing: border-box;
@@ -744,70 +745,146 @@ export function imprimirTicketVenta(venta) {
     }
     html, body {
       background: #ffffff !important;
-      color: #0f172a !important;
-      font-size: 11px;
+      color: #111827 !important;
+      font-size: 10.5px;
       line-height: 1.35;
-      margin: 0 !important;
-      padding: 0 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .ticket-container {
       width: 100%;
-      max-width: 580px;
+      max-width: 165mm;
       margin: 0 auto;
     }
     .ticket-card {
-      border: 1.5px solid #0f172a;
-      border-radius: 4px;
+      border: 1px solid #111827;
       padding: 12px 14px;
       background: #ffffff;
+    }
+    .ticket-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid #111827;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .logo-wrap {
+      width: 92px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .logo-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .empresa-info {
+      flex: 1;
+      text-align: center;
+    }
+    .empresa-nombre {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+    }
+    .empresa-sub {
+      font-size: 8.8px;
+      color: #374151;
+      margin-top: 1px;
+    }
+    .tel-rojo {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+    .folio-box {
+      border: 1px solid #111827;
+      padding: 5px 8px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+    .folio-label {
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+    .folio-num {
+      font-family: Consolas, monospace;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .meta-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 12px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 6px 8px;
+      margin-bottom: 8px;
+      font-size: 9.8px;
     }
     .table-articulos {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 6px;
-      font-size: 9.5px;
+      margin-bottom: 8px;
+      font-size: 9.8px;
     }
     .table-articulos th {
-      background: #ffffff;
-      color: #0f172a;
-      font-weight: bold;
-      padding: 4px 6px;
-      border-top: 1px solid #0f172a;
-      border-bottom: 1.5px solid #0f172a;
+      background: #f1f5f9;
+      color: #111827;
+      font-weight: 700;
+      padding: 5px 6px;
+      border-top: 1px solid #cbd5e1;
+      border-bottom: 1.5px solid #111827;
       text-align: left;
     }
     .totals-box {
-      border: 1.5px solid #0f172a;
-      border-radius: 3px;
+      border: 1px solid #111827;
       padding: 6px 10px;
       margin-bottom: 6px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: #ffffff;
+      background: #f8fafc;
     }
     .total-amount {
-      font-family: 'JetBrains Mono', Consolas, monospace;
-      font-size: 14px;
+      font-family: Consolas, monospace;
+      font-size: 13px;
       font-weight: 800;
-      color: #0f172a;
-      margin-left: 4px;
+      color: #111827;
     }
   </style>
 </head>
 <body>
   <div class="ticket-container">
     <div class="ticket-card">
-      <div style="text-align: center; margin-bottom: 8px;">
-        <h2 style="font-size: 14px; font-weight: 800; text-transform: uppercase;">Tecno Service Eben-Ezer</h2>
-        <p style="font-size: 9px; color: #475569;">Venta de Equipos y Accesorios de Red</p>
-        <p style="font-size: 9px; color: #475569;">RFC: CUPL901126IF7 · Tel: 953 109 2314</p>
+      <div class="ticket-header">
+        <div class="logo-wrap">
+          <img src="${logoUrl}" alt="Tecno Service Eben-Ezer" />
+        </div>
+        <div class="empresa-info">
+          <div class="empresa-nombre">TECNO SERVICE EBEN-EZER</div>
+          <div class="empresa-sub">Insurgentes 2 Prim sección · Villa Tejúpam de la Unión</div>
+          <div class="empresa-sub">
+            RFC: CUPL901126IF7 · Tel: <span class="tel-rojo">9531281949</span> y <span class="tel-rojo">9512871670</span>
+          </div>
+        </div>
+        <div class="folio-box">
+          <div class="folio-label">NOTA DE VENTA</div>
+          <div class="folio-num">#${escapeHtml(venta.id)}</div>
+        </div>
       </div>
-      <div style="border-top: 1px dashed #0f172a; border-bottom: 1px dashed #0f172a; padding: 6px 0; margin-bottom: 8px; font-size: 10px;">
-        <div><strong>Ticket:</strong> #${escapeHtml(venta.id)} · <strong>Fecha:</strong> ${escapeHtml(fechaStr)}</div>
+
+      <div class="meta-bar">
         <div><strong>Cliente:</strong> ${escapeHtml(venta.nombre_comprador_snapshot || 'Público en General')}</div>
-        <div><strong>Pago:</strong> ${escapeHtml((venta.metodo_pago || 'efectivo').toUpperCase())}</div>
+        <div><strong>Fecha:</strong> <span style="font-family: Consolas, monospace;">${escapeHtml(fechaStr)}</span></div>
+        <div><strong>Método de pago:</strong> ${escapeHtml((venta.metodo_pago || 'efectivo').toUpperCase())}</div>
+        <div><strong>Concepto:</strong> Venta en mostrador</div>
       </div>
+
       <table class="table-articulos">
         <thead>
           <tr>
@@ -823,16 +900,16 @@ export function imprimirTicketVenta(venta) {
       </table>
       ${descuentoHtml}
       <div class="totals-box">
-        <span style="font-size: 11px; font-weight: bold;">TOTAL COBRADO</span>
-        <span class="total-amount">$${parseFloat(venta.total).toFixed(2)} MXN</span>
+        <span style="font-size: 10.5px; font-weight: 700;">TOTAL COBRADO</span>
+        <span class="total-amount">MX$${parseFloat(venta.total).toFixed(2)}</span>
       </div>
-      <div style="text-align: center; font-size: 8px; color: #64748b; margin-top: 6px;">
-        ¡Gracias por su compra!
+      <div style="text-align: center; font-size: 8.5px; color: #4b5563; margin-top: 6px;">
+        ¡Gracias por su preferencia! · Tecno Service Eben-Ezer
       </div>
     </div>
   </div>
 </body>
 </html>`;
 
-  imprimirHtmlEnIframe(html, 'iframe-ticket-directo', 150);
+  imprimirHtmlEnIframe(html, 'iframe-ticket-directo', 200);
 }

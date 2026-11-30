@@ -74,16 +74,30 @@ export default function Instalaciones({ embedded = false }) {
   };
 
   useEffect(() => {
-    cargarDatos();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarDatos();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (location.state?.clienteId) {
-      setClientePreseleccionado(String(location.state.clienteId));
-      setOrigenPreseleccionado(location.state.origenMaterial || 'auto');
+    if (!location.state?.clienteId) return;
+    const clienteIdNav = String(location.state.clienteId);
+    const origenNav = location.state.origenMaterial || 'auto';
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      setClientePreseleccionado(clienteIdNav);
+      setOrigenPreseleccionado(origenNav);
       setModalWizard(true);
       navigate(location.pathname, { replace: true, state: null });
-    }
+    });
+    return () => {
+      activo = false;
+    };
   }, [location.state, location.pathname, navigate]);
 
   const handleInstalacionGuardada = (orden) => {
@@ -112,7 +126,13 @@ export default function Instalaciones({ embedded = false }) {
   const ordenesPaginadas = ordenesFiltradas.slice(indiceInicio, indiceInicio + FILAS_POR_PAGINA);
 
   useEffect(() => {
-    setPagina(1);
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) setPagina(1);
+    });
+    return () => {
+      activo = false;
+    };
   }, [buscar, filtroEstado]);
 
   const accionesHeader = (

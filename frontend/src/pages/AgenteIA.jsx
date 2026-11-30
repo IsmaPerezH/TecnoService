@@ -93,9 +93,16 @@ export default function AgenteIA({ embedded = false }) {
   }, []);
 
   useEffect(() => {
-    cargarConfiguracion();
-    cargarEstadoWhatsApp();
-    cargarNotificaciones();
+    let activo = true;
+    queueMicrotask(() => {
+      if (!activo) return;
+      cargarConfiguracion();
+      cargarEstadoWhatsApp();
+      cargarNotificaciones();
+    });
+    return () => {
+      activo = false;
+    };
   }, [cargarConfiguracion, cargarEstadoWhatsApp, cargarNotificaciones]);
 
   const handleCambiarTab = (tabId) => {

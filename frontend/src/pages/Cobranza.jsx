@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Receipt,
+  MessageCircle,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -35,6 +36,7 @@ import {
 import PanelCorteDiario from '../components/caja/PanelCorteDiario';
 import { formatearFecha, formatearFechaHora } from '../utils/fechas';
 import { imprimirReciboPago } from '../utils/impresion';
+import { alertaMensaje } from '../utils/alerta';
 
 export default function Cobranza() {
   const { user } = useAuth();
@@ -88,7 +90,9 @@ export default function Cobranza() {
 
   useEffect(() => {
     let activo = true;
-    setBuscandoClientes(true);
+    queueMicrotask(() => {
+      if (activo) setBuscandoClientes(true);
+    });
     const timer = setTimeout(async () => {
       try {
         const params = { limite: 30, solo_internet: true };
@@ -172,19 +176,30 @@ export default function Cobranza() {
   };
 
   useEffect(() => {
-    cargarHistorial();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarHistorial();
+    });
 
     if (location.state?.clienteId) {
       api.get(`/clientes/${location.state.clienteId}`).then((res) => {
-        if (res.data) handleSeleccionar(res.data);
+        if (activo && res.data) handleSeleccionar(res.data);
       }).catch(() => {});
     }
+    return () => {
+      activo = false;
+    };
   }, [location]);
 
   useEffect(() => {
-    if (tabActiva === 'historial') {
-      cargarHistorial();
-    }
+    if (tabActiva !== 'historial') return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarHistorial();
+    });
+    return () => {
+      activo = false;
+    };
   }, [tabActiva]);
 
   const clientesFiltrados = useMemo(() => {
@@ -294,6 +309,45 @@ export default function Cobranza() {
   const abrirReciboImpresion = (pagoId, copias = 1) => {
     const base = api.defaults.baseURL || 'http://localhost:8000/api/v1';
     window.open(`${base}/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`, '_blank');
+  };
+
+  const abrirReciboWhatsApp = (pago, clienteInfo = null) => {
+    const telRaw = pago?.cliente_telefono || clienteInfo?.telefono || '';
+    const limpio = String(telRaw).replace(/\D/g, '');
+    if (!limpio) {
+      alertaMensaje({
+        type: 'warning',
+        title: 'Sin teléfono registrado',
+        message: 'Este cliente no tiene un número de teléfono registrado para enviar el recibo por WhatsApp.',
+      });
+      return;
+    }
+    const numeroWa = limpio.length === 10 ? `52${limpio}` : limpio;
+    const folio = pago?.folio || `#${pago?.id || ''}`;
+    const nombre = pago?.cliente_nombre || clienteInfo?.nombre_completo || 'Cliente';
+    const montoFmt = parseFloat(pago?.monto || 0).toFixed(2);
+    const metodoTxt = String(pago?.metodo_pago || 'efectivo').toUpperCase();
+    const fechaTxt = pago?.fecha_pago ? formatearFecha(pago.fecha_pago) : formatearFecha(new Date().toISOString());
+    const periodoTxt =
+      pago?.periodo_inicio && pago?.periodo_fin
+        ? `${formatearFecha(pago.periodo_inicio)} al ${formatearFecha(pago.periodo_fin)}`
+        : null;
+
+    const lineas = [
+      '*TECNO SERVICE EBEN-EZER*',
+      'Comprobante de Pago de Internet',
+      '',
+      `Folio: ${folio}`,
+      `Cliente: ${nombre}`,
+      `Monto pagado: $${montoFmt} MXN`,
+      `Método: ${metodoTxt}`,
+      ...(periodoTxt ? [`Periodo cubierto: ${periodoTxt}`] : []),
+      `Fecha: ${fechaTxt}`,
+      '',
+      'Gracias por su puntualidad.',
+      'Soporte: 9531281949 / 9512871670',
+    ];
+    window.open(`https://wa.me/${numeroWa}?text=${encodeURIComponent(lineas.join('\n'))}`, '_blank', 'noopener,noreferrer');
   };
 
   const handleConfirmarCancelarPago = async () => {
@@ -767,6 +821,15 @@ export default function Cobranza() {
                       <ExternalLink className="h-3.5 w-3.5" />
                       <span>Vista previa</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => abrirReciboWhatsApp(ultimoPago, clienteSeleccionado)}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
+                      title="Enviar comprobante por WhatsApp"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>WhatsApp</span>
+                    </button>
                   </div>
                 </div>
               )}
@@ -815,6 +878,14 @@ export default function Cobranza() {
                             <span className="font-mono font-bold text-ink-900 tabular">
                               ${parseFloat(p.monto).toFixed(2)}
                             </span>
+                            <button
+                              type="button"
+                              onClick={() => abrirReciboWhatsApp(p, clienteSeleccionado)}
+                              className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded cursor-pointer"
+                              title="Enviar comprobante por WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => imprimirReciboDirecto(p.id, 1)}
@@ -945,6 +1016,17 @@ export default function Cobranza() {
                           <span className="capitalize text-ink-700">{pago.metodo_pago || 'efectivo'}</span>
                         </div>
                         <div className="flex items-center gap-1.5">
+                          {!estaCancelado && (
+                            <button
+                              type="button"
+                              onClick={() => abrirReciboWhatsApp(pago)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-200 text-emerald-700 hover:bg-emerald-50 font-medium cursor-pointer"
+                              title="Enviar comprobante por WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                              <span>WhatsApp</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => imprimirReciboDirecto(pago.id, 1)}
@@ -1010,6 +1092,16 @@ export default function Cobranza() {
                           </td>
                           <td className="px-4 py-3.5 text-right">
                             <div className="inline-flex items-center justify-end gap-1">
+                              {!estaCancelado && (
+                                <button
+                                  type="button"
+                                  onClick={() => abrirReciboWhatsApp(pago)}
+                                  className="p-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                  title="Enviar comprobante por WhatsApp"
+                                >
+                                  <MessageCircle className="w-4 h-4" />
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => imprimirReciboDirecto(pago.id, 1)}

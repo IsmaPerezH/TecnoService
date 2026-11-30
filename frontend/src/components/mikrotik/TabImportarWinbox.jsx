@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Download, RefreshCw, UserPlus, Search, Check } from 'lucide-react';
 import api from '../../services/api';
 import { EmptyState } from '../ui';
@@ -101,14 +101,32 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
     }
   };
 
+  const handleEscanearRef = useRef(handleEscanear);
+  const escaneoDataRef = useRef(escaneoData);
   useEffect(() => {
-    setEscaneoData(null);
+    handleEscanearRef.current = handleEscanear;
+    escaneoDataRef.current = escaneoData;
+  });
+
+  useEffect(() => {
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) setEscaneoData(null);
+    });
+    return () => {
+      activo = false;
+    };
   }, [routerSel]);
 
   useEffect(() => {
-    if (autoScanKey > 0 && routerSel && !escaneoData) {
-      handleEscanear(routerSel);
-    }
+    if (autoScanKey <= 0 || !routerSel || escaneoDataRef.current) return;
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) handleEscanearRef.current(routerSel);
+    });
+    return () => {
+      activo = false;
+    };
   }, [autoScanKey, routerSel]);
 
   const handleToggleSeleccionarTodos = (elementosVisibles) => {

@@ -99,11 +99,17 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    cargarDatos();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarDatos();
+    });
     const id = setInterval(() => {
       if (!document.hidden) cargarDatos({ silencioso: true });
     }, 60_000);
-    return () => clearInterval(id);
+    return () => {
+      activo = false;
+      clearInterval(id);
+    };
   }, [cargarDatos]);
 
   const serie = operativo?.ingresos_serie ?? [];
@@ -742,54 +748,44 @@ export default function Dashboard() {
                   description="Todos los clientes se encuentran al corriente o con corte aplicado."
                 />
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[12px] tabular">
-                    <thead>
-                      <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
-                        <th scope="col" className="px-6 py-3">Cliente</th>
-                        <th scope="col" className="px-5 py-3">Teléfono</th>
-                        <th scope="col" className="px-5 py-3">IP asignada</th>
-                        <th scope="col" className="px-5 py-3">Vencimiento</th>
-                        <th scope="col" className="px-5 py-3">Tolerancia restante</th>
-                        <th scope="col" className="px-5 py-3">Tarifa</th>
-                        <th scope="col" className="px-6 py-3 text-right">Acción</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {listaGracia.map((c) => (
-                        <tr key={c.id} className="transition-colors hover:bg-ink-50/80">
-                          <td className="px-6 py-3">
-                            <div className="font-semibold text-ink-900">{c.nombre_completo}</div>
-                            <div className="max-w-xs truncate text-[11px] text-ink-500">
-                              {c.direccion || 'Sin dirección registrada'}
+                <>
+                  {/* Vista móvil */}
+                  <div className="md:hidden divide-y divide-ink-100">
+                    {listaGracia.map((c) => {
+                      const vencimientoTexto = c.fecha_vencimiento
+                        ? new Date(`${c.fecha_vencimiento}T00:00:00`).toLocaleDateString('es-MX', {
+                            day: '2-digit',
+                            month: 'short',
+                          })
+                        : c.dia_pago
+                          ? `Día ${c.dia_pago}`
+                          : '—';
+                      return (
+                        <div key={c.id} className="p-4 space-y-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="font-semibold text-[13px] text-ink-900 truncate">
+                                {c.nombre_completo}
+                              </div>
+                              <div className="text-[11px] text-ink-500 truncate">
+                                {c.direccion || 'Sin dirección registrada'}
+                              </div>
                             </div>
-                          </td>
-
-                          <td className="px-5 py-3 font-medium text-ink-700">
-                            {c.telefono || '—'}
-                          </td>
-
-                          <td className="px-5 py-3">
-                            <span className="font-mono text-[12px] text-ink-800 tabular">
-                              {c.ip_asignada || '—'}
+                            <span className="font-mono text-[13px] font-bold text-ink-900 tabular shrink-0">
+                              ${mxn(c.precio_contratado)}
                             </span>
-                          </td>
+                          </div>
 
-                          <td className="px-5 py-3 font-medium text-ink-600">
-                            {c.fecha_vencimiento
-                              ? new Date(`${c.fecha_vencimiento}T00:00:00`).toLocaleDateString('es-MX', {
-                                  day: '2-digit',
-                                  month: 'short',
-                                })
-                              : c.dia_pago
-                                ? `Día ${c.dia_pago}`
-                                : '—'}
-                          </td>
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-600 tabular">
+                            <span>Tel: {c.telefono || '—'}</span>
+                            <span className="font-mono text-ink-800">{c.ip_asignada || '—'}</span>
+                            <span>Vence: {vencimientoTexto}</span>
+                          </div>
 
-                          <td className="px-5 py-3">
-                            <div className="inline-flex flex-col gap-1">
+                          <div className="flex items-center justify-between gap-3 pt-1">
+                            <div className="flex-1 max-w-[180px] space-y-1">
                               <span
-                                className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] ${
                                   c.dias_restantes_gracia <= 1
                                     ? 'border border-red-200 bg-red-50 font-bold text-red-700'
                                     : 'border border-amber-200 bg-amber-50 font-semibold text-amber-800'
@@ -813,72 +809,189 @@ export default function Dashboard() {
                                 />
                               </div>
                             </div>
-                          </td>
 
-                          <td className="px-5 py-3 font-mono font-bold text-ink-900 tabular">
-                            ${mxn(c.precio_contratado)}
-                          </td>
-
-                          <td className="px-6 py-3 text-right">
                             <Link
                               to="/cobranza"
                               state={{ clienteId: c.id }}
-                              className="btn btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs cursor-pointer"
+                              className="btn btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs shrink-0"
                             >
-                              <CreditCard className="h-3 w-3" />
+                              <CreditCard className="h-3.5 w-3.5" />
                               <span>Cobrar</span>
                             </Link>
-                          </td>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Vista escritorio */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-[12px] tabular">
+                      <thead>
+                        <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                          <th scope="col" className="px-6 py-3">Cliente</th>
+                          <th scope="col" className="px-5 py-3">Teléfono</th>
+                          <th scope="col" className="px-5 py-3">IP asignada</th>
+                          <th scope="col" className="px-5 py-3">Vencimiento</th>
+                          <th scope="col" className="px-5 py-3">Tolerancia restante</th>
+                          <th scope="col" className="px-5 py-3">Tarifa</th>
+                          <th scope="col" className="px-6 py-3 text-right">Acción</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-ink-100">
+                        {listaGracia.map((c) => (
+                          <tr key={c.id} className="transition-colors hover:bg-ink-50/80">
+                            <td className="px-6 py-3">
+                              <div className="font-semibold text-ink-900">{c.nombre_completo}</div>
+                              <div className="max-w-xs truncate text-[11px] text-ink-500">
+                                {c.direccion || 'Sin dirección registrada'}
+                              </div>
+                            </td>
+
+                            <td className="px-5 py-3 font-medium text-ink-700">
+                              {c.telefono || '—'}
+                            </td>
+
+                            <td className="px-5 py-3">
+                              <span className="font-mono text-[12px] text-ink-800 tabular">
+                                {c.ip_asignada || '—'}
+                              </span>
+                            </td>
+
+                            <td className="px-5 py-3 font-medium text-ink-600">
+                              {c.fecha_vencimiento
+                                ? new Date(`${c.fecha_vencimiento}T00:00:00`).toLocaleDateString('es-MX', {
+                                    day: '2-digit',
+                                    month: 'short',
+                                  })
+                                : c.dia_pago
+                                  ? `Día ${c.dia_pago}`
+                                  : '—'}
+                            </td>
+
+                            <td className="px-5 py-3">
+                              <div className="inline-flex flex-col gap-1">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                                    c.dias_restantes_gracia <= 1
+                                      ? 'border border-red-200 bg-red-50 font-bold text-red-700'
+                                      : 'border border-amber-200 bg-amber-50 font-semibold text-amber-800'
+                                  }`}
+                                >
+                                  {c.dias_restantes_gracia <= 1
+                                    ? 'Último día de gracia'
+                                    : `Le quedan ${c.dias_restantes_gracia} días`}
+                                </span>
+                                <div className="h-1 w-full overflow-hidden rounded-full bg-ink-200" aria-hidden="true">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      c.dias_restantes_gracia <= 1 ? 'bg-red-500' : 'bg-amber-500'
+                                    }`}
+                                    style={{
+                                      width: `${Math.min(
+                                        100,
+                                        Math.max(15, ((Number(c.dias_restantes_gracia) || 1) / 5) * 100)
+                                      )}%`,
+                                    }}
+                                  />
+                                </div>
+                              </div>
+                            </td>
+
+                            <td className="px-5 py-3 font-mono font-bold text-ink-900 tabular">
+                              ${mxn(c.precio_contratado)}
+                            </td>
+
+                            <td className="px-6 py-3 text-right">
+                              <Link
+                                to="/cobranza"
+                                state={{ clienteId: c.id }}
+                                className="btn btn-primary inline-flex items-center gap-1.5 px-3 py-1 text-xs cursor-pointer"
+                              >
+                                <CreditCard className="h-3 w-3" />
+                                <span>Cobrar</span>
+                              </Link>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )
             )}
 
             {tabOperativa === 'pagos' && (
               ultimosPagos.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs tabular">
-                    <thead>
-                      <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
-                        <th className="px-6 py-2.5">Folio</th>
-                        <th className="px-5 py-2.5">Cliente</th>
-                        <th className="px-5 py-2.5">Método</th>
-                        <th className="px-5 py-2.5">Fecha</th>
-                        <th className="px-6 py-2.5 text-right">Monto</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {ultimosPagos.map((p) => (
-                        <tr key={p.id} className="hover:bg-ink-50/70 transition-colors">
-                          <td className="px-6 py-3 font-mono font-semibold text-ink-900">
-                            {p.folio || `#${p.id}`}
-                          </td>
-                          <td className="px-5 py-3">
-                            <Link
-                              to={`/clientes/${p.cliente_id}`}
-                              className="font-medium text-ink-900 hover:text-brand-600 transition-colors truncate max-w-[200px] block"
-                              title={p.cliente_nombre}
-                            >
-                              {p.cliente_nombre}
-                            </Link>
-                          </td>
-                          <td className="px-5 py-3 capitalize text-ink-600">
-                            {p.metodo_pago}
-                          </td>
-                          <td className="px-5 py-3 text-ink-500">
-                            {formatearFecha(p.fecha_pago)}
-                          </td>
-                          <td className="px-6 py-3 text-right font-semibold text-ink-900 tabular">
-                            ${mxn(p.monto)}
-                          </td>
+                <>
+                  {/* Vista móvil */}
+                  <div className="md:hidden divide-y divide-ink-100">
+                    {ultimosPagos.map((p) => (
+                      <div key={p.id} className="p-4 flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <Link
+                            to={`/clientes/${p.cliente_id}`}
+                            className="font-semibold text-[13px] text-ink-900 hover:text-brand-600 transition-colors block truncate"
+                          >
+                            {p.cliente_nombre}
+                          </Link>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-500">
+                            <span className="font-mono font-semibold text-ink-700">
+                              {p.folio || `#${p.id}`}
+                            </span>
+                            <span className="capitalize">{p.metodo_pago}</span>
+                            <span>{formatearFecha(p.fecha_pago)}</span>
+                          </div>
+                        </div>
+                        <span className="font-mono text-[13px] font-bold text-ink-900 tabular shrink-0">
+                          ${mxn(p.monto)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Vista escritorio */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs tabular">
+                      <thead>
+                        <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                          <th className="px-6 py-2.5">Folio</th>
+                          <th className="px-5 py-2.5">Cliente</th>
+                          <th className="px-5 py-2.5">Método</th>
+                          <th className="px-5 py-2.5">Fecha</th>
+                          <th className="px-6 py-2.5 text-right">Monto</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-ink-100">
+                        {ultimosPagos.map((p) => (
+                          <tr key={p.id} className="hover:bg-ink-50/70 transition-colors">
+                            <td className="px-6 py-3 font-mono font-semibold text-ink-900">
+                              {p.folio || `#${p.id}`}
+                            </td>
+                            <td className="px-5 py-3">
+                              <Link
+                                to={`/clientes/${p.cliente_id}`}
+                                className="font-medium text-ink-900 hover:text-brand-600 transition-colors truncate max-w-[200px] block"
+                                title={p.cliente_nombre}
+                              >
+                                {p.cliente_nombre}
+                              </Link>
+                            </td>
+                            <td className="px-5 py-3 capitalize text-ink-600">
+                              {p.metodo_pago}
+                            </td>
+                            <td className="px-5 py-3 text-ink-500">
+                              {formatearFecha(p.fecha_pago)}
+                            </td>
+                            <td className="px-6 py-3 text-right font-semibold text-ink-900 tabular">
+                              ${mxn(p.monto)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               ) : (
                 <div className="p-10 text-center text-xs text-ink-500 flex flex-col items-center justify-center">
                   <FileText className="w-6 h-6 text-ink-300 mb-1.5" />
@@ -889,75 +1002,129 @@ export default function Dashboard() {
 
             {tabOperativa === 'tickets' && (
               ultimosTickets.length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs tabular">
-                    <thead>
-                      <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
-                        <th className="px-6 py-2.5">#</th>
-                        <th className="px-5 py-2.5">Asunto</th>
-                        <th className="px-5 py-2.5">Cliente</th>
-                        <th className="px-5 py-2.5">Prioridad</th>
-                        <th className="px-6 py-2.5 text-right">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {ultimosTickets.map((t) => (
-                        <tr key={t.id} className="hover:bg-ink-50/70 transition-colors">
-                          <td className="px-6 py-3 font-mono font-semibold text-ink-600">
-                            #{t.id}
-                          </td>
-                          <td className="px-5 py-3">
-                            <Link
-                              to="/tickets"
-                              className="font-medium text-ink-900 hover:text-brand-600 transition-colors truncate max-w-[220px] block"
-                              title={t.asunto}
-                            >
-                              {t.asunto}
-                            </Link>
-                          </td>
-                          <td className="px-5 py-3 text-ink-600 truncate max-w-[160px]" title={t.cliente_nombre}>
-                            {t.cliente_nombre}
-                          </td>
-                          <td className="px-5 py-3">
+                <>
+                  {/* Vista móvil */}
+                  <div className="md:hidden divide-y divide-ink-100">
+                    {ultimosTickets.map((t) => (
+                      <div key={t.id} className="p-4 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            to="/tickets"
+                            className="font-semibold text-[13px] text-ink-900 hover:text-brand-600 transition-colors line-clamp-2"
+                          >
+                            <span className="font-mono text-ink-500 mr-1.5">#{t.id}</span>
+                            {t.asunto}
+                          </Link>
+                          <span
+                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0 ${
+                              t.prioridad === 'critica'
+                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                : t.prioridad === 'alta'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-ink-50 text-ink-700 border border-ink-200'
+                            }`}
+                          >
+                            {ETIQUETA_PRIORIDAD[t.prioridad] || t.prioridad}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-ink-600 truncate">{t.cliente_nombre}</span>
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium shrink-0 ${
+                              t.estado === 'resuelto' || t.estado === 'cerrado'
+                                ? 'text-emerald-700'
+                                : t.estado === 'en_proceso'
+                                ? 'text-brand-700'
+                                : 'text-amber-700'
+                            }`}
+                          >
                             <span
-                              className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${
-                                t.prioridad === 'critica'
-                                  ? 'bg-red-50 text-red-700 border border-red-200'
-                                  : t.prioridad === 'alta'
-                                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                  : 'bg-ink-50 text-ink-700 border border-ink-200'
-                              }`}
-                            >
-                              {ETIQUETA_PRIORIDAD[t.prioridad] || t.prioridad}
-                            </span>
-                          </td>
-                          <td className="px-6 py-3 text-right">
-                            <span
-                              className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                              className={`h-1.5 w-1.5 rounded-full ${
                                 t.estado === 'resuelto' || t.estado === 'cerrado'
-                                  ? 'text-emerald-700'
+                                  ? 'bg-emerald-600'
                                   : t.estado === 'en_proceso'
-                                  ? 'text-brand-700'
-                                  : 'text-amber-700'
+                                  ? 'bg-brand-600'
+                                  : 'bg-amber-500'
                               }`}
-                            >
-                              <span
-                                className={`h-1.5 w-1.5 rounded-full ${
-                                  t.estado === 'resuelto' || t.estado === 'cerrado'
-                                    ? 'bg-emerald-600'
-                                    : t.estado === 'en_proceso'
-                                    ? 'bg-brand-600'
-                                    : 'bg-amber-500'
-                                }`}
-                              />
-                              {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
-                            </span>
-                          </td>
+                            />
+                            {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Vista escritorio */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs tabular">
+                      <thead>
+                        <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                          <th className="px-6 py-2.5">#</th>
+                          <th className="px-5 py-2.5">Asunto</th>
+                          <th className="px-5 py-2.5">Cliente</th>
+                          <th className="px-5 py-2.5">Prioridad</th>
+                          <th className="px-6 py-2.5 text-right">Estado</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-ink-100">
+                        {ultimosTickets.map((t) => (
+                          <tr key={t.id} className="hover:bg-ink-50/70 transition-colors">
+                            <td className="px-6 py-3 font-mono font-semibold text-ink-600">
+                              #{t.id}
+                            </td>
+                            <td className="px-5 py-3">
+                              <Link
+                                to="/tickets"
+                                className="font-medium text-ink-900 hover:text-brand-600 transition-colors truncate max-w-[220px] block"
+                                title={t.asunto}
+                              >
+                                {t.asunto}
+                              </Link>
+                            </td>
+                            <td className="px-5 py-3 text-ink-600 truncate max-w-[160px]" title={t.cliente_nombre}>
+                              {t.cliente_nombre}
+                            </td>
+                            <td className="px-5 py-3">
+                              <span
+                                className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                                  t.prioridad === 'critica'
+                                    ? 'bg-red-50 text-red-700 border border-red-200'
+                                    : t.prioridad === 'alta'
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    : 'bg-ink-50 text-ink-700 border border-ink-200'
+                                }`}
+                              >
+                                {ETIQUETA_PRIORIDAD[t.prioridad] || t.prioridad}
+                              </span>
+                            </td>
+                            <td className="px-6 py-3 text-right">
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                                  t.estado === 'resuelto' || t.estado === 'cerrado'
+                                    ? 'text-emerald-700'
+                                    : t.estado === 'en_proceso'
+                                    ? 'text-brand-700'
+                                    : 'text-amber-700'
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    t.estado === 'resuelto' || t.estado === 'cerrado'
+                                      ? 'bg-emerald-600'
+                                      : t.estado === 'en_proceso'
+                                      ? 'bg-brand-600'
+                                      : 'bg-amber-500'
+                                  }`}
+                                />
+                                {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               ) : (
                 <div className="p-10 text-center text-xs text-ink-500 flex flex-col items-center justify-center">
                   <CheckCircle2 className="w-6 h-6 text-emerald-500 mb-1.5" />
@@ -968,38 +1135,71 @@ export default function Dashboard() {
 
             {tabOperativa === 'sectores' && verFinanzas && (
               (analitica?.recurrencia_isp?.por_sector || []).length > 0 ? (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs tabular">
-                    <thead>
-                      <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
-                        <th className="px-6 py-2.5">Sector</th>
-                        <th className="px-5 py-2.5 text-right">Activos</th>
-                        <th className="px-5 py-2.5 text-right">Suspendidos</th>
-                        <th className="px-5 py-2.5 text-right">ARPU</th>
-                        <th className="px-6 py-2.5 text-right">MRR mensual</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-ink-100">
-                      {analitica.recurrencia_isp.por_sector.map((s) => (
-                        <tr key={s.sector_id} className="hover:bg-ink-50/70 transition-colors">
-                          <td className="px-6 py-3 font-medium text-ink-900">{s.sector}</td>
-                          <td className="px-5 py-3 text-right font-mono text-emerald-700 font-semibold">
-                            {s.clientes_activos}
-                          </td>
-                          <td className="px-5 py-3 text-right font-mono text-ink-600">
-                            {s.clientes_suspendidos}
-                          </td>
-                          <td className="px-5 py-3 text-right font-mono text-ink-700">
-                            ${mxn(s.arpu)}
-                          </td>
-                          <td className="px-6 py-3 text-right font-mono font-semibold text-ink-900">
+                <>
+                  {/* Vista móvil */}
+                  <div className="md:hidden divide-y divide-ink-100">
+                    {analitica.recurrencia_isp.por_sector.map((s) => (
+                      <div key={s.sector_id} className="p-4 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-[13px] text-ink-900 truncate">
+                            {s.sector}
+                          </span>
+                          <span className="font-mono text-[13px] font-bold text-ink-900 tabular shrink-0">
                             ${mxn(s.mrr)}
-                          </td>
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-[11px] tabular">
+                          <div className="rounded-md bg-ink-50 border border-ink-100 px-2.5 py-1.5">
+                            <div className="text-ink-500">Activos</div>
+                            <div className="font-mono font-semibold text-emerald-700">{s.clientes_activos}</div>
+                          </div>
+                          <div className="rounded-md bg-ink-50 border border-ink-100 px-2.5 py-1.5">
+                            <div className="text-ink-500">Suspendidos</div>
+                            <div className="font-mono font-semibold text-ink-700">{s.clientes_suspendidos}</div>
+                          </div>
+                          <div className="rounded-md bg-ink-50 border border-ink-100 px-2.5 py-1.5">
+                            <div className="text-ink-500">ARPU</div>
+                            <div className="font-mono font-semibold text-ink-800">${mxn(s.arpu)}</div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Vista escritorio */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left text-xs tabular">
+                      <thead>
+                        <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
+                          <th className="px-6 py-2.5">Sector</th>
+                          <th className="px-5 py-2.5 text-right">Activos</th>
+                          <th className="px-5 py-2.5 text-right">Suspendidos</th>
+                          <th className="px-5 py-2.5 text-right">ARPU</th>
+                          <th className="px-6 py-2.5 text-right">MRR mensual</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-ink-100">
+                        {analitica.recurrencia_isp.por_sector.map((s) => (
+                          <tr key={s.sector_id} className="hover:bg-ink-50/70 transition-colors">
+                            <td className="px-6 py-3 font-medium text-ink-900">{s.sector}</td>
+                            <td className="px-5 py-3 text-right font-mono text-emerald-700 font-semibold">
+                              {s.clientes_activos}
+                            </td>
+                            <td className="px-5 py-3 text-right font-mono text-ink-600">
+                              {s.clientes_suspendidos}
+                            </td>
+                            <td className="px-5 py-3 text-right font-mono text-ink-700">
+                              ${mxn(s.arpu)}
+                            </td>
+                            <td className="px-6 py-3 text-right font-mono font-semibold text-ink-900">
+                              ${mxn(s.mrr)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               ) : (
                 <div className="p-10 text-center text-xs text-ink-500">
                   Sin sectores activos registrados.

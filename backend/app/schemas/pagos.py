@@ -35,5 +35,6 @@ class PagoRead(PagoBase):
     recibo_pdf_ruta: Optional[str] = None
     creado_en: datetime
     cliente_nombre: Optional[str] = None
+    cliente_telefono: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
