@@ -24,7 +24,7 @@ import {
   EmptyState,
   PanelHeader,
   TrendBadge,
-  AlertBanner,
+  ToastNotification,
   Skeleton,
   SkeletonCard,
   SkeletonTableRows,
@@ -168,10 +168,10 @@ export default function Dashboard() {
       />
 
       {error && (
-        <AlertBanner
+        <ToastNotification
           type="error"
           message={error}
-          onDismiss={() => setError('')}
+          onClose={() => setError('')}
         />
       )}
 

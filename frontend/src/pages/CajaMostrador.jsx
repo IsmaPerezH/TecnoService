@@ -11,12 +11,14 @@ import {
   ArrowRight,
   ShoppingCart,
   Receipt,
+  ScanBarcode,
 } from 'lucide-react';
-import { PageHeader, PageTabs, FilterChips, EmptyState, AlertBanner, ConfirmModal, Skeleton } from '../components/ui';
+import { PageHeader, PageTabs, FilterChips, EmptyState, ToastNotification, ConfirmModal, Skeleton } from '../components/ui';
 import PanelCorteDiario from '../components/caja/PanelCorteDiario';
 import TabHistorialVentas from '../components/caja/TabHistorialVentas';
 import PasoCobroPOS from '../components/caja/PasoCobroPOS';
 import ModalNuevoComprador from '../components/caja/ModalNuevoComprador';
+import EscanerCodigoBarras from '../components/inventario/EscanerCodigoBarras';
 import { imprimirTicketVenta } from '../utils/impresion';
 
 export default function CajaMostrador() {
@@ -42,6 +44,7 @@ export default function CajaMostrador() {
   const [procesandoVenta, setProcesandoVenta] = useState(false);
   const [ultimaVenta, setUltimaVenta] = useState(null);
   const [errorPOS, setErrorPOS] = useState('');
+  const [escanerPOSAbierto, setEscanerPOSAbierto] = useState(false);
   const [categoriaSelPOS, setCategoriaSelPOS] = useState('todas');
   const [buscarClientePOS, setBuscarClientePOS] = useState('');
   const [modalNuevoComprador, setModalNuevoComprador] = useState(false);
@@ -468,25 +471,36 @@ export default function CajaMostrador() {
             <div className="space-y-4">
               <div className="card p-4 space-y-3">
                 <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                  <div className="relative flex-1">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-400" />
-                    <input
-                      type="text"
-                      placeholder="Buscar por artículo, modelo, o escanear código de barras (Enter)..."
-                      value={buscarProdPOS}
-                      onChange={(e) => setBuscarProdPOS(e.target.value)}
-                      onKeyDown={handleKeyDownBuscarProd}
-                      className="input pl-9 pr-9 text-xs py-2 w-full"
-                    />
-                    {buscarProdPOS && (
-                      <button
-                        type="button"
-                        onClick={() => setBuscarProdPOS('')}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-700 p-0.5 cursor-pointer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2 flex-1">
+                    <div className="relative flex-1">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-400" />
+                      <input
+                        type="text"
+                        placeholder="Buscar por artículo, modelo, o escanear código de barras (Enter)..."
+                        value={buscarProdPOS}
+                        onChange={(e) => setBuscarProdPOS(e.target.value)}
+                        onKeyDown={handleKeyDownBuscarProd}
+                        className="input pl-9 pr-9 text-xs py-2 w-full"
+                      />
+                      {buscarProdPOS && (
+                        <button
+                          type="button"
+                          onClick={() => setBuscarProdPOS('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-700 p-0.5 cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEscanerPOSAbierto(true)}
+                      title="Escanear código de barras"
+                      aria-label="Escanear código de barras"
+                      className="btn btn-secondary p-2 shrink-0"
+                    >
+                      <ScanBarcode className="w-4 h-4 text-ink-600" />
+                    </button>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -533,7 +547,13 @@ export default function CajaMostrador() {
                 </div>
               </div>
 
-              {errorPOS && <AlertBanner type="error" message={errorPOS} />}
+              {errorPOS && (
+                <ToastNotification
+                  type="error"
+                  message={errorPOS}
+                  onClose={() => setErrorPOS('')}
+                />
+              )}
 
               {cargandoProductos ? (
                 <div role="status" aria-label="Cargando catálogo de mostrador" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -694,6 +714,9 @@ export default function CajaMostrador() {
         </div>
       )}
 
+      {pasoVenta === 'cobro' && errorPOS && (
+        <ToastNotification type="error" message={errorPOS} onClose={() => setErrorPOS('')} />
+      )}
       {tabActiva === 'historial' && (
         <TabHistorialVentas
           ventas={historialVentas}
@@ -731,6 +754,26 @@ export default function CajaMostrador() {
           onSubmit={handleCrearNuevoCompradorRapido}
         />
       )}
+
+      <EscanerCodigoBarras
+        open={escanerPOSAbierto}
+        onClose={() => setEscanerPOSAbierto(false)}
+        titulo="Escanear producto"
+        onDetectado={(codigo) => {
+          const term = codigo.trim().toLowerCase();
+          const match = productosPOS.find(
+            (p) =>
+              (p.codigo_barras && p.codigo_barras.trim().toLowerCase() === term) ||
+              (p.modelo && p.modelo.trim().toLowerCase() === term)
+          );
+          if (match) {
+            agregarAlCarrito(match);
+            setBuscarProdPOS('');
+          } else {
+            setErrorPOS(`No se encontró ningún producto con el código "${codigo}".`);
+          }
+        }}
+      />
 
       <ConfirmModal
         open={Boolean(ventaACancelar)}

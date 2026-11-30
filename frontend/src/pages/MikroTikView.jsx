@@ -23,7 +23,7 @@ import {
   StatCard,
   MetricGauge,
   Badge,
-  AlertBanner,
+  ToastNotification,
   EmptyState,
   Skeleton,
   SkeletonCard,
@@ -429,10 +429,10 @@ export default function MikroTikView({ embedded = false }) {
 
       {/* Alerta de notificación si existe */}
       {msg && (
-        <AlertBanner
+        <ToastNotification
           type={msg.type}
           message={msg.text}
-          onDismiss={() => setMsg(null)}
+          onClose={() => setMsg(null)}
         />
       )}
 

@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Users,
   Clock,
+  ScanBarcode,
 } from 'lucide-react';
 import {
   PageHeader,
@@ -42,6 +43,7 @@ import {
   ModalTraspasoTecnico,
   ModalDevolucionTecnico,
 } from '../components/inventario/ModalesStockTecnico';
+import EscanerCodigoBarras from '../components/inventario/EscanerCodigoBarras';
 
 const CATEGORIAS = [
   { valor: 'antena', etiqueta: 'Antena' },
@@ -88,6 +90,7 @@ export default function Inventario() {
   const [filtroBajos, setFiltroBajos] = useState(false);
   const [toast, setToast] = useState(null);
   const [modalProductoAbierto, setModalProductoAbierto] = useState(false);
+  const [escanerBusquedaAbierto, setEscanerBusquedaAbierto] = useState(false);
   const [modalStockAbierto, setModalStockAbierto] = useState(false);
   const [productoAEliminar, setProductoAEliminar] = useState(null);
   const [vales, setVales] = useState([]);
@@ -766,18 +769,29 @@ export default function Inventario() {
               </div>
             }
             actions={
-              <select
-                value={categoriaSel}
-                onChange={(e) => setCategoriaSel(e.target.value)}
-                className="input py-1 px-2.5 text-xs w-auto cursor-pointer"
-              >
-                <option value="todas">Todas las categorías</option>
-                {CATEGORIAS.map((cat) => (
-                  <option key={cat.valor} value={cat.valor}>
-                    {cat.etiqueta}
-                  </option>
-                ))}
-              </select>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEscanerBusquedaAbierto(true)}
+                  className="btn btn-secondary p-1.5"
+                  title="Escanear código de barras"
+                  aria-label="Escanear código de barras"
+                >
+                  <ScanBarcode className="w-4 h-4 text-ink-600" />
+                </button>
+                <select
+                  value={categoriaSel}
+                  onChange={(e) => setCategoriaSel(e.target.value)}
+                  className="input py-1 px-2.5 text-xs w-auto cursor-pointer"
+                >
+                  <option value="todas">Todas las categorías</option>
+                  {CATEGORIAS.map((cat) => (
+                    <option key={cat.valor} value={cat.valor}>
+                      {cat.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              </div>
             }
             empty={
               <EmptyState
@@ -893,6 +907,30 @@ export default function Inventario() {
         guardando={guardando}
         errorModal={errorModal}
         onSubmit={handleCrearProducto}
+      />
+
+      <EscanerCodigoBarras
+        open={escanerBusquedaAbierto}
+        onClose={() => setEscanerBusquedaAbierto(false)}
+        titulo="Buscar producto por código"
+        onDetectado={(codigo) => {
+          const encontrado = productos.find(
+            (p) => (p.codigo_barras || '').trim().toLowerCase() === codigo.toLowerCase()
+          );
+          if (encontrado) {
+            setBuscar(codigo);
+            mostrarToast('success', 'Producto encontrado', `${encontrado.nombre} (${codigo})`);
+          } else {
+            setErrorModal('');
+            setFormProducto({ ...PRODUCTO_INICIAL, codigo_barras: codigo });
+            setModalProductoAbierto(true);
+            mostrarToast(
+              'info',
+              'Código no registrado',
+              `Se abrió el formulario para registrar el código ${codigo}.`
+            );
+          }
+        }}
       />
 
       <ModalEntradaStock

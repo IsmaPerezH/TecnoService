@@ -15,7 +15,7 @@ import {
   Loader2,
   ShieldCheck,
 } from 'lucide-react';
-import { ActionButton, AlertBanner, ConfirmModal, EmptyState, SkeletonTableRows } from '../ui';
+import { ActionButton, ToastNotification, ConfirmModal, EmptyState, SkeletonTableRows } from '../ui';
 import { formatearFechaHora } from '../../utils/fechas';
 
 const DIAS_SEMANA = [
@@ -275,10 +275,10 @@ export default function TabRespaldosBD() {
   return (
     <div className="space-y-5">
       {msg && (
-        <AlertBanner
+        <ToastNotification
           type={msg.type}
           message={msg.text}
-          onDismiss={() => setMsg(null)}
+          onClose={() => setMsg(null)}
         />
       )}
 

@@ -1,6 +1,6 @@
 from typing import List, Optional
 import logging
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from fastapi.responses import HTMLResponse
@@ -336,9 +336,24 @@ async def imprimir_recibo(
     cajero = await db.get(Usuario, pago.registrado_por_usuario_id)
     cajero_nombre = f"{cajero.nombre} {cajero.apellido}" if cajero else "Cajero Responsable"
 
+    metodos_etiqueta = {
+        "efectivo": "Efectivo Oficina/Sucursal",
+        "transferencia": "Transferencia SPEI",
+        "tarjeta": "Tarjeta de Débito / Crédito",
+        "deposito": "Depósito Bancario",
+    }
+    fecha_suspension = pago.periodo_fin + timedelta(days=5)
+    ts_pago = pago.creado_en or datetime.now()
+    ahora = datetime.now()
+
     datos = {
         "folio": pago.folio,
         "fecha_pago": pago.fecha_pago.strftime("%d/%m/%Y"),
+        "fecha_emision": pago.fecha_pago.strftime("%d/%m/%Y"),
+        "fecha_vencimiento": pago.periodo_fin.strftime("%d/%m/%Y"),
+        "fecha_suspension": fecha_suspension.strftime("%d/%m/%Y"),
+        "fecha_transaccion": ts_pago.strftime("%d/%m/%Y %I:%M:%S %p"),
+        "fecha_generado": ahora.strftime("%d/%m/%Y %I:%M %p").lower(),
         "cliente_id": cliente.id if cliente else 0,
         "cliente_nombre": cliente.nombre_completo if cliente else "Cliente General",
         "cliente_telefono": cliente.telefono if cliente else "N/A",
@@ -351,7 +366,8 @@ async def imprimir_recibo(
         "periodo_inicio": pago.periodo_inicio.strftime("%d/%m/%Y"),
         "periodo_fin": pago.periodo_fin.strftime("%d/%m/%Y"),
         "metodo_pago": pago.metodo_pago.value,
-        "referencia": pago.referencia_bancaria,
+        "forma_pago_texto": metodos_etiqueta.get(pago.metodo_pago.value, pago.metodo_pago.value),
+        "referencia": pago.referencia_bancaria or "",
         "monto": float(pago.monto),
         "cajero_nombre": cajero_nombre,
         "copias": copias,

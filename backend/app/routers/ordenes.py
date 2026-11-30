@@ -38,8 +38,16 @@ def serializar_orden_con_relaciones(orden: OrdenServicio) -> OrdenServicioRead:
         dto.telefono_cliente = orden.cliente.telefono
         dto.direccion_cliente = orden.cliente.direccion
         dto.ip_cliente = str(orden.cliente.ip_asignada) if orden.cliente.ip_asignada else None
+        dto.dia_pago = orden.cliente.dia_pago
+        dto.fecha_vencimiento = orden.cliente.fecha_vencimiento
+        if orden.cliente.precio_contratado is not None:
+            dto.precio_plan = orden.cliente.precio_contratado
         if orden.cliente.plan:
             dto.nombre_plan = orden.cliente.plan.nombre
+            if dto.precio_plan is None:
+                dto.precio_plan = orden.cliente.plan.precio
+            tec = orden.cliente.plan.tecnologia
+            dto.tecnologia_plan = tec.value if hasattr(tec, "value") else (str(tec) if tec else None)
     if orden.tecnico:
         dto.nombre_tecnico = f"{orden.tecnico.nombre} {orden.tecnico.apellido}".strip()
     return dto

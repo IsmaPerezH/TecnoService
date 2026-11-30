@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useId } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
+import Swal, { alertaToast, alertaConfirmar } from '../../utils/alerta';
 import {
   AlertCircle,
   CheckCircle2,
@@ -171,7 +172,7 @@ export function FormField({
 export function FilterPills({ options = [], value, onChange, className = '' }) {
   if (!options.length) return null;
   return (
-    <div className={`inline-flex items-center gap-0.5 rounded-lg border border-ink-200 bg-ink-50 p-0.5 text-xs overflow-x-auto ${className}`}>
+    <div className={`inline-flex max-w-full items-center gap-0.5 rounded-lg border border-ink-200 bg-ink-50 p-0.5 text-xs overflow-x-auto ${className}`}>
       {options.map((opt) => {
         const Icon = opt.icon;
         const activo = value === opt.id;
@@ -903,28 +904,24 @@ function normalizarMensajeAlerta(message) {
 const ALERT_STYLES = {
   success: {
     banner: 'border-emerald-200 bg-emerald-50/85 text-emerald-950',
-    toastAccent: 'border-l-emerald-600',
     icon: CheckCircle2,
     iconColor: 'text-emerald-600',
     closeBtn: 'text-emerald-700/70 hover:text-emerald-950 hover:bg-emerald-100/70',
   },
   error: {
     banner: 'border-red-200 bg-red-50/85 text-red-950',
-    toastAccent: 'border-l-red-600',
     icon: AlertCircle,
     iconColor: 'text-red-600',
     closeBtn: 'text-red-700/70 hover:text-red-950 hover:bg-red-100/70',
   },
   warning: {
     banner: 'border-amber-200 bg-amber-50/85 text-amber-950',
-    toastAccent: 'border-l-amber-500',
     icon: AlertTriangle,
     iconColor: 'text-amber-600',
     closeBtn: 'text-amber-700/70 hover:text-amber-950 hover:bg-amber-100/70',
   },
   info: {
     banner: 'border-brand-200 bg-brand-50/85 text-ink-900',
-    toastAccent: 'border-l-brand-600',
     icon: Info,
     iconColor: 'text-brand-600',
     closeBtn: 'text-ink-500 hover:text-ink-900 hover:bg-brand-100/60',
@@ -988,69 +985,35 @@ export function ToastNotification({
   message,
   onClose,
   onDismiss,
-  duration = 4000,
-  action,
+  duration = 2000,
 }) {
-  const [pausado, setPausado] = useState(false);
   const textoMensaje = normalizarMensajeAlerta(message);
-  const cerrarCallback = onClose || onDismiss;
+  const cerrarCallbackRef = useRef(onClose || onDismiss);
+  useEffect(() => {
+    cerrarCallbackRef.current = onClose || onDismiss;
+  });
 
   useEffect(() => {
-    if (!textoMensaje || !cerrarCallback || !duration || duration <= 0 || pausado) {
-      return undefined;
-    }
-    const timer = setTimeout(() => {
-      cerrarCallback();
-    }, duration);
-    return () => clearTimeout(timer);
-  }, [textoMensaje, cerrarCallback, duration, pausado]);
+    if (!textoMensaje) return undefined;
+    let cancelado = false;
 
-  if (!textoMensaje) return null;
+    alertaToast({
+      type,
+      title,
+      message: textoMensaje,
+      duration,
+    }).then(() => {
+      if (!cancelado) {
+        cerrarCallbackRef.current?.();
+      }
+    });
 
-  const current = ALERT_STYLES[type] || ALERT_STYLES.info;
-  const IconComponent = current.icon;
+    return () => {
+      cancelado = true;
+    };
+  }, [type, title, textoMensaje, duration]);
 
-  return createPortal(
-    <div
-      role={type === 'error' ? 'alert' : 'status'}
-      aria-live={type === 'error' ? 'assertive' : 'polite'}
-      onMouseEnter={() => setPausado(true)}
-      onMouseLeave={() => setPausado(false)}
-      className="fixed bottom-5 right-5 z-[120] w-[calc(100vw-2.5rem)] max-w-sm pointer-events-auto animate-slide-in"
-    >
-      <div
-        className={`flex items-start gap-3 rounded-xl border border-ink-200 border-l-[3px] ${current.toastAccent} bg-white p-3.5 shadow-[var(--shadow-float)]`}
-      >
-        <IconComponent className={`mt-0.5 h-4 w-4 shrink-0 ${current.iconColor}`} strokeWidth={1.75} />
-
-        <div className="min-w-0 flex-1">
-          {title && (
-            <p className="text-xs font-semibold text-ink-900 leading-snug">{title}</p>
-          )}
-          <p
-            className={`text-xs leading-relaxed break-words ${
-              title ? 'mt-0.5 text-ink-600' : 'font-medium text-ink-900'
-            }`}
-          >
-            {textoMensaje}
-          </p>
-          {action && <div className="mt-2">{action}</div>}
-        </div>
-
-        {cerrarCallback && (
-          <button
-            type="button"
-            onClick={cerrarCallback}
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700 cursor-pointer"
-            aria-label="Cerrar notificación"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body
-  );
+  return null;
 }
 
 export function ConfirmModal({
@@ -1060,74 +1023,45 @@ export function ConfirmModal({
   confirmLabel = 'Aceptar',
   cancelLabel = 'Cancelar',
   tone = 'danger',
-  loading = false,
   onConfirm,
   onCancel,
 }) {
-  const titleId = useId();
+  const onConfirmRef = useRef(onConfirm);
+  const onCancelRef = useRef(onCancel);
+  useEffect(() => {
+    onConfirmRef.current = onConfirm;
+    onCancelRef.current = onCancel;
+  });
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && open && !loading) onCancel?.();
+    if (!open) return undefined;
+    let cancelado = false;
+
+    alertaConfirmar({
+      title,
+      message,
+      confirmLabel,
+      cancelLabel,
+      tone,
+    }).then((result) => {
+      if (cancelado) return;
+      if (result.isConfirmed) {
+        onConfirmRef.current?.();
+      } else {
+        onCancelRef.current?.();
+      }
+    });
+
+    return () => {
+      cancelado = true;
+      const popup = Swal.getPopup();
+      if (Swal.isVisible() && popup && !popup.classList.contains('swal2-toast')) {
+        Swal.close();
+      }
     };
-    if (open) {
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, loading, onCancel]);
+  }, [open, title, message, confirmLabel, cancelLabel, tone]);
 
-  if (!open) return null;
-
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-ink-900/35 backdrop-blur-[1px] animate-fade-in"
-      onClick={() => !loading && onCancel?.()}
-    >
-      <div
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="w-full max-w-sm rounded-xl border border-ink-200 bg-white p-5 shadow-[var(--shadow-float)] animate-scale-in"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-start gap-3">
-          <AlertTriangle
-            className={`h-5 w-5 shrink-0 mt-0.5 ${
-              tone === 'danger' ? 'text-red-600' : 'text-amber-600'
-            }`}
-          />
-          <div className="min-w-0 flex-1">
-            <h3 id={titleId} className="text-sm font-bold text-ink-900">{title}</h3>
-            <p className="mt-1.5 text-xs text-ink-600 leading-relaxed break-words">
-              {message}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-end gap-3">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onCancel}
-            className="btn btn-secondary text-xs px-3.5 py-1.5 cursor-pointer"
-          >
-            {cancelLabel}
-          </button>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onConfirm}
-            className={`btn text-xs px-4 py-1.5 cursor-pointer ${
-              tone === 'danger' ? 'btn-danger' : 'btn-primary'
-            }`}
-          >
-            {loading ? 'Procesando…' : confirmLabel}
-          </button>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
+  return null;
 }
 
 export { default as SelectorClienteAsync } from './SelectorClienteAsync';

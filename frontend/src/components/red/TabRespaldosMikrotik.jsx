@@ -13,7 +13,7 @@ import {
   Clock,
   Loader2,
 } from 'lucide-react';
-import { ActionButton, AlertBanner, ConfirmModal, EmptyState, SkeletonTableRows } from '../ui';
+import { ActionButton, ToastNotification, ConfirmModal, EmptyState, SkeletonTableRows } from '../ui';
 import { formatearFechaHora } from '../../utils/fechas';
 
 const DIAS_SEMANA = [
@@ -272,10 +272,10 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
   return (
     <div className="space-y-5">
       {msg && (
-        <AlertBanner
+        <ToastNotification
           type={msg.type}
           message={msg.text}
-          onDismiss={() => setMsg(null)}
+          onClose={() => setMsg(null)}
         />
       )}
 
@@ -543,10 +543,10 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
       {/* Historial de respaldos */}
       <div className="card overflow-hidden">
         <div className="px-5 py-4 border-b border-ink-200 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
             <h3 className="text-sm font-semibold text-ink-900">Historial de respaldos</h3>
             <select
-              className="input py-1.5 text-xs w-52"
+              className="input py-1.5 text-xs w-full sm:w-52"
               value={filtroRouterId}
               onChange={(e) => setFiltroRouterId(e.target.value)}
             >

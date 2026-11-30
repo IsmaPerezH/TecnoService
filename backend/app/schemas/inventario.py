@@ -222,3 +222,19 @@ class DevolucionTecnicoRequest(BaseModel):
     tecnico_id: int
     motivo: Optional[str] = Field(None, max_length=300)
     detalles: List[TraspasoTecnicoDetalle] = Field(..., min_length=1)
+
+
+class AnalizarFotoProductoRequest(BaseModel):
+    imagen_base64: str = Field(..., min_length=50, max_length=6_000_000)
+    mime_type: str = Field(default="image/jpeg", pattern=r"^image/(jpeg|jpg|png|webp)$")
+
+
+class AnalizarFotoProductoResponse(BaseModel):
+    nombre: Optional[str] = None
+    marca: Optional[str] = None
+    modelo: Optional[str] = None
+    codigo_barras: Optional[str] = None
+    categoria: Optional[CategoriaProdEnum] = None
+    unidad_medida: Optional[UnidadMedEnum] = None
+    es_serializable: Optional[bool] = None
+    descripcion: Optional[str] = None

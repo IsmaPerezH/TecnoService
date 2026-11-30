@@ -8,7 +8,7 @@ import {
   ShoppingBag,
   XCircle,
 } from 'lucide-react';
-import { EmptyState, Badge, AlertBanner, Skeleton, SkeletonTableRows } from '../ui';
+import { EmptyState, Badge, ToastNotification, Skeleton, SkeletonTableRows } from '../ui';
 import { formatearFechaHora } from '../../utils/fechas';
 
 const FILAS_HISTORIAL = 6;
@@ -46,7 +46,7 @@ export default function TabHistorialVentas({
   return (
     <div className="card p-5 space-y-4">
       {errorHistorial && (
-        <AlertBanner type="error" message={errorHistorial} onDismiss={onDismissError} />
+        <ToastNotification type="error" message={errorHistorial} onClose={onDismissError} />
       )}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-ink-100 pb-3">
         <div className="relative flex-1 w-full sm:max-w-md">

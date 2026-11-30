@@ -12,12 +12,10 @@ import {
   Loader2,
   X,
 } from 'lucide-react';
-import { AlertBanner } from '../ui';
 
 export default function PasoCobroPOS({
   carrito,
   ultimaVenta,
-  errorPOS,
   subtotalCarrito,
   totalNetoCarrito,
   totalArticulosCarrito,
@@ -312,8 +310,6 @@ export default function PasoCobroPOS({
             <h3 className="text-sm font-bold text-ink-900 border-b border-ink-100 pb-2">
               Datos de Cobro
             </h3>
-
-            {errorPOS && <AlertBanner type="error" message={errorPOS} />}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">

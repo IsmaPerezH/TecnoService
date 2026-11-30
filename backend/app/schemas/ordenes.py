@@ -127,5 +127,9 @@ class OrdenServicioRead(BaseModel):
     ip_cliente: Optional[str] = None
     nombre_tecnico: Optional[str] = None
     nombre_plan: Optional[str] = None
+    precio_plan: Optional[Decimal] = None
+    dia_pago: Optional[int] = None
+    fecha_vencimiento: Optional[date] = None
+    tecnologia_plan: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)

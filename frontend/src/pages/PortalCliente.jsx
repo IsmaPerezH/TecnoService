@@ -22,7 +22,7 @@ import {
   Wrench,
 } from 'lucide-react';
 
-import { AlertBanner, Modal, SemaforoBadge, FilterChips, Skeleton } from '../components/ui';
+import { AlertBanner, ToastNotification, Modal, SemaforoBadge, FilterChips, Skeleton } from '../components/ui';
 
 const BACKEND_ORIGIN = getBackendOrigin();
 const STORAGE_TOKEN_KEY = 'tsee_portal_token';
@@ -462,10 +462,10 @@ export default function PortalCliente() {
     <div className="min-h-screen bg-[#f6f6f7] text-ink-900 flex flex-col font-sans antialiased">
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
         {alertaMsg && (
-          <AlertBanner
+          <ToastNotification
             type={alertaMsg.tipo}
             message={alertaMsg.texto}
-            onDismiss={() => setAlertaMsg(null)}
+            onClose={() => setAlertaMsg(null)}
           />
         )}
 

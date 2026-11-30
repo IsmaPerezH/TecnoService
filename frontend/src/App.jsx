@@ -195,21 +195,21 @@ function RouteSkeleton() {
           <Skeleton className="h-7 w-44" />
         </div>
         <SkeletonTabsRow count={3} />
-        <div className="card p-6 space-y-6">
-          <div className="flex items-center justify-between border-b border-ink-100 pb-3">
+        <div className="card p-4 sm:p-6 space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-100 pb-3">
             <Skeleton className="h-4 w-44" />
             <Skeleton className="h-7 w-40 rounded-lg" />
           </div>
-          <div className="grid grid-cols-3 items-center gap-8 py-6 min-h-[360px]">
+          <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6 py-4 md:py-6 md:min-h-[360px]">
             <div className="space-y-3">
-              <Skeleton className="h-16 w-40 rounded-xl" />
+              <Skeleton className="h-16 w-full sm:w-40 rounded-xl" />
             </div>
-            <div className="space-y-4 mx-auto w-48">
+            <div className="space-y-4 mx-auto w-full md:w-48">
               <Skeleton className="h-16 w-full rounded-xl" />
               <Skeleton className="h-16 w-full rounded-xl" />
               <Skeleton className="h-16 w-full rounded-xl" />
             </div>
-            <div className="space-y-3 ml-auto w-52">
+            <div className="space-y-3 md:ml-auto w-full md:w-52">
               {[0, 1, 2, 3, 4, 5].map((i) => (
                 <Skeleton key={i} className="h-8 w-full rounded-lg" />
               ))}
@@ -228,9 +228,9 @@ function RouteSkeleton() {
           <Skeleton className="h-7 w-44" />
         </div>
         <SkeletonTabsRow count={3} />
-        <div className="card p-3 flex items-center justify-between">
+        <div className="card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <Skeleton className="h-4 w-36" />
-          <Skeleton className="h-8 w-56 rounded-lg" />
+          <Skeleton className="h-8 w-full sm:w-56 rounded-lg" />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <SkeletonCard />
@@ -262,9 +262,9 @@ function RouteSkeleton() {
           <Skeleton className="h-7 w-52" />
         </div>
         <SkeletonTabsRow count={2} />
-        <div className="card p-4 flex flex-col lg:flex-row items-center justify-between gap-3">
+        <div className="card p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
           <Skeleton className="h-9 w-full lg:w-96 rounded-lg" />
-          <Skeleton className="h-8 w-72 rounded-lg" />
+          <Skeleton className="h-8 w-full sm:w-72 rounded-lg" />
         </div>
         <div className="space-y-3">
           {[0, 1, 2, 3].map((i) => (
@@ -315,27 +315,29 @@ function RouteSkeleton() {
   // 9. Vistas tabulares estándar (/clientes, /instalaciones, /routers, /inventario, /planes, /configuracion, /usuarios, /logs, /respaldos-bd)
   return (
     <div role="status" aria-label="Cargando vista" className="space-y-5">
-      <div className="flex items-center justify-between border-b border-ink-200 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-200 pb-4">
         <Skeleton className="h-7 w-48" />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Skeleton className="h-9 w-28 rounded-lg" />
           <Skeleton className="h-9 w-36 rounded-lg" />
         </div>
       </div>
       <SkeletonTabsRow count={3} />
-      <div className="card p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div className="card p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <Skeleton className="h-9 w-full sm:w-80 rounded-lg" />
-        <Skeleton className="h-8 w-64 rounded-lg" />
+        <Skeleton className="h-8 w-full sm:w-64 rounded-lg" />
       </div>
       <div className="card overflow-hidden">
-        <table className="w-full text-left">
-          <tbody className="divide-y divide-ink-100 bg-white">
-            <SkeletonTableRows
-              rows={7}
-              columns={['title-badge', 'mono', 'mono-sm', 'text', 'price-right', 'badge', 'actions-3']}
-            />
-          </tbody>
-        </table>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <tbody className="divide-y divide-ink-100 bg-white">
+              <SkeletonTableRows
+                rows={7}
+                columns={['title-badge', 'mono', 'mono-sm', 'text', 'price-right', 'badge', 'actions-3']}
+              />
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

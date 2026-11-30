@@ -31,9 +31,9 @@ function TopologiaSkeleton() {
     <div
       role="status"
       aria-label="Cargando topología de red"
-      className="card p-4 sm:p-6 lg:p-8 space-y-6 animate-pulse"
+      className="card p-4 sm:p-6 lg:p-8 space-y-6"
     >
-      <div className="flex items-center justify-between border-b border-ink-100 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-100 pb-3">
         <div className="flex items-center gap-2.5">
           <Skeleton className="h-4 w-36" />
           <Skeleton className="h-3.5 w-24" />
@@ -41,28 +41,28 @@ function TopologiaSkeleton() {
         <Skeleton className="h-7 w-40 rounded-lg" />
       </div>
 
-      <div className="grid grid-cols-3 items-center gap-8 py-6 min-h-[380px]">
+      <div className="grid grid-cols-1 md:grid-cols-3 items-center gap-6 py-4 md:py-6 md:min-h-[380px]">
         <div className="space-y-3">
-          <Skeleton className="h-16 w-40 rounded-xl" />
-          <Skeleton className="h-16 w-40 rounded-xl" />
+          <Skeleton className="h-16 w-full sm:w-40 rounded-xl" />
+          <Skeleton className="h-16 w-full sm:w-40 rounded-xl" />
         </div>
-        <div className="space-y-4 mx-auto w-48">
+        <div className="space-y-4 mx-auto w-full md:w-48">
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
           <Skeleton className="h-16 w-full rounded-xl" />
         </div>
-        <div className="space-y-3 ml-auto w-52">
+        <div className="space-y-3 md:ml-auto w-full md:w-52">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <Skeleton key={i} className="h-8 w-full rounded-lg" />
           ))}
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-t border-ink-100 pt-4">
-        <div className="flex items-center gap-4">
-          <Skeleton className="h-3.5 w-24" />
-          <Skeleton className="h-3.5 w-24" />
-          <Skeleton className="h-3.5 w-24" />
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-3.5 w-20" />
         </div>
         <Skeleton className="h-8 w-36 rounded-lg" />
       </div>

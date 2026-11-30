@@ -11,7 +11,7 @@ import api from '../services/api';
 import {
   PageHeader,
   EmptyState,
-  AlertBanner,
+  ToastNotification,
   Skeleton,
 } from '../components/ui';
 
@@ -245,7 +245,7 @@ export default function Logs({ embedded = false }) {
         </div>
       )}
 
-      {error && <AlertBanner type="error" message={error} onClose={() => setError('')} />}
+      {error && <ToastNotification type="error" message={error} onClose={() => setError('')} />}
 
       {/* Barra de filtros estilo consola */}
       <div className="card p-3 sm:p-4">

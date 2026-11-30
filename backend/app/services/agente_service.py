@@ -202,6 +202,8 @@ async def _invocar_gemini(
     max_tokens: int,
     json_mode: bool = False,
     timeout: float = 8.0,
+    imagen_base64: Optional[str] = None,
+    mime_type: str = "image/jpeg",
 ) -> Optional[str]:
     cfg = obtener_configuracion()
     keys = obtener_gemini_api_keys()
@@ -216,9 +218,13 @@ async def _invocar_gemini(
     if json_mode:
         gen_cfg["responseMimeType"] = "application/json"
 
+    parts_usuario: list[dict] = [{"text": contenido}]
+    if imagen_base64:
+        parts_usuario.append({"inline_data": {"mime_type": mime_type, "data": imagen_base64}})
+
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"parts": [{"text": contenido}]}],
+        "contents": [{"parts": parts_usuario}],
         "generationConfig": gen_cfg,
     }
     modelos_unicos = _obtener_modelos_gemini(cfg)

@@ -8,7 +8,6 @@ import {
   Printer,
   CheckCircle2,
   User,
-  Zap,
   Loader2,
   X,
   XCircle,
@@ -27,7 +26,7 @@ import {
   SemaforoBadge,
   ClasificacionBadge,
   EmptyState,
-  AlertBanner,
+  ToastNotification,
   Badge,
   ConfirmModal,
   Skeleton,
@@ -259,24 +258,36 @@ export default function Cobranza() {
       });
 
       setUltimoPago(res.data);
-      cargarHistorial();
-      cargarHistorialCliente(clienteSeleccionado.id);
-      const listaAct = await recargarClientesCobranza();
-      const actualizado = listaAct.find((c) => c.id === clienteSeleccionado.id);
-      if (actualizado) setClienteSeleccionado(actualizado);
+      setLoading(false);
+
+      const clienteIdCobrado = clienteSeleccionado.id;
+      cargarHistorialCliente(clienteIdCobrado);
+      recargarClientesCobranza()
+        .then((listaAct) => {
+          const actualizado = (listaAct || []).find((c) => c.id === clienteIdCobrado);
+          if (actualizado) setClienteSeleccionado(actualizado);
+        })
+        .catch(() => {});
     } catch (err) {
-      setError(err.response?.data?.detail || 'Error al procesar la transacción.');
-    } finally {
+      const esTimeout = err.code === 'ECONNABORTED';
+      setError(
+        esTimeout
+          ? 'La conexión tardó demasiado en responder. Verifica en el historial si el pago se registró.'
+          : err.response?.data?.detail || 'Error al procesar la transacción.'
+      );
       setLoading(false);
     }
   };
 
   const imprimirReciboDirecto = async (pagoId, copias = 1) => {
     setImprimiendoRecibo(true);
-    const ok = await imprimirReciboPago(pagoId, copias);
-    setImprimiendoRecibo(false);
-    if (!ok) {
-      setError('No se pudo enviar la orden directa de impresión.');
+    try {
+      const ok = await imprimirReciboPago(pagoId, copias);
+      if (!ok) {
+        setError('No se pudo enviar la orden directa de impresión.');
+      }
+    } finally {
+      setImprimiendoRecibo(false);
     }
   };
 
@@ -499,21 +510,16 @@ export default function Cobranza() {
                 <h3 className="text-sm font-semibold text-ink-900">Registrar Pago de Servicio</h3>
               </div>
 
-              {error && <AlertBanner type="error" message={error} className="mb-4" />}
+              {error && (
+                <ToastNotification type="error" message={error} onClose={() => setError('')} />
+              )}
               {mensajePromesa && (
-                <div className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-xs mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Zap className="h-4 w-4 text-amber-600 shrink-0" />
-                    <span>{mensajePromesa}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMensajePromesa('')}
-                    className="text-amber-700 hover:text-amber-900 text-xs font-bold p-1 cursor-pointer"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <ToastNotification
+                  type="success"
+                  title="Prórroga concedida"
+                  message={mensajePromesa}
+                  onClose={() => setMensajePromesa('')}
+                />
               )}
 
               {!clienteSeleccionado ? (
@@ -831,7 +837,7 @@ export default function Cobranza() {
 
       {tabActiva === 'historial' && (
         <div className="card p-5 space-y-4">
-          {error && <AlertBanner type="error" message={error} onDismiss={() => setError('')} />}
+          {error && <ToastNotification type="error" message={error} onClose={() => setError('')} />}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-ink-100 pb-3">
             <div className="relative flex-1 w-full sm:max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-ink-400" />

@@ -70,138 +70,627 @@ export async function imprimirValeMaterial(valeId) {
   }
 }
 
-/**
- * Genera e imprime la hoja de entrega y orden de servicio de instalación.
- */
-export function imprimirHojaServicio(orden) {
-  if (!orden) return;
+const MESES_ES = [
+  'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+  'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
+];
 
-  const fechaStr = orden.fecha_orden
-    ? new Date(orden.fecha_orden).toLocaleDateString('es-MX', {
+function detectarVarianteOrden(orden) {
+  if (!orden) return 'general';
+  const tec = String(orden.tecnologia_plan || '').toLowerCase();
+  const textos = [
+    orden.concepto || '',
+    orden.observaciones || '',
+    ...(orden.detalles || []).map((d) => `${d.descripcion || ''} ${d.notas || ''}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  if (
+    tec.includes('fibra') ||
+    /fibra|modem|módem|ont|onu|drop|tensor|conector verde|conector azul/.test(textos)
+  ) {
+    return 'fibra';
+  }
+  if (
+    orden.tipo === 'instalacion' ||
+    tec.includes('inalambric') ||
+    /antena|lite\s?beam|router|utp/.test(textos)
+  ) {
+    return 'inalambrico';
+  }
+  return 'general';
+}
+
+function extraerEquiposOrden(orden) {
+  const detalles = orden?.detalles || [];
+  const buscar = (regex) =>
+    detalles.find((d) => regex.test(`${d.descripcion || ''} ${d.notas || ''}`.toLowerCase()));
+
+  const antena = buscar(/antena|lite\s?beam|ubiquiti|mimosa|mikrotik|cpe|powerbeam|nanobeam/);
+  const router = buscar(/router|tp[\s_-]?link|mercusys|tenda|wifi/);
+  const cableUtp = buscar(/utp|cable(?!.*drop)/);
+  const conectoresUtp = buscar(/rj45|conector(?!.*fibra)(?!.*verde)(?!.*azul)/);
+
+  const modemFibra = buscar(/modem|módem|ont|onu|fibra.*equipo|huawei|zte|vsold/);
+  const conectorVerde = buscar(/conector.*verde|apc|sc\/apc/);
+  const conectorAzul = buscar(/conector.*azul|upc|sc\/upc/);
+  const tensores = buscar(/tensor/);
+  const cableDrop = buscar(/drop/);
+
+  const usados = new Set(
+    [
+      antena,
+      router,
+      cableUtp,
+      conectoresUtp,
+      modemFibra,
+      conectorVerde,
+      conectorAzul,
+      tensores,
+      cableDrop,
+    ].filter(Boolean)
+  );
+  const extras = detalles
+    .filter((d) => !usados.has(d))
+    .map((d) => {
+      const cant = parseFloat(d.cantidad || 1);
+      return `${Number.isInteger(cant) ? cant : cant.toFixed(1)} ${d.descripcion}`;
+    });
+
+  return {
+    antena,
+    router,
+    cableUtp,
+    conectoresUtp,
+    modemFibra,
+    conectorVerde,
+    conectorAzul,
+    tensores,
+    cableDrop,
+    extras,
+  };
+}
+
+function formatearNumeroCantidad(val) {
+  if (val === null || val === undefined || val === '') return '';
+  const n = parseFloat(val);
+  if (Number.isNaN(n) || n <= 0) return '';
+  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+}
+
+function construirBloqueObservaciones(variante, orden) {
+  const esBlanco = !orden;
+  const eq = extraerEquiposOrden(orden);
+  const mesesTxt = orden?.meses_incluidos ? String(orden.meses_incluidos).trim() : '';
+  const extraParts = [...eq.extras];
+  if (orden?.observaciones) extraParts.push(orden.observaciones);
+  const extraTxt = extraParts.join(' · ');
+
+  if (variante === 'inalambrico') {
+    const serieAntena = eq.antena?.numero_serie || '';
+    const modeloAntena = eq.antena ? eq.antena.descripcion : '';
+    const modeloRouter = eq.router ? eq.router.descripcion : '';
+    const cantUtp = formatearNumeroCantidad(eq.cableUtp?.cantidad);
+    const cantConectores = formatearNumeroCantidad(eq.conectoresUtp?.cantidad);
+    const instalado = !esBlanco;
+
+    return `
+      <div class="obs-lines">
+        <div class="obs-row">
+          <span><strong>1</strong> ANTENA LITE BEAM <span class="fill-line fill-md">${escapeHtml(modeloAntena)}</span></span>
+          <span>SERIE: <span class="fill-line fill-md mono">${escapeHtml(serieAntena)}</span></span>
+        </div>
+        <div class="obs-row">
+          <span><strong>1</strong> ROUTER TP_LINK <span class="fill-line fill-lg">${escapeHtml(modeloRouter)}</span></span>
+        </div>
+        <div class="obs-row obs-row-tight">
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantUtp)}</span> METROS DE CABLE UTP</span>
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantConectores)}</span> CONECTORES</span>
+          <span><span class="fill-line fill-xs mono">${escapeHtml(mesesTxt)}</span> MES DE INTERNET <span class="obs-note">(comienza a partir de su fecha de instalación al próximo mes)</span></span>
+        </div>
+        <div class="obs-row">
+          <span class="check-row"><span class="check-box">${instalado ? '✓' : ''}</span> INSTALACIÓN Y CONFIGURACIÓN</span>
+        </div>
+        <div class="obs-row">
+          <span>EXTRA: <span class="fill-line fill-xl">${escapeHtml(extraTxt)}</span></span>
+        </div>
+      </div>
+    `;
+  }
+
+  if (variante === 'fibra') {
+    const modeloModem = eq.modemFibra ? eq.modemFibra.descripcion : '';
+    const cantModem = formatearNumeroCantidad(eq.modemFibra?.cantidad);
+    const macModem = eq.modemFibra?.numero_serie || eq.modemFibra?.notas || '';
+    const cantVerde = formatearNumeroCantidad(eq.conectorVerde?.cantidad);
+    const cantAzul = formatearNumeroCantidad(eq.conectorAzul?.cantidad);
+    const cantTensores = formatearNumeroCantidad(eq.tensores?.cantidad);
+    const cantDrop = formatearNumeroCantidad(eq.cableDrop?.cantidad);
+    const instalado = !esBlanco;
+
+    return `
+      <div class="obs-lines">
+        <div class="obs-row obs-grid-2">
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantModem)}</span> MODEM PARA FIBRA <span class="fill-line fill-sm">${escapeHtml(modeloModem)}</span></span>
+          <span>MAC: <span class="fill-line fill-md mono">${escapeHtml(macModem)}</span></span>
+        </div>
+        <div class="obs-row obs-grid-2">
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantVerde)}</span> CONECTOR VERDE PARA FIBRA</span>
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantAzul)}</span> CONECTOR AZUL PARA FIBRA</span>
+        </div>
+        <div class="obs-row obs-grid-2">
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantTensores)}</span> TENSORES</span>
+          <span><span class="fill-line fill-xs mono">${escapeHtml(cantDrop)}</span> METROS DE CABLE DROP</span>
+        </div>
+        <div class="obs-row">
+          <span><span class="fill-line fill-xs mono">${escapeHtml(mesesTxt)}</span> MES DE INTERNET <span class="obs-note">(comienza a partir de su fecha de instalación al próximo mes)</span></span>
+        </div>
+        <div class="obs-row obs-grid-2">
+          <span class="check-row"><span class="check-box">${instalado ? '✓' : ''}</span> INSTALACIÓN Y CONFIGURACIÓN</span>
+          <span>EXTRA: <span class="fill-line fill-md">${escapeHtml(extraTxt)}</span></span>
+        </div>
+      </div>
+    `;
+  }
+
+  // Variante General (Foto 1: orden abierta de servicio / mantenimiento)
+  const lineasGeneral = [];
+  if (orden?.observaciones) lineasGeneral.push(orden.observaciones);
+  if ((orden?.detalles || []).length > 0) {
+    lineasGeneral.push(
+      (orden.detalles || [])
+        .map((d) => {
+          const cant = formatearNumeroCantidad(d.cantidad);
+          const serie = d.numero_serie ? ` (Serie: ${d.numero_serie})` : '';
+          return `${cant ? `${cant} × ` : ''}${d.descripcion}${serie}`;
+        })
+        .join(' · ')
+    );
+  }
+  return `
+    <div class="obs-general">
+      ${lineasGeneral.length > 0 ? escapeHtml(lineasGeneral.join('\n')) : ''}
+    </div>
+  `;
+}
+
+function construirCopiaOrdenHtml(orden, variante, logoUrl) {
+  const folio = orden?.folio || '';
+  const nombreCliente = orden?.nombre_cliente || '';
+  const domicilio = orden?.direccion_cliente || '';
+  const concepto = orden?.concepto || '';
+  const telefono = orden?.telefono_cliente || '';
+  const planPrecio =
+    orden?.precio_plan !== null && orden?.precio_plan !== undefined
+      ? parseFloat(orden.precio_plan).toFixed(2)
+      : '';
+  const planTexto = orden?.nombre_plan
+    ? planPrecio
+      ? `${planPrecio} (${orden.nombre_plan})`
+      : orden.nombre_plan
+    : planPrecio;
+
+  const diaPago = orden?.dia_pago ? String(orden.dia_pago) : '';
+
+  let proxDia = '';
+  let proxMes = '';
+  let proxAnio = '';
+  const fechaBaseStr = orden?.fecha_vencimiento || null;
+  if (fechaBaseStr) {
+    const d = new Date(`${String(fechaBaseStr).slice(0, 10)}T00:00:00`);
+    if (!Number.isNaN(d.getTime())) {
+      proxDia = String(d.getDate()).padStart(2, '0');
+      proxMes = MESES_ES[d.getMonth()] || '';
+      proxAnio = String(d.getFullYear());
+    }
+  }
+
+  const costoNum = orden ? parseFloat(orden.costo_total || orden.costo_mano_obra || 0) : 0;
+  const costoStr = orden && costoNum > 0 ? costoNum.toFixed(2) : '';
+
+  const fechaEntrega = orden?.fecha_entrega || orden?.fecha_programada || orden?.fecha_orden || '';
+  const fechaEntregaStr = fechaEntrega
+    ? new Date(`${String(fechaEntrega).slice(0, 10)}T00:00:00`).toLocaleDateString('es-MX', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
       })
-    : new Date().toLocaleDateString('es-MX');
+    : '';
 
-  const renglonesMateriales = (orden.detalles || [])
-    .map(
-      (d) => `
-      <tr>
-        <td style="padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${escapeHtml(d.descripcion)}</td>
-        <td style="padding: 5px 8px; border-bottom: 1px solid #e2e8f0; text-align: center; font-variant-numeric: tabular-nums;">${parseFloat(d.cantidad || 0)}</td>
-        <td style="padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-family: 'JetBrains Mono', monospace; font-size: 10px;">${escapeHtml(d.numero_serie || '—')}</td>
-        <td style="padding: 5px 8px; border-bottom: 1px solid #e2e8f0; font-family: 'JetBrains Mono', monospace; font-size: 10px;">${escapeHtml(d.notas || '—')}</td>
-      </tr>
-    `
-    )
-    .join('');
+  const bloqueObs = construirBloqueObservaciones(variante, orden);
+
+  return `
+    <section class="orden-copy">
+      <div class="orden-header">
+        <div class="logo-wrap">
+          <img src="${logoUrl}" alt="TSEE" />
+        </div>
+        <div class="empresa-info">
+          <div class="empresa-nombre">TECNO SERVICE EBEN-EZER</div>
+          <div class="empresa-dir">Insurgentes 2 Prim sección</div>
+          <div class="empresa-dir">
+            Villa Tejúpam de la Unión. Tel:
+            <span class="tel-rojo">9531281949</span> y <span class="tel-rojo">9512871670</span>
+          </div>
+        </div>
+        <div class="titulo-box">ORDEN DE SERVICIO</div>
+      </div>
+
+      <div class="box box-datos">
+        <div class="datos-izq">
+          <div class="campo-linea">
+            <span class="campo-label">Nombre del cliente:</span>
+            <span class="campo-val">${escapeHtml(nombreCliente)}</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Domicilio:</span>
+            <span class="campo-val">${escapeHtml(domicilio)}</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Concepto y Observaciones:</span>
+            <span class="campo-val">${escapeHtml(concepto)}</span>
+          </div>
+        </div>
+        <div class="datos-der">
+          <div class="campo-linea">
+            <span class="campo-label">Folio:</span>
+            <span class="campo-val mono bold">${escapeHtml(folio)}</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Tel:</span>
+            <span class="campo-val mono">${escapeHtml(telefono)}</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Plan $</span>
+            <span class="campo-val mono">${escapeHtml(planTexto)}</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Fecha de pago:</span>
+            <span class="fill-line fill-xs mono">${escapeHtml(diaPago)}</span>
+            <span class="campo-suffix">de cada mes</span>
+          </div>
+          <div class="campo-linea">
+            <span class="campo-label">Próximo pago:</span>
+            <span>El</span>
+            <span class="fill-line fill-xxs mono">${escapeHtml(proxDia)}</span>
+            <span>de</span>
+            <span class="fill-line fill-sm">${escapeHtml(proxMes)}</span>
+            <span>del</span>
+            <span class="fill-line fill-xs mono">${escapeHtml(proxAnio || '202')}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="box box-obs">
+        <div class="obs-izq">
+          <div class="campo-label">Observaciones de servicio:</div>
+          <div class="costo-linea">
+            <span class="campo-label">Costo: $</span>
+            <span class="campo-val mono bold">${escapeHtml(costoStr)}</span>
+          </div>
+        </div>
+        <div class="obs-der">
+          ${bloqueObs}
+        </div>
+      </div>
+
+      <div class="firmas-row firmas-top">
+        <div class="firma-col">
+          <div class="firma-linea">${escapeHtml(nombreCliente)}</div>
+          <div class="firma-label">Nombre y firma del cliente</div>
+        </div>
+        <div class="firma-col">
+          <div class="firma-linea">${escapeHtml(orden?.nombre_tecnico || '')}</div>
+          <div class="firma-label">Nombre y firma de recibido</div>
+        </div>
+      </div>
+
+      <p class="clausula">
+        El cliente queda enterado en las condiciones que entrega el equipo, aceptando los términos y condiciones de la empresa, la cual no se hace responsable después de los 30 días por cualquier aclaración o reclamo de su equipo.
+      </p>
+
+      <div class="firmas-row firmas-bottom">
+        <div class="firma-col">
+          <div class="firma-linea"></div>
+          <div class="firma-label">Nombre y firma del cliente</div>
+          <div class="firma-sub">Entrega del equipo</div>
+        </div>
+        <div class="firma-col">
+          <div class="firma-linea mono">${escapeHtml(fechaEntregaStr)}</div>
+          <div class="firma-label">Fecha de entrega</div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+/**
+ * Genera e imprime la Orden de Servicio oficial de TSEE (2 copias media carta por hoja Carta).
+ * Soporta variantes: 'general' | 'inalambrico' | 'fibra' (se detecta automáticamente si no se indica).
+ */
+export function imprimirHojaServicio(orden, opciones = {}) {
+  const variante = opciones.variante || detectarVarianteOrden(orden);
+  const logoUrl = `${window.location.origin}/logo-tsee.png`;
+  const titulo = orden?.folio
+    ? `Orden de Servicio - ${orden.folio}`
+    : `Orden de Servicio (${variante})`;
+
+  const copia = construirCopiaOrdenHtml(orden, variante, logoUrl);
 
   const html = `<!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <title>Hoja de Servicio - ${escapeHtml(orden.folio)}</title>
+  <title>${escapeHtml(titulo)}</title>
   <style>
-    @page { size: letter portrait; margin: 10mm 14mm; }
+    @page {
+      size: letter portrait;
+      margin: 7mm 10mm;
+    }
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: Arial, Helvetica, sans-serif;
     }
-    body { background: #ffffff; color: #0f172a; font-size: 11px; line-height: 1.4; }
-    .sheet { width: 100%; max-width: 190mm; margin: 0 auto; border: 1.5px solid #0f172a; border-radius: 4px; padding: 7mm 8mm; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 6px; margin-bottom: 8px; }
-    .company-title { font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px; }
-    .company-sub { font-size: 9px; color: #475569; line-height: 1.3; }
-    .folio-box { text-align: right; }
-    .folio-number { font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 800; color: #0f172a; }
-    .folio-date { font-size: 9.5px; color: #475569; }
-    .section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; background: #f1f5f9; color: #0f172a; padding: 3px 6px; border-left: 3px solid #0f172a; margin: 8px 0 5px 0; letter-spacing: 0.3px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 10.5px; }
-    .info-row { display: flex; gap: 4px; margin-bottom: 2.5px; }
-    .info-label { font-weight: 700; color: #334155; min-width: 95px; }
-    .table-equipos { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10px; }
-    .table-equipos th { background: #f8fafc; border-top: 1px solid #0f172a; border-bottom: 1.5px solid #0f172a; padding: 4px 8px; text-align: left; font-weight: 700; color: #0f172a; }
-    .terms-box { border: 1px solid #cbd5e1; border-radius: 3px; background: #f8fafc; padding: 5px 8px; margin-top: 8px; font-size: 8.5px; color: #475569; line-height: 1.3; }
-    .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 28px; text-align: center; }
-    .sign-line { border-top: 1.5px solid #0f172a; padding-top: 4px; font-size: 10px; font-weight: 700; color: #0f172a; }
-    .sign-sub { font-size: 8.5px; color: #64748b; }
+    html, body {
+      background: #ffffff;
+      color: #111827;
+      font-size: 9.5px;
+      line-height: 1.3;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .page-sheet {
+      width: 100%;
+      max-width: 196mm;
+      margin: 0 auto;
+    }
+    .orden-copy {
+      height: 127mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2mm 0;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .cut-divider {
+      border: 0;
+      border-top: 1px dashed #cbd5e1;
+      margin: 3.5mm 0;
+    }
+    .orden-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 4px;
+    }
+    .logo-wrap {
+      width: 105px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      flex-shrink: 0;
+    }
+    .logo-wrap img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .empresa-info {
+      flex: 1;
+      text-align: center;
+    }
+    .empresa-nombre {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      color: #111827;
+    }
+    .empresa-dir {
+      font-size: 9px;
+      color: #1f2937;
+      margin-top: 1px;
+    }
+    .tel-rojo {
+      color: #b91c1c;
+      font-weight: 700;
+    }
+    .titulo-box {
+      border: 1px solid #111827;
+      padding: 6px 10px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .box {
+      border: 1px solid #111827;
+      padding: 5px 8px;
+    }
+    .box-datos {
+      display: grid;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 10px;
+      min-height: 25mm;
+    }
+    .datos-izq, .datos-der {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 3px;
+    }
+    .campo-linea {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      font-size: 9px;
+    }
+    .campo-label {
+      font-weight: 600;
+      color: #111827;
+      white-space: nowrap;
+    }
+    .campo-val {
+      color: #111827;
+      word-break: break-word;
+    }
+    .campo-suffix {
+      white-space: nowrap;
+    }
+    .mono {
+      font-family: Consolas, "Courier New", monospace;
+    }
+    .bold {
+      font-weight: 700;
+    }
+    .fill-line {
+      display: inline-block;
+      border-bottom: 1px solid #374151;
+      text-align: center;
+      min-height: 11px;
+      padding: 0 3px;
+      line-height: 1.1;
+    }
+    .fill-xxs { min-width: 18px; }
+    .fill-xs { min-width: 26px; }
+    .fill-sm { min-width: 56px; }
+    .fill-md { min-width: 82px; }
+    .fill-lg { min-width: 140px; }
+    .fill-xl { min-width: 220px; }
+    .box-obs {
+      display: grid;
+      grid-template-columns: 36mm 1fr;
+      gap: 8px;
+      min-height: 29mm;
+      margin-top: 4px;
+    }
+    .obs-izq {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding-right: 4px;
+    }
+    .costo-linea {
+      font-size: 10.5px;
+      padding-bottom: 4px;
+    }
+    .obs-der {
+      font-size: 8.3px;
+      line-height: 1.45;
+    }
+    .obs-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .obs-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .obs-row-tight {
+      gap: 6px;
+    }
+    .obs-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .obs-note {
+      font-size: 7.5px;
+      color: #374151;
+    }
+    .obs-general {
+      white-space: pre-line;
+      font-size: 9px;
+      color: #111827;
+      min-height: 24mm;
+    }
+    .check-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-weight: 600;
+    }
+    .check-box {
+      display: inline-grid;
+      place-items: center;
+      width: 12px;
+      height: 12px;
+      border: 1px solid #b91c1c;
+      font-size: 9px;
+      font-weight: 700;
+      color: #111827;
+      line-height: 1;
+    }
+    .firmas-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 36px;
+      padding: 0 18px;
+      text-align: center;
+    }
+    .firmas-top {
+      margin-top: 10px;
+    }
+    .firmas-bottom {
+      margin-top: 8px;
+    }
+    .firma-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .firma-linea {
+      width: 100%;
+      min-height: 13px;
+      border-bottom: 1px solid #111827;
+      font-size: 8.5px;
+      color: #1f2937;
+      padding-bottom: 1px;
+    }
+    .firma-label {
+      font-size: 8.5px;
+      color: #111827;
+      margin-top: 2px;
+    }
+    .firma-sub {
+      font-size: 8px;
+      color: #374151;
+    }
+    .clausula {
+      font-size: 8px;
+      color: #1f2937;
+      line-height: 1.3;
+      margin: 4px 0 2px 0;
+    }
   </style>
 </head>
 <body>
-  <div class="sheet">
-    <div class="header">
-      <div>
-        <div class="company-title">TECNO SERVICE EBEN-EZER</div>
-        <div class="company-sub">Comprobante y Hoja de Entrega de Servicio de Internet</div>
-        <div class="company-sub">Av. Insurgentes s/n &middot; Tel: 953 128 1949 &middot; San Pedro y San Pablo Teposcolula, Oaxaca</div>
-      </div>
-      <div class="folio-box">
-        <div class="folio-number">${escapeHtml(orden.folio)}</div>
-        <div class="folio-date">Fecha: ${escapeHtml(fechaStr)}</div>
-      </div>
-    </div>
-
-    <div class="section-title">Datos del Cliente</div>
-    <div class="grid-2">
-      <div>
-        <div class="info-row"><span class="info-label">Cliente:</span> <span><strong>${escapeHtml(orden.nombre_cliente || 'Cliente')}</strong></span></div>
-        <div class="info-row"><span class="info-label">Teléfono:</span> <span>${escapeHtml(orden.telefono_cliente || '—')}</span></div>
-      </div>
-      <div>
-        <div class="info-row"><span class="info-label">Dirección:</span> <span>${escapeHtml(orden.direccion_cliente || '—')}</span></div>
-        <div class="info-row"><span class="info-label">Plan IFT:</span> <span>${escapeHtml(orden.nombre_plan || 'Servicio de Internet')}</span></div>
-      </div>
-    </div>
-
-    <div class="section-title">Parámetros de Red y Conectividad</div>
-    <div class="grid-2">
-      <div>
-        <div class="info-row"><span class="info-label">IP Asignada:</span> <span style="font-family: 'JetBrains Mono', monospace; font-weight: 700;">${escapeHtml(orden.ip_cliente || 'Asignación Dinámica')}</span></div>
-        <div class="info-row"><span class="info-label">Tipo Conexión:</span> <span>Control por Simple Queue / MikroTik</span></div>
-      </div>
-      <div>
-        <div class="info-row"><span class="info-label">Técnico:</span> <span>${escapeHtml(orden.nombre_tecnico || 'Técnico de Campo')}</span></div>
-        <div class="info-row"><span class="info-label">Mano de Obra:</span> <span>$${parseFloat(orden.costo_mano_obra || 0).toFixed(2)} MXN</span></div>
-      </div>
-    </div>
-
-    <div class="section-title">Equipos y Materiales Instalados</div>
-    <table class="table-equipos">
-      <thead>
-        <tr>
-          <th>EQUIPO / MATERIAL</th>
-          <th style="width: 50px; text-align: center;">CANT.</th>
-          <th style="width: 140px;">NÚMERO DE SERIE</th>
-          <th style="width: 140px;">DIRECCIÓN MAC / NOTAS</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${renglonesMateriales || '<tr><td colspan="4" style="padding: 6px; text-align: center; color: #64748b;">No se especificaron detalles de material.</td></tr>'}
-      </tbody>
-    </table>
-
-    <div class="terms-box">
-      <strong>TÉRMINOS Y ENTREGA:</strong> Los equipos activos detallados en esta orden han sido instalados y probados en óptimas condiciones operativas. El cliente reconoce recibir el servicio funcionando a entera conformidad y se compromete a la custodia y cuidado de los equipos asignados en comodato.
-    </div>
-
-    <div class="signatures">
-      <div>
-        <div class="sign-line">${escapeHtml(orden.nombre_tecnico || 'Técnico Instalador')}</div>
-        <div class="sign-sub">Técnico Responsable TSEE</div>
-      </div>
-      <div>
-        <div class="sign-line">${escapeHtml(orden.nombre_cliente || 'Firma del Cliente')}</div>
-        <div class="sign-sub">Firma de Conformidad del Cliente</div>
-      </div>
-    </div>
+  <div class="page-sheet">
+    ${copia}
+    <hr class="cut-divider" />
+    ${copia}
   </div>
 </body>
 </html>`;
 
-  imprimirHtmlEnIframe(html, 'iframe-hoja-servicio', 150);
+  imprimirHtmlEnIframe(html, 'iframe-hoja-servicio', 220);
+}
+
+/**
+ * Imprime un formato oficial de Orden de Servicio en blanco (2 copias por hoja Carta)
+ * para llenado manual en campo: 'general' | 'inalambrico' | 'fibra'.
+ */
+export function imprimirFormatoOrdenBlanco(variante = 'general') {
+  imprimirHojaServicio(null, { variante });
 }
 
 

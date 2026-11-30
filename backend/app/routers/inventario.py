@@ -1,3 +1,5 @@
+import base64
+import json
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import List, Optional
@@ -8,7 +10,7 @@ from sqlalchemy import select, or_, func, case, text
 from sqlalchemy.orm import selectinload
 from app.database import get_db
 from app.models.inventario import (
-    Producto, PrecioProducto, MovimientoInventario, CategoriaProdEnum, TipoMovEnum,
+    Producto, PrecioProducto, MovimientoInventario, CategoriaProdEnum, UnidadMedEnum, TipoMovEnum,
     ValeSalidaCampo, DetalleValeSalida, EstadoValeEnum, StockTecnico,
 )
 from app.models.usuarios import Usuario, LogAuditoria
@@ -16,10 +18,14 @@ from app.schemas.inventario import (
     ProductoRead, ProductoCreate, ProductoUpdate, MovimientoCreate, MovimientoRead,
     ValeSalidaCreate, ValeSalidaRead, DetalleValeRead, ValeLiquidarRequest,
     StockTecnicoItemRead, TraspasoTecnicoRequest, DevolucionTecnicoRequest,
+    AnalizarFotoProductoRequest, AnalizarFotoProductoResponse,
 )
 from app.core.dependencies import CurrentUser, CurrentAdmin, RolIdEnum
+from app.core.ratelimit import rate_limit
+from app.services.agente_service import _invocar_gemini
 from app.services.inventario_service import registrar_movimiento_almacen
 from app.services.pdf_service import generar_html_vale_salida
+from app.services.whatsapp_service import obtener_gemini_api_keys
 
 router = APIRouter(prefix="/inventario", tags=["Inventario"])
 
@@ -131,6 +137,96 @@ async def listar_productos(
 
     res = await db.execute(query.limit(limite).offset(offset))
     return [_serializar_producto(p) for p in res.scalars().all()]
+
+
+@router.post("/analizar-foto", response_model=AnalizarFotoProductoResponse)
+async def analizar_foto_producto(
+    data: AnalizarFotoProductoRequest,
+    current_user: CurrentAdmin,
+    _rl: None = Depends(rate_limit(15, 60, "analizar_foto_prod")),
+) -> AnalizarFotoProductoResponse:
+    if not obtener_gemini_api_keys():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Configura primero una API Key de Gemini en Configuración / Agente para analizar fotos.",
+        )
+
+    b64_raw = data.imagen_base64.strip()
+    if "," in b64_raw and b64_raw.lower().startswith("data:"):
+        b64_raw = b64_raw.split(",", 1)[1].strip()
+    try:
+        decodificada = base64.b64decode(b64_raw, validate=True)
+    except Exception:
+        raise HTTPException(status_code=400, detail="La imagen enviada no es un base64 válido.")
+    if len(decodificada) > 4 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="La imagen excede el tamaño máximo permitido (4 MB).")
+
+    mime = "image/jpeg" if data.mime_type == "image/jpg" else data.mime_type
+    instruccion = (
+        "Eres un asistente de captura de inventario para un proveedor de internet (ISP) y tienda de tecnología.\n"
+        "Analiza la foto de la caja, etiqueta o producto y devuelve ÚNICAMENTE un objeto JSON válido con estas claves:\n"
+        "{\n"
+        '  "nombre": "Nombre comercial corto y claro del producto (máx 120 chars)",\n'
+        '  "marca": "Marca o fabricante, o null si no se distingue",\n'
+        '  "modelo": "Modelo técnico o SKU (ej. LBE-5AC-Gen2, Archer C20, RB750Gr3), o null",\n'
+        '  "codigo_barras": "Número de código de barras EAN/UPC/EAN13 visible en la etiqueta, o null",\n'
+        '  "categoria": "antena | router | switch | cable | conector | fuente | accesorio | papeleria | computo | otro",\n'
+        '  "unidad_medida": "pieza | metro | rollo | caja",\n'
+        '  "es_serializable": true o false (true para antenas, routers, switches, equipos de cómputo con número de serie),\n'
+        '  "descripcion": "Descripción técnica breve en español (máx 200 chars), o null"\n'
+        "}\n"
+        "No inventes datos que no sean visibles o deducibles con certeza; usa null cuando no aplique."
+    )
+
+    raw = await _invocar_gemini(
+        instruccion,
+        "Extrae los datos del producto visibles en esta fotografía.",
+        temperature=0.1,
+        max_tokens=450,
+        json_mode=True,
+        timeout=18.0,
+        imagen_base64=b64_raw,
+        mime_type=mime,
+    )
+    if not raw:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="No se pudo analizar la foto con Gemini. Verifica la conexión o tu API Key.",
+        )
+
+    try:
+        parsed = json.loads(raw)
+        if not isinstance(parsed, dict):
+            raise ValueError("JSON no es un objeto")
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="No se pudieron interpretar los datos devueltos al analizar la foto.",
+        )
+
+    def _txt(clave: str, max_len: int) -> Optional[str]:
+        val = parsed.get(clave)
+        if not val:
+            return None
+        limpio = str(val).strip()
+        return limpio[:max_len] if limpio else None
+
+    cat_raw = str(parsed.get("categoria") or "").strip().lower()
+    cat_val = next((c for c in CategoriaProdEnum if c.value == cat_raw), None)
+    uni_raw = str(parsed.get("unidad_medida") or "").strip().lower()
+    uni_val = next((u for u in UnidadMedEnum if u.value == uni_raw), None)
+    ser_raw = parsed.get("es_serializable")
+
+    return AnalizarFotoProductoResponse(
+        nombre=_txt("nombre", 150),
+        marca=_txt("marca", 100),
+        modelo=_txt("modelo", 100),
+        codigo_barras=_txt("codigo_barras", 100),
+        categoria=cat_val,
+        unidad_medida=uni_val,
+        es_serializable=bool(ser_raw) if isinstance(ser_raw, bool) else None,
+        descripcion=_txt("descripcion", 400),
+    )
 
 
 @router.post("/productos", response_model=ProductoRead, status_code=status.HTTP_201_CREATED)

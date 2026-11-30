@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Wrench, Search, Plus, Printer, Truck } from 'lucide-react';
+import { Wrench, Search, Plus, Printer, Truck, ChevronDown } from 'lucide-react';
 import api from '../services/api';
 import {
   PageHeader,
@@ -12,7 +12,7 @@ import {
   ToastNotification,
 } from '../components/ui';
 import ModalNuevaInstalacion from '../components/instalaciones/ModalNuevaInstalacion';
-import { imprimirHojaServicio } from '../utils/impresion';
+import { imprimirHojaServicio, imprimirFormatoOrdenBlanco } from '../utils/impresion';
 
 export default function Instalaciones({ embedded = false }) {
   const location = useLocation();
@@ -32,6 +32,18 @@ export default function Instalaciones({ embedded = false }) {
   const [origenPreseleccionado, setOrigenPreseleccionado] = useState('auto');
   const [exitoMensaje, setExitoMensaje] = useState('');
   const [cargando, setCargando] = useState(true);
+  const [menuFormatosAbierto, setMenuFormatosAbierto] = useState(false);
+  const refMenuFormatos = useRef(null);
+
+  useEffect(() => {
+    const cerrarSiFuera = (e) => {
+      if (refMenuFormatos.current && !refMenuFormatos.current.contains(e.target)) {
+        setMenuFormatosAbierto(false);
+      }
+    };
+    document.addEventListener('mousedown', cerrarSiFuera);
+    return () => document.removeEventListener('mousedown', cerrarSiFuera);
+  }, []);
 
   const cargarDatos = async () => {
     setCargando(true);
@@ -105,6 +117,42 @@ export default function Instalaciones({ embedded = false }) {
 
   const accionesHeader = (
     <div className="flex flex-wrap items-center gap-3">
+      <div ref={refMenuFormatos} className="relative">
+        <button
+          type="button"
+          onClick={() => setMenuFormatosAbierto((prev) => !prev)}
+          className="btn btn-secondary text-xs inline-flex items-center gap-1.5 cursor-pointer"
+          title="Imprimir formatos de Orden de Servicio en blanco (2 por hoja Carta)"
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span>Formatos en blanco</span>
+          <ChevronDown className="w-3.5 h-3.5 text-ink-400" />
+        </button>
+
+        {menuFormatosAbierto && (
+          <div className="absolute right-0 top-full mt-1.5 w-60 rounded-xl border border-ink-200 bg-white shadow-lg py-1 z-30 animate-scale-in">
+            {[
+              { id: 'general', label: 'Orden de servicio general' },
+              { id: 'inalambrico', label: 'Instalación inalámbrica (Antena)' },
+              { id: 'fibra', label: 'Instalación de fibra óptica' },
+            ].map((op) => (
+              <button
+                key={op.id}
+                type="button"
+                onClick={() => {
+                  setMenuFormatosAbierto(false);
+                  imprimirFormatoOrdenBlanco(op.id);
+                }}
+                className="w-full text-left px-3.5 py-2 text-xs text-ink-700 hover:bg-ink-50 hover:text-ink-900 flex items-center gap-2 cursor-pointer"
+              >
+                <Printer className="w-3.5 h-3.5 text-ink-400 shrink-0" />
+                <span>{op.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <Link
         to="/inventario"
         state={{ tab: 'tecnicos' }}
