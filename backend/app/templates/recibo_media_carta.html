@@ -7,7 +7,12 @@
   <style>
     @page {
       size: letter landscape;
-      margin: 8mm 12mm;
+      margin: 0;
+    }
+    @media print {
+      body {
+        padding: 10mm 12mm;
+      }
     }
     * {
       box-sizing: border-box;

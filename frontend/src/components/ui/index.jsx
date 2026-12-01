@@ -45,6 +45,15 @@ export function PageTabs({ tabs = [], activeTab, onTabChange, className = '' }) 
           >
             {Icon && <Icon className="w-3.5 h-3.5 shrink-0" />}
             <span>{tab.label}</span>
+            {tab.badge != null && (
+              <span
+                className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular ${
+                  activa ? 'bg-brand-50 text-brand-700' : 'bg-ink-100 text-ink-600'
+                }`}
+              >
+                {tab.badge}
+              </span>
+            )}
           </button>
         );
       })}
@@ -127,44 +136,6 @@ export function SearchInput({
           <X className="h-3.5 w-3.5" />
         </button>
       )}
-    </div>
-  );
-}
-
-export function FormField({
-  id,
-  label,
-  required = false,
-  hint,
-  error,
-  children,
-  className = '',
-  labelClassName = '',
-}) {
-  const autoId = useId();
-  const fieldId = id || autoId;
-
-  const renderedChildren =
-    typeof children === 'function'
-      ? children(fieldId)
-      : React.isValidElement(children) && !children.props.id
-      ? React.cloneElement(children, { id: fieldId })
-      : children;
-
-  return (
-    <div className={className}>
-      {label && (
-        <label htmlFor={fieldId} className={`label ${labelClassName}`}>
-          {label}
-          {required && <span className="ml-0.5 text-red-500">*</span>}
-        </label>
-      )}
-      {renderedChildren}
-      {error ? (
-        <p className="mt-1 text-[11px] font-medium text-red-600">{error}</p>
-      ) : hint ? (
-        <p className="mt-1 text-[11px] text-ink-500">{hint}</p>
-      ) : null}
     </div>
   );
 }
@@ -802,15 +773,6 @@ export function EmptyState({ icon: Icon, title, description, action }) {
       </div>
       {action && <div className="mt-2">{action}</div>}
     </div>
-  );
-}
-
-export function Spinner({ className = 'h-4 w-4' }) {
-  return (
-    <svg className={`animate-spin ${className}`} viewBox="0 0 24 24" fill="none">
-      <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-      <path className="opacity-90" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-    </svg>
   );
 }
 

@@ -426,7 +426,7 @@ export function imprimirHojaServicio(orden, opciones = {}) {
   <style>
     @page {
       size: letter portrait;
-      margin: 7mm 10mm;
+      margin: 0;
     }
     * {
       box-sizing: border-box;
@@ -441,6 +441,9 @@ export function imprimirHojaServicio(orden, opciones = {}) {
       line-height: 1.3;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
+    }
+    body {
+      padding: 9mm 10mm;
     }
     .page-sheet {
       width: 100%;
@@ -735,7 +738,7 @@ export function imprimirTicketVenta(venta) {
   <style>
     @page {
       size: letter portrait;
-      margin: 8mm 12mm;
+      margin: 0;
     }
     * {
       box-sizing: border-box;
@@ -750,6 +753,9 @@ export function imprimirTicketVenta(venta) {
       line-height: 1.35;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
+    }
+    body {
+      padding: 12mm 14mm;
     }
     .ticket-container {
       width: 100%;

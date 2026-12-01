@@ -37,7 +37,7 @@ import {
 } from '../components/mikrotik/ModalesMikrotik';
 import { etiquetaModoControl, etiquetaModoCorte } from '../utils/modosRouter';
 
-export default function MikroTikView({ embedded = false }) {
+export default function MikroTikView() {
   const [routers, setRouters] = useState([]);
   const [routerSel, setRouterSel] = useState(null); // null = global .env
   const [tabActiva, setTabActiva] = useState('estado'); // 'estado' | 'queues' | 'arbol' | 'morosos' | 'importar'
@@ -343,18 +343,16 @@ export default function MikroTikView({ embedded = false }) {
   if (!loading && routers.length === 0) {
     return (
       <div className="space-y-5">
-        {!embedded && (
-          <PageHeader
-            title="MikroTik"
-            icon={Sliders}
-            actions={
-              <Link to="/routers" className="btn btn-primary text-xs">
-                <Plus className="h-3.5 w-3.5" />
-                <span>Registrar Router</span>
-              </Link>
-            }
-          />
-        )}
+        <PageHeader
+          title="MikroTik"
+          icon={Sliders}
+          actions={
+            <Link to="/routers" className="btn btn-primary text-xs">
+              <Plus className="h-3.5 w-3.5" />
+              <span>Registrar Router</span>
+            </Link>
+          }
+        />
         <div className="card">
           <EmptyState
             icon={Router}
@@ -372,77 +370,55 @@ export default function MikroTikView({ embedded = false }) {
     );
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Encabezado principal o barra compacta embebida */}
-      {!embedded ? (
-        <PageHeader
-          title="MikroTik"
-          icon={Sliders}
-          actions={
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTabActiva('importar');
-                  setAutoScanKey((k) => k + 1);
-                }}
-                disabled={!routerSel}
-                className="btn btn-secondary text-xs cursor-pointer"
-                title="Importar clientes y colas desde WinBox / RouterOS"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Importar desde WinBox</span>
-              </button>
-              <Link
-                to="/routers"
-                className="btn btn-secondary text-xs"
-                title="Administrar routers físicos y antenas"
-              >
-                <Settings className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Administrar Routers</span>
-              </Link>
-              <button
-                onClick={cargarDatos}
-                disabled={loading || !routerSel}
-                className="btn btn-secondary text-xs"
-                title="Refrescar datos en vivo"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-                <span>Refrescar</span>
-              </button>
-            </div>
-          }
-        />
+  const selectorRouter = (
+    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+      {loading && routers.length === 0 ? (
+        <Skeleton className="h-9 w-full sm:w-52 rounded-lg" />
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">Control MikroTik y Colas</h2>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setTabActiva('importar');
-                setAutoScanKey((k) => k + 1);
-              }}
-              disabled={!routerSel}
-              className="btn btn-secondary text-xs cursor-pointer"
-              title="Importar clientes y colas desde WinBox / RouterOS"
-            >
-              <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Importar desde WinBox</span>
-            </button>
-            <button
-              onClick={cargarDatos}
-              disabled={loading || !routerSel}
-              className="btn btn-secondary text-xs cursor-pointer"
-              title="Refrescar datos en vivo"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refrescar</span>
-            </button>
-          </div>
+        <div className="relative flex items-center flex-1 sm:flex-initial min-w-0">
+          <span
+            className={`pointer-events-none absolute left-3 h-2 w-2 rounded-full ${
+              estaConectado ? 'bg-emerald-500' : 'bg-red-500'
+            }`}
+            aria-hidden="true"
+          />
+          <select
+            value={routerSel || ''}
+            onChange={(e) => {
+              setRouterSel(Number(e.target.value));
+              setTabActiva('estado');
+            }}
+            aria-label="Seleccionar router MikroTik"
+            className="input h-9 pl-7 pr-8 text-xs font-medium text-ink-900 w-full sm:min-w-[240px] cursor-pointer"
+          >
+            {routers.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.nombre} ({r.host})
+              </option>
+            ))}
+          </select>
         </div>
       )}
+      <button
+        type="button"
+        onClick={cargarDatos}
+        disabled={loading || !routerSel}
+        className="btn btn-secondary h-9 text-xs cursor-pointer"
+        title="Actualizar datos en vivo"
+      >
+        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+        <span>Actualizar</span>
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="MikroTik"
+        icon={Router}
+        actions={selectorRouter}
+      />
 
       {/* Alerta de notificación si existe */}
       {msg && (
@@ -453,55 +429,7 @@ export default function MikroTikView({ embedded = false }) {
         />
       )}
 
-      {/* Barra de Selección de Routers (Multi-Router) */}
-      <div className="card p-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 text-xs font-medium text-ink-500">
-            <Server className="h-4 w-4 text-ink-500 shrink-0" />
-            <span className="shrink-0">Equipo en operación:</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 overflow-x-auto rounded-lg bg-ink-100 p-1 sm:pb-0">
-            {loading && routers.length === 0 ? (
-              <>
-                <Skeleton className="h-7 w-44 rounded-md" />
-                <Skeleton className="h-7 w-36 rounded-md" />
-              </>
-            ) : (
-              routers.map((r) => (
-                <button
-                  key={r.id}
-                  onClick={() => {
-                    setRouterSel(r.id);
-                    setTabActiva('estado');
-                  }}
-                  className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition-colors shrink-0 cursor-pointer ${
-                    routerSel === r.id
-                      ? 'bg-white text-ink-900 shadow-xs font-semibold'
-                      : 'text-ink-500 hover:text-ink-800'
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      routerSel === r.id && estaConectado
-                        ? 'bg-emerald-400'
-                        : routerSel === r.id
-                        ? 'bg-red-400'
-                        : 'bg-ink-400'
-                    }`}
-                  />
-                  <span>{r.nombre}</span>
-                  <span className="font-mono text-[11px] opacity-70 tabular-nums">
-                    ({r.host})
-                  </span>
-                </button>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Barra de retorno cuando se abre una sección desde el Resumen Operativo */}
+      {/* Barra limpia de retorno al abrir una sección desde Resumen operativo */}
       {tabActiva !== 'estado' && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-200 pb-3">
           <button
@@ -510,14 +438,14 @@ export default function MikroTikView({ embedded = false }) {
             className="btn btn-secondary text-xs cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Volver al Estado del Router</span>
+            <span>Volver al resumen</span>
           </button>
 
           <span className="text-xs font-semibold text-ink-700">
             {tabActiva === 'queues' && 'Colas Simples (/queue/simple)'}
             {tabActiva === 'arbol' && 'Árbol de Colas (/queue/tree)'}
-            {tabActiva === 'morosos' && 'Address Lists y Cortes (/ip/firewall/address-list)'}
-            {tabActiva === 'importar' && 'Importación desde WinBox'}
+            {tabActiva === 'morosos' && 'Address Lists (/ip/firewall/address-list)'}
+            {tabActiva === 'importar' && 'Importar desde WinBox'}
           </span>
         </div>
       )}
@@ -643,131 +571,127 @@ export default function MikroTikView({ embedded = false }) {
             />
           </div>
 
-          {/* Tarjetas de detalle técnico del router */}
+          {/* Fichas limpias de detalle técnico y resumen operativo */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {/* Parámetros de conexión */}
-            <div className="card p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-ink-100 pb-3">
+            <div className="card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <Router className="h-4 w-4 text-ink-500" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-900">
-                    Parámetros de RouterOS
-                  </h3>
+                  <Router className="h-4 w-4 text-ink-400" />
+                  <h3 className="text-sm font-semibold text-ink-900">Parámetros de RouterOS</h3>
                 </div>
                 <Badge tone={estaConectado ? 'ok' : 'bad'}>
                   {estaConectado ? 'Conectado por API' : 'Desconectado'}
                 </Badge>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <span className="text-[11px] text-ink-500 block">Dirección IP Host</span>
-                  <span className="font-mono font-semibold text-ink-900 tabular-nums">
-                    {routerHost}
-                  </span>
+              <dl className="divide-y divide-ink-100 text-xs">
+                <div className="flex items-center justify-between gap-4 px-5 py-3">
+                  <dt className="text-ink-500">Dirección IP Host</dt>
+                  <dd className="font-mono font-semibold text-ink-900 tabular-nums">{routerHost}</dd>
                 </div>
-                <div className="p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <span className="text-[11px] text-ink-500 block">Puerto API RouterOS</span>
-                  <span className="font-mono font-semibold text-ink-900 tabular-nums">
+                <div className="flex items-center justify-between gap-4 px-5 py-3">
+                  <dt className="text-ink-500">Puerto API</dt>
+                  <dd className="font-mono font-semibold text-ink-900 tabular-nums">
                     {routerActual ? routerActual.puerto : 8728}
-                  </span>
+                  </dd>
                 </div>
-                <div className="p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <span className="text-[11px] text-ink-500 block">Versión RouterOS</span>
-                  <span className="font-mono font-semibold text-ink-900">
+                <div className="flex items-center justify-between gap-4 px-5 py-3">
+                  <dt className="text-ink-500">Versión RouterOS</dt>
+                  <dd className="font-mono font-semibold text-ink-900">
                     {estado?.recursos?.version || '—'}
-                  </span>
+                  </dd>
                 </div>
-                <div className="p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <span className="text-[11px] text-ink-500 block">Reglas Detectadas en MikroTik</span>
-                  <span className="font-semibold text-ink-900">
-                    {modosActivos}
-                  </span>
+                <div className="flex items-center justify-between gap-4 px-5 py-3">
+                  <dt className="text-ink-500">Reglas detectadas</dt>
+                  <dd className="font-medium text-ink-900 text-right">{modosActivos}</dd>
                 </div>
                 {routerActual && (
-                  <div className="sm:col-span-2 p-3 rounded-lg bg-ink-50/70 border border-ink-100 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                     <div>
-                      <span className="text-[11px] text-ink-500 block">
-                        Perfil TSEE Configurado para este Router
-                      </span>
-                      <span className="font-semibold text-ink-900">
+                      <dt className="text-ink-500">Perfil TSEE configurado</dt>
+                      <dd className="font-medium text-ink-900 mt-0.5">
                         {etiquetaModoControl(routerActual.modo_control)}
-                      </span>
-                      <span className="text-[11px] text-ink-500 block mt-0.5">
-                        Corte: {etiquetaModoCorte(routerActual.modo_corte, true)}
-                        {routerActual.modo_corte !== 'pppoe_disable'
-                          ? ` (${routerActual.lista_morosos || 'morosos'})`
-                          : ''}
-                        {routerActual.amarre_arp ? ' · Amarre ARP activo' : ''}
-                      </span>
+                        <span className="text-[11px] text-ink-500 block font-normal">
+                          Corte: {etiquetaModoCorte(routerActual.modo_corte, true)}
+                          {routerActual.modo_corte !== 'pppoe_disable'
+                            ? ` (${routerActual.lista_morosos || 'morosos'})`
+                            : ''}
+                          {routerActual.amarre_arp ? ' · Amarre ARP activo' : ''}
+                        </span>
+                      </dd>
                     </div>
-                    <Link to="/routers" className="btn btn-secondary py-1 px-2.5 text-[11px]">
-                      Cambiar en Routers
+                    <Link to="/routers" className="btn btn-secondary py-1 px-2.5 text-[11px] shrink-0">
+                      Configurar
                     </Link>
                   </div>
                 )}
-              </div>
+              </dl>
             </div>
 
             {/* Resumen operativo dinámico del nodo */}
-            <div className="card p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-ink-100 pb-3">
+            <div className="card overflow-hidden">
+              <div className="flex items-center justify-between border-b border-ink-100 px-5 py-3.5">
                 <div className="flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-ink-500" />
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-900">
-                    Resumen Operativo del Equipo
-                  </h3>
+                  <Layers className="h-4 w-4 text-ink-400" />
+                  <h3 className="text-sm font-semibold text-ink-900">Resumen operativo</h3>
                 </div>
-                <span className="text-[11px] text-ink-500">Lectura dinámica de RouterOS</span>
+                <span className="text-[11px] text-ink-500">Lectura en vivo</span>
               </div>
 
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-900">Colas Simples (/queue/simple)</p>
-                    <p className="text-[11px] text-ink-500">Control por IP o destino individual</p>
+              <div className="divide-y divide-ink-100">
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-ink-50/50 transition-colors">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-900">Colas Simples</p>
+                    <p className="text-[11px] text-ink-500 truncate">
+                      Control por IP o destino individual (<span className="font-mono">/queue/simple</span>)
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-sm font-semibold text-ink-900 tabular-nums">
                       {queues.length}
                     </span>
                     <button
+                      type="button"
                       onClick={() => setTabActiva('queues')}
-                      className="btn btn-ghost px-2 py-1 text-[11px]"
+                      className="btn btn-secondary px-2.5 py-1 text-[11px] cursor-pointer"
                     >
-                      Ver colas
+                      Ver
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-900">Árbol de Colas (/queue/tree)</p>
-                    <p className="text-[11px] text-ink-500">Reglas PCQ, Mangle y jerarquía de tráfico</p>
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-ink-50/50 transition-colors">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-900">Árbol de Colas</p>
+                    <p className="text-[11px] text-ink-500 truncate">
+                      Reglas PCQ, Mangle y jerarquía (<span className="font-mono">/queue/tree</span>)
+                    </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-3 shrink-0">
                     <span className="font-mono text-sm font-semibold text-ink-900 tabular-nums">
                       {queueTree.length}
                     </span>
                     <button
+                      type="button"
                       onClick={() => setTabActiva('arbol')}
-                      className="btn btn-ghost px-2 py-1 text-[11px]"
+                      className="btn btn-secondary px-2.5 py-1 text-[11px] cursor-pointer"
                     >
-                      Ver árbol
+                      Ver
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between p-3 rounded-lg bg-ink-50/70 border border-ink-100">
-                  <div>
-                    <p className="text-xs font-semibold text-ink-900">Address Lists (/ip/firewall/address-list)</p>
-                    <p className="text-[11px] text-ink-500">
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-ink-50/50 transition-colors">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-900">Address Lists</p>
+                    <p className="text-[11px] text-ink-500 truncate">
                       {(addressListsData.listas || []).length > 0
                         ? `Listas: ${(addressListsData.listas || []).map((l) => l.nombre).join(', ')}`
                         : 'Listas de firewall y cortes por morosidad'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-3 shrink-0">
                     <span
                       className={`font-mono text-sm font-semibold tabular-nums ${
                         morosos.length > 0 ? 'text-red-700' : 'text-ink-900'
@@ -776,12 +700,34 @@ export default function MikroTikView({ embedded = false }) {
                       {entradasFirewall.length}
                     </span>
                     <button
+                      type="button"
                       onClick={() => setTabActiva('morosos')}
-                      className="btn btn-ghost px-2 py-1 text-[11px]"
+                      className="btn btn-secondary px-2.5 py-1 text-[11px] cursor-pointer"
                     >
-                      Ver listas
+                      Ver
                     </button>
                   </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 px-5 py-3.5 hover:bg-ink-50/50 transition-colors">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-ink-900">Importar desde WinBox</p>
+                    <p className="text-[11px] text-ink-500 truncate">
+                      Detectar colas y clientes directamente desde RouterOS
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTabActiva('importar');
+                      setAutoScanKey((k) => k + 1);
+                    }}
+                    disabled={!routerSel}
+                    className="btn btn-secondary px-2.5 py-1 text-[11px] cursor-pointer shrink-0 inline-flex items-center gap-1"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>Abrir</span>
+                  </button>
                 </div>
               </div>
             </div>

@@ -17,6 +17,7 @@ backend/.env
 backend/recibos/*.pdf
 backend/data/*.json
 backend/data/*.tmp
+backend/data/ssh_known_hosts
 
 # Node.js y Frontend
 frontend/node_modules/

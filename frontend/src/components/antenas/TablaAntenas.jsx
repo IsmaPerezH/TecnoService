@@ -115,15 +115,11 @@ export default function TablaAntenas({
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
                   <th className="px-5 py-3">Antena</th>
-                  <th className="px-4 py-3">Tipo</th>
                   <th className="px-4 py-3">IP / MAC</th>
-                  <th className="px-4 py-3">SSID / Radio</th>
-                  <th className="px-4 py-3">Acceso Web/SSH</th>
-                  <th className="px-4 py-3">Clave Enlace (PSK)</th>
-                  <th className="px-4 py-3">País</th>
-                  <th className="px-4 py-3">Router Asignado</th>
-                  <th className="px-3 py-3 text-center">Clientes</th>
-                  <th className="px-4 py-3 text-center">Acciones</th>
+                  <th className="px-4 py-3">Radio / SSID</th>
+                  <th className="px-4 py-3">Acceso y Enlace</th>
+                  <th className="px-4 py-3">Router y Clientes</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
@@ -131,15 +127,11 @@ export default function TablaAntenas({
                   rows={5}
                   columns={[
                     { type: 'title-sub', tdClass: 'px-5 py-3.5' },
-                    { type: 'badge', tdClass: 'px-4 py-3.5' },
                     { type: 'title-sub', tdClass: 'px-4 py-3.5' },
                     { type: 'title-sub', tdClass: 'px-4 py-3.5' },
-                    { type: 'mono', tdClass: 'px-4 py-3.5' },
-                    { type: 'mono', tdClass: 'px-4 py-3.5' },
-                    { type: 'text', width: 'w-16', tdClass: 'px-4 py-3.5' },
-                    { type: 'text', width: 'w-28', tdClass: 'px-4 py-3.5' },
-                    { type: 'mono-sm', align: 'center', tdClass: 'px-3 py-3.5' },
-                    { type: 'actions-2', align: 'center', tdClass: 'px-4 py-3.5' },
+                    { type: 'title-sub', tdClass: 'px-4 py-3.5' },
+                    { type: 'title-sub', tdClass: 'px-4 py-3.5' },
+                    { type: 'actions-2', align: 'right', tdClass: 'px-4 py-3.5' },
                   ]}
                 />
               </tbody>
@@ -335,15 +327,11 @@ export default function TablaAntenas({
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
                   <th className="px-5 py-3">Antena</th>
-                  <th className="px-4 py-3">Tipo</th>
                   <th className="px-4 py-3">IP / MAC</th>
-                  <th className="px-4 py-3">SSID / Radio</th>
-                  <th className="px-4 py-3">Acceso Web/SSH</th>
-                  <th className="px-4 py-3">Clave Enlace (PSK)</th>
-                  <th className="px-4 py-3">País</th>
-                  <th className="px-4 py-3">Router Asignado</th>
-                  <th className="px-3 py-3 text-center">Clientes</th>
-                  <th className="px-4 py-3 text-center">Acciones</th>
+                  <th className="px-4 py-3">Radio / SSID</th>
+                  <th className="px-4 py-3">Acceso y Enlace</th>
+                  <th className="px-4 py-3">Router y Clientes</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-ink-100">
@@ -357,13 +345,18 @@ export default function TablaAntenas({
                       className={`transition-colors hover:bg-ink-50/80 ${!a.activo ? 'opacity-60 bg-ink-50/30' : ''}`}
                     >
                       <td className="px-5 py-3.5">
-                        <div className="font-bold text-ink-900">{a.nombre}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-ink-900">{a.nombre}</span>
+                          <span className="inline-flex items-center rounded border border-ink-200 bg-ink-50 px-1.5 py-0.5 text-[10px] font-medium text-ink-600">
+                            {a.tipo_antena === 'ptp' ? 'PtP' : 'Repetidor'}
+                          </span>
+                        </div>
                         {a.latitud != null && a.longitud != null && (
                           <a
                             href={`https://www.google.com/maps?q=${a.latitud},${a.longitud}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-0.5 inline-flex items-center gap-1 font-mono text-[10px] text-brand-600 hover:text-brand-700 hover:underline"
+                            className="mt-1 inline-flex items-center gap-1 font-mono text-[10px] text-brand-600 hover:text-brand-700 hover:underline"
                             title="Ver coordenadas en Google Maps"
                           >
                             <MapPin className="h-2.5 w-2.5 shrink-0" />
@@ -374,11 +367,7 @@ export default function TablaAntenas({
                         )}
                       </td>
 
-                      <td className="px-4 py-3.5 text-ink-700 font-medium text-[12px]">
-                        {a.tipo_antena === 'ptp' ? 'PtP' : 'Repetidor'}
-                      </td>
-
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 space-y-0.5">
                         <div className="flex items-center gap-1.5 font-mono text-[11px] text-ink-800">
                           <span>{a.ip_antena || '—'}</span>
                           {a.ip_antena && (
@@ -415,109 +404,103 @@ export default function TablaAntenas({
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
+                      <td className="px-4 py-3.5 space-y-0.5">
                         <div className="font-mono text-[11px] font-semibold text-ink-900">
                           {a.ssid || '—'}
                         </div>
                         <div className="text-[10px] text-ink-500 font-mono">
-                          {a.frecuencia || ''}
-                          {a.frecuencia && a.canal ? ' · ' : ''}
-                          {a.canal || ''}
-                          {!a.frecuencia && !a.canal ? '—' : ''}
+                          {[a.frecuencia, a.canal, a.pais && a.pais !== 'México' ? a.pais : null]
+                            .filter(Boolean)
+                            .join(' · ') || '—'}
                         </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
-                        <div className="font-mono text-[11px] text-ink-700">
-                          {a.usuario ? `usr: ${a.usuario}` : '—'}
+                      <td className="px-4 py-3.5 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-ink-700">
+                          <span className="text-[10px] text-ink-400 font-sans">Web:</span>
+                          <span>{a.usuario || '—'}</span>
+                          {a.password && (
+                            <>
+                              <span className="text-ink-300">/</span>
+                              <span>{passVisible ? a.password : '••••••'}</span>
+                              <button
+                                type="button"
+                                onClick={() => togglePassword(a.id)}
+                                className="text-ink-400 hover:text-ink-700 cursor-pointer"
+                                title={passVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                              >
+                                {passVisible ? (
+                                  <EyeOff className="h-3 w-3" />
+                                ) : (
+                                  <Eye className="h-3 w-3" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => copiarTexto(a.password, `pass-${a.id}`)}
+                                className="text-ink-400 hover:text-brand-600 cursor-pointer"
+                                title="Copiar contraseña"
+                              >
+                                {copiado === `pass-${a.id}` ? (
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                            </>
+                          )}
                         </div>
-                        {a.password ? (
-                          <div className="flex items-center gap-1 font-mono text-[10px] text-ink-500">
-                            <span>{passVisible ? a.password : '••••••••'}</span>
-                            <button
-                              type="button"
-                              onClick={() => togglePassword(a.id)}
-                              className="text-ink-400 hover:text-ink-700"
-                              title={passVisible ? 'Ocultar' : 'Mostrar'}
-                            >
-                              {passVisible ? (
-                                <EyeOff className="h-3 w-3" />
-                              ) : (
-                                <Eye className="h-3 w-3" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => copiarTexto(a.password, `pass-${a.id}`)}
-                              className="text-ink-400 hover:text-brand-600"
-                              title="Copiar contraseña"
-                            >
-                              {copiado === `pass-${a.id}` ? (
-                                <Check className="h-3 w-3 text-emerald-600" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="text-[10px] text-ink-400">Sin pass</div>
-                        )}
+                        <div className="flex items-center gap-1.5 font-mono text-[10px] text-ink-600">
+                          <span className="text-ink-400 font-sans">PSK:</span>
+                          {a.clave_precompartida ? (
+                            <>
+                              <span>{claveVisible ? a.clave_precompartida : '••••••••'}</span>
+                              <button
+                                type="button"
+                                onClick={() => toggleClave(a.id)}
+                                className="text-ink-400 hover:text-ink-700 cursor-pointer"
+                                title={claveVisible ? 'Ocultar clave PSK' : 'Mostrar clave PSK'}
+                              >
+                                {claveVisible ? (
+                                  <EyeOff className="h-3 w-3" />
+                                ) : (
+                                  <Eye className="h-3 w-3" />
+                                )}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => copiarTexto(a.clave_precompartida, `psk-${a.id}`)}
+                                className="text-ink-400 hover:text-brand-600 cursor-pointer"
+                                title="Copiar clave PSK"
+                              >
+                                {copiado === `psk-${a.id}` ? (
+                                  <Check className="h-3 w-3 text-emerald-600" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-ink-400">—</span>
+                          )}
+                        </div>
                       </td>
 
-                      <td className="px-4 py-3.5">
-                        {a.clave_precompartida ? (
-                          <div className="flex items-center gap-1 font-mono text-[11px] text-ink-700">
-                            <span>{claveVisible ? a.clave_precompartida : '••••••••'}</span>
-                            <button
-                              type="button"
-                              onClick={() => toggleClave(a.id)}
-                              className="text-ink-400 hover:text-ink-700"
-                              title={claveVisible ? 'Ocultar' : 'Mostrar'}
-                            >
-                              {claveVisible ? (
-                                <EyeOff className="h-3 w-3" />
-                              ) : (
-                                <Eye className="h-3 w-3" />
-                              )}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => copiarTexto(a.clave_precompartida, `psk-${a.id}`)}
-                              className="text-ink-400 hover:text-brand-600"
-                              title="Copiar clave"
-                            >
-                              {copiado === `psk-${a.id}` ? (
-                                <Check className="h-3 w-3 text-emerald-600" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-ink-400 font-mono text-[11px]">—</span>
-                        )}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-ink-700 font-medium">
-                        {a.pais || 'México'}
-                      </td>
-
-                      <td className="px-4 py-3.5">
-                        <span className="text-ink-800 font-medium">
+                      <td className="px-4 py-3.5 space-y-0.5">
+                        <div className="text-ink-800 font-medium">
                           {a.router_nombre || 'Sin router'}
-                        </span>
+                        </div>
+                        <div className="text-[11px] text-ink-500 tabular">
+                          {a.total_clientes || 0} {a.total_clientes === 1 ? 'cliente' : 'clientes'}
+                        </div>
                       </td>
 
-                      <td className="px-3 py-3.5 text-center font-bold text-ink-700 tabular">
-                        {a.total_clientes || 0}
-                      </td>
-
-                      <td className="px-4 py-3.5 text-center">
-                        <div className="flex items-center justify-center gap-1">
+                      <td className="px-4 py-3.5 text-right">
+                        <div className="inline-flex items-center justify-end gap-1">
                           <button
                             type="button"
                             onClick={() => setModalAntena(a)}
-                            className="p-1 text-ink-400 hover:text-brand-600 rounded transition-colors"
+                            className="p-1.5 text-ink-400 hover:text-brand-600 hover:bg-ink-100 rounded-lg transition-colors cursor-pointer"
                             title="Editar antena"
                           >
                             <Edit className="h-3.5 w-3.5" />
@@ -526,7 +509,7 @@ export default function TablaAntenas({
                             type="button"
                             onClick={() => handleEliminar(a)}
                             disabled={eliminandoId === a.id}
-                            className="p-1 text-ink-400 hover:text-red-600 rounded transition-colors"
+                            className="p-1.5 text-ink-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                             title="Eliminar antena"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

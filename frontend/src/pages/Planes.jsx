@@ -39,7 +39,7 @@ const PLAN_INICIAL = {
   activo: true,
 };
 
-export default function Planes({ embedded = false, onPlanActualizado = null }) {
+export default function Planes({ onPlanActualizado = null }) {
   const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [buscar, setBuscar] = useState('');
@@ -183,26 +183,16 @@ export default function Planes({ embedded = false, onPlanActualizado = null }) {
 
   return (
     <div className="space-y-5">
-      {!embedded ? (
-        <PageHeader
-          title="Planes"
-          icon={Wifi}
-          actions={
-            <button onClick={abrirModalNuevo} className="btn btn-primary">
-              <Plus className="h-3.5 w-3.5" />
-              <span>Nuevo Plan</span>
-            </button>
-          }
-        />
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">Planes de Internet</h2>
-          <button onClick={abrirModalNuevo} className="btn btn-primary text-xs cursor-pointer">
+      <PageHeader
+        title="Planes"
+        icon={Wifi}
+        actions={
+          <button onClick={abrirModalNuevo} className="btn btn-primary">
             <Plus className="h-3.5 w-3.5" />
             <span>Nuevo Plan</span>
           </button>
-        </div>
-      )}
+        }
+      />
 
       <DataTableContainer
         search={buscar}

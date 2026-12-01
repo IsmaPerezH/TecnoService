@@ -14,9 +14,15 @@ const ClienteDetalle = lazy(() => import('./pages/ClienteDetalle'));
 const Cobranza = lazy(() => import('./pages/Cobranza'));
 const CajaMostrador = lazy(() => import('./pages/CajaMostrador'));
 const Inventario = lazy(() => import('./pages/Inventario'));
-const CentroRed = lazy(() => import('./pages/CentroRed'));
-const SoporteInstalaciones = lazy(() => import('./pages/SoporteInstalaciones'));
-const ConfiguracionSistema = lazy(() => import('./pages/ConfiguracionSistema'));
+const MikroTikView = lazy(() => import('./pages/MikroTikView'));
+const RouteresAdmin = lazy(() => import('./pages/RouteresAdmin'));
+const DiagramaTopologiaRed = lazy(() => import('./components/red/DiagramaTopologiaRed'));
+const Tickets = lazy(() => import('./pages/Tickets'));
+const Instalaciones = lazy(() => import('./pages/Instalaciones'));
+const AgenteIA = lazy(() => import('./pages/AgenteIA'));
+const Respaldos = lazy(() => import('./pages/Respaldos'));
+const Usuarios = lazy(() => import('./pages/Usuarios'));
+const Logs = lazy(() => import('./pages/Logs'));
 const PortalCliente = lazy(() => import('./pages/PortalCliente'));
 const Planes = lazy(() => import('./pages/Planes'));
 const Perfil = lazy(() => import('./pages/Perfil'));
@@ -470,18 +476,19 @@ export default function App() {
               <Route path="/ventas" element={<CajaMostrador />} />
               <Route path="/caja" element={<RutaCajaCompat />} />
               <Route path="/inventario" element={<Inventario />} />
-              <Route path="/mikrotik" element={<CentroRed />} />
-              <Route path="/tickets" element={<SoporteInstalaciones />} />
-              <Route path="/instalaciones" element={<SoporteInstalaciones />} />
-              <Route path="/routers" element={<CentroRed />} />
-              <Route path="/topologia" element={<CentroRed />} />
+              <Route path="/mikrotik" element={<MikroTikView />} />
+              <Route path="/tickets" element={<Tickets />} />
+              <Route path="/instalaciones" element={<Instalaciones />} />
+              <Route path="/routers" element={<RouteresAdmin />} />
+              <Route path="/topologia" element={<DiagramaTopologiaRed />} />
               <Route path="/planes" element={<Planes />} />
               <Route path="/perfil" element={<Perfil />} />
-              <Route path="/configuracion" element={<SoloAdmin><ConfiguracionSistema /></SoloAdmin>} />
-              <Route path="/respaldos-bd" element={<SoloAdmin><ConfiguracionSistema /></SoloAdmin>} />
-              <Route path="/usuarios" element={<SoloAdmin><ConfiguracionSistema /></SoloAdmin>} />
-              <Route path="/agente" element={<SoloAdmin><ConfiguracionSistema /></SoloAdmin>} />
-              <Route path="/logs" element={<SoloAdmin><ConfiguracionSistema /></SoloAdmin>} />
+              <Route path="/configuracion" element={<SoloAdmin><AgenteIA /></SoloAdmin>} />
+              <Route path="/respaldos-bd" element={<SoloAdmin><Respaldos /></SoloAdmin>} />
+              <Route path="/respaldos" element={<SoloAdmin><Respaldos /></SoloAdmin>} />
+              <Route path="/usuarios" element={<SoloAdmin><Usuarios /></SoloAdmin>} />
+              <Route path="/agente" element={<SoloAdmin><AgenteIA /></SoloAdmin>} />
+              <Route path="/logs" element={<SoloAdmin><Logs /></SoloAdmin>} />
             </Route>
 
             <Route path="*" element={<NotFound />} />

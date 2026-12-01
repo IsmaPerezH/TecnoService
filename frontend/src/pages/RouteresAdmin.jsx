@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { PageHeader, PageTabs, ActionButton, Modal, EmptyState, AlertBanner, ToastNotification, ConfirmModal, SkeletonTableRows } from '../components/ui';
 import TablaAntenas from '../components/antenas/TablaAntenas';
-import TabRespaldosMikrotik from '../components/red/TabRespaldosMikrotik';
 import {
   MODOS_CONTROL_ROUTER,
   MODOS_CORTE_ROUTER,
@@ -542,7 +541,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
   );
 }
 
-export default function RouteresAdmin({ embedded = false }) {
+export default function RouteresAdmin() {
   const { user } = useAuth();
   const esAdmin = user?.rol_id === 1;
   const [tabActiva, setTabActiva] = useState('routers');
@@ -553,7 +552,6 @@ export default function RouteresAdmin({ embedded = false }) {
   const [loadingAntenas, setLoadingAntenas] = useState(true);
   const [pingLoading, setPingLoading] = useState({});
   const [respaldandoId, setRespaldandoId] = useState(null);
-  const [respaldosTrigger, setRespaldosTrigger] = useState(0);
   const [modalForm, setModalForm] = useState(null);
   const [modalAntena, setModalAntena] = useState(null);
   const [routerAEliminar, setRouterAEliminar] = useState(null);
@@ -617,7 +615,6 @@ export default function RouteresAdmin({ embedded = false }) {
     try {
       const res = await api.post('/respaldos-mikrotik/ejecutar', { router_id: r.id });
       const item = res.data?.items?.[0];
-      setRespaldosTrigger((prev) => prev + 1);
       if (item?.estado === 'error') {
         setMsg({ type: 'error', text: item.error_detalle || `Error al respaldar "${r.nombre}".` });
       } else {
@@ -693,37 +690,22 @@ export default function RouteresAdmin({ embedded = false }) {
     ) : null;
 
   const titleActual =
-    tabActiva === 'routers'
-      ? 'Routers MikroTik'
-      : tabActiva === 'antenas'
-      ? 'Antenas Principales'
-      : 'Respaldos MikroTik';
+    tabActiva === 'routers' ? 'Routers MikroTik' : 'Antenas Principales';
 
-  const iconActual =
-    tabActiva === 'routers' ? Router : tabActiva === 'antenas' ? Radio : HardDrive;
+  const iconActual = tabActiva === 'routers' ? Router : Radio;
 
   const tabsDisponibles = [
     { id: 'routers', label: 'Routers MikroTik', icon: Router },
     { id: 'antenas', label: 'Antenas Principales', icon: Radio },
-    ...(esAdmin ? [{ id: 'respaldos', label: 'Respaldos', icon: HardDrive }] : []),
   ];
 
   return (
     <div className="space-y-5">
-      {!embedded ? (
-        <PageHeader
-          title={titleActual}
-          icon={iconActual}
-          actions={headerActions}
-        />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">
-            {titleActual}
-          </h2>
-          <div className="flex flex-wrap items-center gap-2">{headerActions}</div>
-        </div>
-      )}
+      <PageHeader
+        title={titleActual}
+        icon={iconActual}
+        actions={headerActions}
+      />
 
       <PageTabs
         activeTab={tabActiva}
@@ -1018,13 +1000,6 @@ export default function RouteresAdmin({ embedded = false }) {
           onRecargar={cargarAntenas}
           modalAntena={modalAntena}
           setModalAntena={setModalAntena}
-        />
-      )}
-
-      {tabActiva === 'respaldos' && esAdmin && (
-        <TabRespaldosMikrotik
-          routers={routers}
-          refrescarTrigger={respaldosTrigger}
         />
       )}
 

@@ -11,15 +11,12 @@ import {
   Lock,
   Mail,
   User,
-  ShieldCheck,
-  Wrench,
-  CreditCard,
   KeyRound,
   Trash2,
 } from 'lucide-react';
-import { PageHeader, Modal, ConfirmModal, AlertBanner, ToastNotification, Skeleton, SkeletonTableRows } from '../components/ui';
+import { PageHeader, Modal, ConfirmModal, AlertBanner, ToastNotification, FilterPills, SkeletonTableRows } from '../components/ui';
 
-export default function Usuarios({ embedded = false }) {
+export default function Usuarios() {
   const { user: currentUser } = useAuth();
 
   const [usuarios, setUsuarios] = useState([]);
@@ -307,66 +304,25 @@ export default function Usuarios({ embedded = false }) {
 
   return (
     <div className="space-y-6">
-      {!embedded && (
-        <PageHeader
-          title="Usuarios"
-          icon={Users}
-          actions={
-            <button
-              onClick={() => {
-                setErrorNuevo('');
-                setModalNuevoAbierto(true);
-              }}
-              className="btn btn-primary"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>Nuevo usuario</span>
-            </button>
-          }
-        />
-      )}
-
-      {embedded && (
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink-900">Personal del sistema</h2>
+      <PageHeader
+        title="Usuarios"
+        icon={Users}
+        actions={
           <button
             onClick={() => {
               setErrorNuevo('');
               setModalNuevoAbierto(true);
             }}
-            className="btn btn-primary text-xs"
+            className="btn btn-primary"
           >
             <UserPlus className="h-3.5 w-3.5" />
             <span>Nuevo usuario</span>
           </button>
-        </div>
-      )}
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        {[
-          { label: 'Total', val: metricas.total, Icon: Users },
-          { label: 'Administradores', val: metricas.admins, Icon: ShieldCheck },
-          { label: 'Técnicos', val: metricas.tecnicos, Icon: Wrench },
-          { label: 'Cobranza', val: metricas.cobranza, Icon: CreditCard },
-        ].map(({ label, val, Icon }) => (
-          <div key={label} className="card p-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-ink-500">{label}</span>
-              <Icon className="h-4 w-4 text-ink-400" />
-            </div>
-            {cargando ? (
-              <Skeleton className="mt-2.5 h-7 w-12" />
-            ) : (
-              <p className="mt-2 text-2xl font-bold tracking-tight text-ink-900 tabular">
-                {val}
-              </p>
-            )}
-          </div>
-        ))}
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-3 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-3 rounded-xl border border-ink-200 bg-white p-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="relative flex-1 lg:max-w-sm">
           <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-ink-400">
             <Search className="h-4 w-4" />
           </div>
@@ -380,22 +336,21 @@ export default function Usuarios({ embedded = false }) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={filtroRol}
-            onChange={(e) => setFiltroRol(e.target.value)}
-            className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs text-ink-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 cursor-pointer"
-          >
-            <option value="todos">Todos los roles</option>
-            {roles.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.nombre}
-              </option>
-            ))}
-          </select>
+          <FilterPills
+            value={String(filtroRol)}
+            onChange={setFiltroRol}
+            options={[
+              { id: 'todos', label: `Todos (${metricas.total})` },
+              { id: '1', label: `Admin (${metricas.admins})` },
+              { id: '2', label: `Técnicos (${metricas.tecnicos})` },
+              { id: '3', label: `Cobranza (${metricas.cobranza})` },
+            ]}
+          />
 
           <select
             value={filtroEstado}
             onChange={(e) => setFiltroEstado(e.target.value)}
+            aria-label="Filtrar por estado"
             className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-xs text-ink-700 focus:border-brand-500 focus:ring-1 focus:ring-brand-500 cursor-pointer"
           >
             <option value="todos">Todos los estados</option>
@@ -450,7 +405,98 @@ export default function Usuarios({ embedded = false }) {
             No se encontraron usuarios que coincidan con la búsqueda.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Vista móvil */}
+            <div className="md:hidden divide-y divide-ink-100">
+              {usuariosFiltrados.map((u) => {
+                const iniciales = (u.nombre?.[0] || u.nombre_usuario?.[0] || 'U').toUpperCase();
+                const esActual = currentUser?.id === u.id;
+                const rolTexto =
+                  u.nombre_rol || (u.rol_id === 1 ? 'Administrador' : u.rol_id === 2 ? 'Técnico' : 'Cobranza');
+                const fechaAcceso = u.ultimo_acceso_en
+                  ? new Date(u.ultimo_acceso_en).toLocaleString('es-MX', {
+                      day: '2-digit',
+                      month: 'short',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })
+                  : 'Sin registro';
+
+                return (
+                  <div key={u.id} className="p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-side-900 text-xs font-semibold text-white">
+                          {iniciales}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-ink-900 truncate">
+                              {u.nombre} {u.apellido}
+                            </span>
+                            {esActual && (
+                              <span className="text-[11px] font-medium text-brand-600 shrink-0">(Tú)</span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-ink-400 font-mono block truncate">
+                            @{u.nombre_usuario} · {rolTexto}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-700 shrink-0">
+                        <span className={`h-1.5 w-1.5 rounded-full ${u.activo ? 'bg-emerald-500' : 'bg-ink-400'}`} />
+                        {u.activo ? 'Activo' : 'Inactivo'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
+                      <span className="truncate">{u.correo}</span>
+                      <span className="tabular shrink-0">{fechaAcceso}</span>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-ink-100">
+                      <button
+                        type="button"
+                        onClick={() => abrirEditar(u)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-ink-200 px-2.5 py-1 text-[11px] font-medium text-ink-700 hover:bg-ink-50 cursor-pointer"
+                      >
+                        <Edit2 className="h-3 w-3" />
+                        <span>Editar</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleClick(u)}
+                        disabled={esActual}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
+                          esActual
+                            ? 'opacity-30 cursor-not-allowed border-ink-200 text-ink-400'
+                            : u.activo
+                            ? 'border-ink-200 text-ink-700 hover:bg-red-50 hover:text-red-700 cursor-pointer'
+                            : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50 cursor-pointer'
+                        }`}
+                      >
+                        {u.activo ? <UserX className="h-3 w-3" /> : <UserCheck className="h-3 w-3" />}
+                        <span>{u.activo ? 'Desactivar' : 'Activar'}</span>
+                      </button>
+                      {u.nombre_usuario?.toLowerCase() !== 'admin' && (
+                        <button
+                          type="button"
+                          onClick={() => !esActual && setUsuarioAEliminar(u)}
+                          disabled={esActual}
+                          className="p-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 disabled:opacity-30 cursor-pointer"
+                          title="Eliminar usuario"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Vista escritorio */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
                 <tr>
@@ -579,6 +625,7 @@ export default function Usuarios({ embedded = false }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

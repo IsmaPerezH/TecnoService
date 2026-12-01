@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Link, useLocation } from 'react-router-dom';
 import {
@@ -8,8 +8,14 @@ import {
   CreditCard,
   Package,
   Wrench,
+  ClipboardList,
   Network,
-  Settings,
+  Router,
+  Radio,
+  MessageSquare,
+  ShieldCheck,
+  Database,
+  FileText,
   ShoppingBag,
   UserRound,
   PanelLeftClose,
@@ -27,23 +33,16 @@ const gruposNav = [
       { name: 'Planes', path: '/planes', icon: Wifi, prefixes: ['/planes'] },
       { name: 'Cobranza', path: '/cobranza', icon: CreditCard, prefixes: ['/cobranza'] },
       { name: 'Caja Mostrador', path: '/ventas', icon: ShoppingBag, prefixes: ['/ventas'] },
-      {
-        name: 'Tickets e Instalaciones',
-        path: '/tickets',
-        icon: Wrench,
-        prefixes: ['/tickets', '/instalaciones'],
-      },
+      { name: 'Tickets', path: '/tickets', icon: Wrench, prefixes: ['/tickets'] },
+      { name: 'Instalaciones', path: '/instalaciones', icon: ClipboardList, prefixes: ['/instalaciones'] },
     ],
   },
   {
     titulo: 'Red e Inventario',
     items: [
-      {
-        name: 'Red y MikroTik',
-        path: '/mikrotik',
-        icon: Network,
-        prefixes: ['/mikrotik', '/topologia', '/routers'],
-      },
+      { name: 'MikroTik', path: '/mikrotik', icon: Router, prefixes: ['/mikrotik'] },
+      { name: 'Topología', path: '/topologia', icon: Network, prefixes: ['/topologia'] },
+      { name: 'Routers y Antenas', path: '/routers', icon: Radio, prefixes: ['/routers'] },
       { name: 'Inventario', path: '/inventario', icon: Package, prefixes: ['/inventario'] },
     ],
   },
@@ -51,11 +50,32 @@ const gruposNav = [
     titulo: 'Sistema',
     items: [
       {
-        name: 'Configuración',
+        name: 'WhatsApp y Avisos',
         path: '/configuracion',
-        icon: Settings,
+        icon: MessageSquare,
         adminOnly: true,
-        prefixes: ['/configuracion', '/respaldos-bd', '/agente', '/usuarios', '/logs'],
+        prefixes: ['/configuracion', '/agente'],
+      },
+      {
+        name: 'Usuarios',
+        path: '/usuarios',
+        icon: ShieldCheck,
+        adminOnly: true,
+        prefixes: ['/usuarios'],
+      },
+      {
+        name: 'Respaldos',
+        path: '/respaldos-bd',
+        icon: Database,
+        adminOnly: true,
+        prefixes: ['/respaldos-bd', '/respaldos'],
+      },
+      {
+        name: 'Logs',
+        path: '/logs',
+        icon: FileText,
+        adminOnly: true,
+        prefixes: ['/logs'],
       },
     ],
   },
@@ -70,6 +90,15 @@ export default function Sidebar({
   const { user } = useAuth();
   const location = useLocation();
   const [tooltip, setTooltip] = useState(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
 
   const handleNavClick = () => {
     setTooltip(null);
@@ -118,7 +147,7 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`fixed left-0 top-0 z-50 flex h-screen w-60 flex-col bg-side-900 text-side-300 transition-[width,transform] duration-200 ease-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 flex w-60 flex-col bg-side-900 text-side-300 transition-[width,transform] duration-200 ease-out overscroll-contain lg:translate-x-0 ${
           collapsed ? 'lg:w-[88px]' : 'lg:w-60'
         } ${mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full'}`}
       >
@@ -166,14 +195,14 @@ export default function Sidebar({
         </div>
 
         {/* Módulos de navegación */}
-        <nav className="flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-3 py-5 text-side-300">
+        <nav className="sidebar-scroll flex-1 space-y-3.5 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-3.5 text-side-300">
           {gruposNav.map((grupo, gIdx) => {
             const visibles = grupo.items.filter(
               (item) => !item.adminOnly || !user?.rol_id || user.rol_id === 1
             );
             if (visibles.length === 0) return null;
             return (
-              <div key={grupo.titulo} className="space-y-1.5">
+              <div key={grupo.titulo} className="space-y-0.5">
                 <p
                   className={`px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-side-500 ${
                     collapsed ? 'lg:hidden' : ''
@@ -203,7 +232,7 @@ export default function Sidebar({
                       onBlur={() => setTooltip(null)}
                       aria-label={collapsed ? item.name : undefined}
                       className={() =>
-                        `relative flex h-10 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors ${
+                        `relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors ${
                           collapsed ? 'lg:justify-center lg:px-0' : ''
                         } ${
                           activo

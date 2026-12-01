@@ -1,8 +1,9 @@
 from decimal import Decimal
 from datetime import date, datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.models.tickets import TipoTicketEnum
+from app.schemas.tickets import _normalizar_tipo_ticket
 from app.config import settings
 
 
@@ -48,6 +49,11 @@ class PortalTicketCreate(BaseModel):
     tipo: TipoTicketEnum = TipoTicketEnum.sin_internet
     asunto: str = Field(..., min_length=4, max_length=150)
     descripcion: str = Field(..., min_length=5, max_length=1000)
+
+    @field_validator("tipo", mode="before")
+    @classmethod
+    def validar_tipo(cls, v):
+        return _normalizar_tipo_ticket(v)
 
 
 class PortalDatosBancarios(BaseModel):

@@ -3,7 +3,7 @@ import logging
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -17,6 +17,7 @@ from app.core.ratelimit import rate_limit
 from app.core.security import verificar_firma_recibo
 from app.services.pago_service import registrar_pago_transaccional, cancelar_pago_transaccional
 from app.services.pdf_service import generar_html_recibo
+from app.services.excel_service import generar_excel_corte
 from app.services.router_resolver import reactivar_cliente_mikrotik, suspender_cliente_mikrotik
 from app.services.whatsapp_service import despachar_notificacion_por_id_background
 
@@ -137,16 +138,14 @@ def _clasificar_metodo_corte(metodo: str) -> str:
     return "otros"
 
 
-@router.get("/corte-diario")
-async def obtener_corte_diario(
-    current_user: CobranzaUser,
-    db: AsyncSession = Depends(get_db),
-    fecha: Optional[date] = Query(None, description="Día único (por defecto hoy)"),
-    fecha_desde: Optional[date] = Query(None, description="Inicio del rango (inclusive)"),
-    fecha_hasta: Optional[date] = Query(None, description="Fin del rango (inclusive)"),
-    modulo: Optional[str] = Query(None),
-):
-    """Corte de caja por día, mes o rango de fechas."""
+async def _construir_datos_corte(
+    db: AsyncSession,
+    fecha: Optional[date],
+    fecha_desde: Optional[date],
+    fecha_hasta: Optional[date],
+    modulo: Optional[str],
+) -> dict:
+    """Construye los totales y movimientos del corte de caja para JSON o Excel."""
     if fecha_desde or fecha_hasta:
         desde, hasta = fecha_desde or fecha_hasta, fecha_hasta or fecha_desde
     else:
@@ -268,6 +267,49 @@ async def obtener_corte_diario(
         ],
         "movimientos": movimientos,
     }
+
+
+@router.get("/corte-diario")
+async def obtener_corte_diario(
+    current_user: CobranzaUser,
+    db: AsyncSession = Depends(get_db),
+    fecha: Optional[date] = Query(None, description="Día único (por defecto hoy)"),
+    fecha_desde: Optional[date] = Query(None, description="Inicio del rango (inclusive)"),
+    fecha_hasta: Optional[date] = Query(None, description="Fin del rango (inclusive)"),
+    modulo: Optional[str] = Query(None),
+):
+    """Corte de caja por día, mes o rango de fechas."""
+    return await _construir_datos_corte(db, fecha, fecha_desde, fecha_hasta, modulo)
+
+
+@router.get("/corte-diario/excel")
+async def exportar_corte_excel(
+    current_user: CobranzaUser,
+    db: AsyncSession = Depends(get_db),
+    fecha: Optional[date] = Query(None, description="Día único (por defecto hoy)"),
+    fecha_desde: Optional[date] = Query(None, description="Inicio del rango (inclusive)"),
+    fecha_hasta: Optional[date] = Query(None, description="Fin del rango (inclusive)"),
+    modulo: Optional[str] = Query(None),
+    titulo: Optional[str] = Query(default="Corte de Caja"),
+    columna_persona: Optional[str] = Query(default="Cliente"),
+    periodo_texto: Optional[str] = Query(default=None),
+):
+    """Exporta el corte de caja en formato Excel (.xlsx)."""
+    corte = await _construir_datos_corte(db, fecha, fecha_desde, fecha_hasta, modulo)
+    contenido = generar_excel_corte(
+        corte,
+        titulo_documento=titulo or "Corte de Caja",
+        columna_persona=columna_persona or "Cliente",
+        periodo_texto=periodo_texto,
+    )
+    sufijo_mod = (modulo or "general").strip().lower() or "general"
+    rango_nombre = corte["fecha_desde"] if corte["fecha_desde"] == corte["fecha_hasta"] else f"{corte['fecha_desde']}_al_{corte['fecha_hasta']}"
+    filename = f"corte_{sufijo_mod}_{rango_nombre}.xlsx"
+    return Response(
+        content=contenido,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 @router.post("/{pago_id}/cancelar", response_model=PagoRead)

@@ -6,7 +6,12 @@
   <style>
     @page {
       size: letter portrait;
-      margin: 10mm 14mm;
+      margin: 0;
+    }
+    @media print {
+      body {
+        padding: 14mm 14mm;
+      }
     }
     * {
       box-sizing: border-box;

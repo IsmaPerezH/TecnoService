@@ -34,10 +34,10 @@ export default function TabConfigWhatsApp({
 }) {
   return (
     <>
-      <div className="space-y-6">
+      <form onSubmit={onGuardarConfig} className="space-y-5">
         <div className="card p-5 bg-white border border-ink-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-100 pb-3">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <div
                 className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                   estadoConector?.conectado
@@ -47,12 +47,7 @@ export default function TabConfigWhatsApp({
                     : 'bg-red-500'
                 }`}
               />
-              <h3 className="text-sm font-semibold text-ink-900">
-                Estado del Conector de WhatsApp
-              </h3>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-semibold text-ink-900">WhatsApp (Evolution API)</h3>
               <Badge
                 tone={
                   estadoConector?.conectado
@@ -68,6 +63,9 @@ export default function TabConfigWhatsApp({
                   ? 'Requiere vinculación (QR)'
                   : estadoConector?.estado || 'Desconectado'}
               </Badge>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onVerificarEstado}
@@ -88,40 +86,6 @@ export default function TabConfigWhatsApp({
                 <span>{estadoConector?.conectado ? 'Cambiar cuenta' : 'Vincular WhatsApp'}</span>
               </button>
             </div>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-lg border border-ink-200 bg-ink-50/50">
-              <span className="text-[11px] text-ink-500 block mb-0.5">Conector WhatsApp</span>
-              <span className="font-semibold text-ink-900">Evolution API</span>
-            </div>
-            <div className="p-3 rounded-lg border border-ink-200 bg-ink-50/50">
-              <span className="text-[11px] text-ink-500 block mb-0.5">Instancia</span>
-              <span className="font-mono font-semibold text-ink-900">
-                {config.evolution_instance || '—'}
-              </span>
-            </div>
-            <div className="p-3 rounded-lg border border-ink-200 bg-ink-50/50">
-              <span className="text-[11px] text-ink-500 block mb-0.5">Servidor URL</span>
-              <span className="font-mono text-ink-700 truncate block" title={config.evolution_url}>
-                {config.evolution_url || '—'}
-              </span>
-            </div>
-            <div className="p-3 rounded-lg border border-ink-200 bg-ink-50/50">
-              <span className="text-[11px] text-ink-500 block mb-0.5">Teléfono de Soporte</span>
-              <span className="font-mono font-semibold text-ink-900">
-                {config.whatsapp_soporte || '—'}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <form
-          onSubmit={onGuardarConfig}
-          className="card p-5 bg-white border border-ink-200 space-y-5"
-        >
-          <div className="flex items-center justify-between border-b border-ink-100 pb-3">
-            <h3 className="text-sm font-semibold text-ink-900">Evolution API</h3>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
@@ -204,17 +168,9 @@ export default function TabConfigWhatsApp({
             </div>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-ink-100">
-            <ActionButton type="submit" variant="primary" disabled={guardandoConfig}>
-              {guardandoConfig ? 'Guardando...' : 'Guardar configuración'}
-            </ActionButton>
-          </div>
-        </form>
+        </div>
 
-        <form
-          onSubmit={onGuardarConfig}
-          className="card p-5 bg-white border border-ink-200 space-y-4"
-        >
+        <div className="card p-5 bg-white border border-ink-200 space-y-4">
           <div className="border-b border-ink-100 pb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <KeyRound className="w-4 h-4 text-ink-400" />
@@ -310,13 +266,14 @@ export default function TabConfigWhatsApp({
             </select>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-ink-100">
-            <ActionButton type="submit" variant="primary" disabled={guardandoConfig}>
-              {guardandoConfig ? 'Guardando...' : 'Guardar'}
-            </ActionButton>
-          </div>
-        </form>
-      </div>
+        </div>
+
+        <div className="flex justify-end">
+          <ActionButton type="submit" variant="primary" disabled={guardandoConfig}>
+            {guardandoConfig ? 'Guardando...' : 'Guardar configuración'}
+          </ActionButton>
+        </div>
+      </form>
 
       <Modal
         open={modalQrAbierto}

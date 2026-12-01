@@ -363,9 +363,9 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-ink-100 text-xs">
           {/* Bloque Servidor Local */}
-          <div className="space-y-3.5 p-4 rounded-lg border border-ink-200 bg-ink-50/40">
+          <div className="space-y-3.5 pb-5 lg:pb-0 lg:pr-6">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-ink-900">Respaldo al servidor (SSH / SFTP)</span>
               <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700 font-medium">
@@ -468,7 +468,7 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
           </div>
 
           {/* Bloque Google Drive rclone */}
-          <div className="space-y-3.5 p-4 rounded-lg border border-ink-200 bg-ink-50/40">
+          <div className="space-y-3.5 pt-5 lg:pt-0 lg:pl-6">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-ink-900">Envío automático a Google Drive (rclone)</span>
               <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700 font-medium">
@@ -606,7 +606,97 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
             description="Ejecuta un respaldo manual o espera al horario programado."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Vista móvil */}
+            <div className="md:hidden divide-y divide-ink-100">
+              {respaldos.map((item) => (
+                <div key={item.id} className="p-4 space-y-2.5 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-ink-900 truncate">{item.router_nombre}</div>
+                      <div className="text-[11px] text-ink-500 flex flex-wrap items-center gap-x-2 mt-0.5 tabular">
+                        <span className="font-mono">{item.router_host}</span>
+                        <span>·</span>
+                        <span>{formatearFechaHora(item.creado_en)}</span>
+                        <span>·</span>
+                        <span className="capitalize">{item.origen}</span>
+                      </div>
+                    </div>
+                    {item.estado === 'ok' && (
+                      <span className="font-semibold text-emerald-700 shrink-0">Correcto</span>
+                    )}
+                    {item.estado === 'parcial' && (
+                      <span className="font-semibold text-amber-700 shrink-0">Parcial</span>
+                    )}
+                    {item.estado === 'error' && (
+                      <span className="font-semibold text-red-700 shrink-0">Error</span>
+                    )}
+                  </div>
+
+                  {item.error_detalle && (
+                    <p className="text-[11px] text-red-600 line-clamp-2">{item.error_detalle}</p>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-ink-100">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {item.archivo_rsc && (
+                        <button
+                          type="button"
+                          onClick={() => handleDescargar(item, 'rsc', item.archivo_rsc)}
+                          disabled={descargandoKey === `${item.id}-rsc`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-200 bg-white hover:bg-ink-50 text-ink-700 text-[11px] tabular cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>.rsc</span>
+                        </button>
+                      )}
+                      {item.archivo_backup && (
+                        <button
+                          type="button"
+                          onClick={() => handleDescargar(item, 'backup', item.archivo_backup)}
+                          disabled={descargandoKey === `${item.id}-backup`}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-200 bg-white hover:bg-ink-50 text-ink-700 text-[11px] tabular cursor-pointer"
+                        >
+                          <Download className="w-3 h-3" />
+                          <span>.backup</span>
+                        </button>
+                      )}
+                      {item.drive_estado === 'subido' ? (
+                        <span className="text-[11px] font-semibold text-emerald-700 px-1.5">Drive OK</span>
+                      ) : (
+                        (item.archivo_rsc || item.archivo_backup) && (
+                          <button
+                            type="button"
+                            onClick={() => handleSubirDrive(item)}
+                            disabled={subiendoId === item.id}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-ink-200 bg-white hover:bg-ink-50 text-[11px] text-ink-700 cursor-pointer"
+                          >
+                            {subiendoId === item.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <CloudUpload className="w-3 h-3" />
+                            )}
+                            <span>{item.drive_estado === 'error' ? 'Reintentar' : 'Drive'}</span>
+                          </button>
+                        )
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setRespaldoAEliminar(item)}
+                      title="Eliminar respaldo"
+                      className="rounded-lg p-1.5 border border-red-200 text-red-600 hover:bg-red-50 cursor-pointer shrink-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Vista escritorio */}
+            <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead>
                 <tr className="border-b border-ink-200 bg-ink-50 text-[12px] font-medium text-ink-500">
@@ -736,6 +826,7 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

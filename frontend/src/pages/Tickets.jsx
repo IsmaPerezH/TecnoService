@@ -24,11 +24,10 @@ import {
 
 const TIPOS_FALLA = [
   { valor: 'sin_internet', etiqueta: 'Sin Internet / Desconectado' },
-  { valor: 'lentitud', etiqueta: 'Lentitud de Navegación' },
-  { valor: 'intermitencia', etiqueta: 'Intermitencia / Microcortes' },
-  { valor: 'falla_equipo', etiqueta: 'Falla de Equipo (Antena/Router)' },
-  { valor: 'visita_tecnica', etiqueta: 'Visita Técnica / Alineación' },
-  { valor: 'cambio_domicilio', etiqueta: 'Cambio de Domicilio' },
+  { valor: 'lentitud', etiqueta: 'Lentitud o Intermitencia' },
+  { valor: 'equipo', etiqueta: 'Falla de Equipo (Antena/Router)' },
+  { valor: 'instalacion', etiqueta: 'Instalación / Visita Técnica' },
+  { valor: 'administrativo', etiqueta: 'Administrativo / Facturación' },
   { valor: 'otro', etiqueta: 'Otro Requerimiento' },
 ];
 
@@ -46,7 +45,7 @@ const ESTADOS = [
   { valor: 'cerrado', etiqueta: 'Cerrado', color: 'bg-ink-100 text-ink-700 border-ink-300' },
 ];
 
-export default function Tickets({ embedded = false }) {
+export default function Tickets() {
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [buscar, setBuscar] = useState('');
@@ -192,38 +191,22 @@ export default function Tickets({ embedded = false }) {
         />
       )}
 
-      {!embedded ? (
-        <PageHeader
-          title="Tickets"
-          icon={Wrench}
-          actions={
-            <button
-              onClick={() => {
-                setErrorModal('');
-                setModalNuevoAbierto(true);
-              }}
-              className="btn btn-primary"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              <span>Nuevo Ticket</span>
-            </button>
-          }
-        />
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">Tickets de soporte</h2>
+      <PageHeader
+        title="Tickets"
+        icon={Wrench}
+        actions={
           <button
             onClick={() => {
               setErrorModal('');
               setModalNuevoAbierto(true);
             }}
-            className="btn btn-primary text-xs cursor-pointer"
+            className="btn btn-primary"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Nuevo Ticket</span>
           </button>
-        </div>
-      )}
+        }
+      />
 
       <div className="card flex flex-col items-center justify-between gap-3 p-4 lg:flex-row">
         <div className="relative w-full lg:w-96">

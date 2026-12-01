@@ -265,7 +265,7 @@
   }
 }
 .animate-fade-in-up {
-  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes scaleIn {
@@ -279,7 +279,7 @@
   }
 }
 .animate-scale-in {
-  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: scaleIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes slideIn {
@@ -293,7 +293,7 @@
   }
 }
 .animate-slide-in {
-  animation: slideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: slideIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 @keyframes skeletonShimmer {
@@ -351,6 +351,48 @@
     width: 100%;
     opacity: 0.6;
   }
+}
+
+/* Scrollbar discreta e imperceptible en el menú lateral */
+.sidebar-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.sidebar-scroll:hover {
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+.sidebar-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Scrollbar sutil en el área de trabajo */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(15, 29, 51, 0.16) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: rgba(15, 29, 51, 0.14);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(15, 29, 51, 0.28);
 }
 
 @media print {

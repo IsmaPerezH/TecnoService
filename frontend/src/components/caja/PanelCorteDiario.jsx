@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Calendar, RefreshCw, Printer, AlertCircle } from 'lucide-react';
+import { Calendar, RefreshCw, Printer, AlertCircle, FileSpreadsheet, Loader2 } from 'lucide-react';
 import api from '../../services/api';
 import { Skeleton, SkeletonTableRows } from '../ui';
 import { escapeHtml } from '../../utils/html';
@@ -94,28 +94,29 @@ const imprimirCorteCaja = (
   <meta charset="UTF-8">
   <title>${escapeHtml(tituloDocumento)} - ${escapeHtml(periodo)}</title>
   <style>
-    @page { size: letter portrait; margin: 10mm 12mm; }
+    @page { size: letter portrait; margin: 0; }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 10.5px; }
-    body { color: #111827; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .header { border-bottom: 1.5px solid #111827; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    body { padding: 14mm 14mm; color: #111827; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .header { border-bottom: 1px solid #cbd5e1; padding-bottom: 10px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .logo-wrap { width: 96px; height: 42px; display: flex; align-items: center; flex-shrink: 0; }
     .logo-wrap img { max-width: 100%; max-height: 100%; object-fit: contain; }
     .empresa-info { flex: 1; text-align: center; }
     .empresa-nombre { font-size: 13.5px; font-weight: 800; letter-spacing: 0.2px; }
-    .empresa-dir { font-size: 9px; color: #374151; margin-top: 1px; }
+    .empresa-dir { font-size: 9px; color: #475569; margin-top: 1px; }
     .tel-rojo { color: #b91c1c; font-weight: 700; }
-    .doc-meta { text-align: right; font-size: 9.5px; color: #374151; flex-shrink: 0; }
-    .doc-badge { border: 1px solid #111827; padding: 4px 8px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; margin-bottom: 4px; display: inline-block; }
-    .sub-bar { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #e2e8f0; padding: 6px 10px; margin-bottom: 12px; font-size: 10px; }
-    .grid-totales { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-    .box { border: 1px solid #cbd5e1; border-radius: 4px; padding: 8px 10px; }
-    .box-total { border: 1.5px solid #111827; background: #f8fafc; }
-    .box-title { font-size: 9.5px; color: #475569; }
-    .box-val { font-size: 14px; font-weight: 700; font-family: Consolas, monospace; margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .doc-meta { text-align: right; font-size: 9.5px; color: #475569; flex-shrink: 0; }
+    .doc-badge { font-size: 11px; font-weight: 700; color: #111827; text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 3px; }
+    .sub-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 8px; margin-bottom: 10px; font-size: 10px; color: #334155; }
+    .grid-totales { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #e2e8f0; border-bottom: 1px solid #cbd5e1; margin-bottom: 14px; }
+    .box { padding: 8px 10px; border-right: 1px solid #e2e8f0; }
+    .box:last-child { border-right: 0; }
+    .box-total { background: #f8fafc; }
+    .box-title { font-size: 9px; color: #64748b; }
+    .box-val { font-size: 13.5px; font-weight: 700; font-family: Consolas, monospace; margin-top: 2px; font-variant-numeric: tabular-nums; color: #0f172a; }
     h3 { font-size: 11px; margin: 12px 0 4px; font-weight: 700; }
     table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10px; }
-    th { background: #f1f5f9; padding: 6px 8px; text-align: left; border-top: 1px solid #cbd5e1; border-bottom: 1.5px solid #111827; font-weight: 700; }
-    td { padding: 5px 8px; border-bottom: 1px solid #e2e8f0; }
+    th { background: #f8fafc; padding: 6px 8px; text-align: left; border-top: 1px solid #e2e8f0; border-bottom: 1px solid #94a3b8; font-weight: 600; color: #334155; }
+    td { padding: 5px 8px; border-bottom: 1px solid #f1f5f9; }
     .mono { font-family: Consolas, monospace; font-variant-numeric: tabular-nums; }
     .b { font-weight: 700; } .r { text-align: right; } .muted { color: #475569; } .cap { text-transform: capitalize; }
     .dias { width: 52%; }
@@ -218,6 +219,7 @@ export default function PanelCorteDiario({
 
   const [corte, setCorte] = useState(null);
   const [cargando, setCargando] = useState(true);
+  const [exportandoExcel, setExportandoExcel] = useState(false);
   const [error, setError] = useState('');
 
   const rangoInvalido = modo === 'rango' && (!desde || !hasta || desde > hasta);
@@ -272,6 +274,40 @@ export default function PanelCorteDiario({
 
   const periodoTexto = etiquetaPeriodo(modo, { fecha, mes, anio, desde, hasta });
   const multiDia = (corte?.dias || 1) > 1;
+
+  const exportarExcel = async () => {
+    if (exportandoExcel || rangoInvalido) return;
+    setExportandoExcel(true);
+    setError('');
+    try {
+      const res = await api.get('/pagos/corte-diario/excel', {
+        params: {
+          ...params,
+          titulo: tituloDocumento,
+          columna_persona: columnaPersona,
+          periodo_texto: periodoTexto,
+        },
+        responseType: 'blob',
+      });
+      const blob = new Blob([res.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const sufijoMod = (modulo || 'general').toLowerCase();
+      const rangoArchivo = params.fecha || `${params.fecha_desde}_al_${params.fecha_hasta}`;
+      a.href = url;
+      a.download = `corte_${sufijoMod}_${rangoArchivo}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.URL.revokeObjectURL(url);
+    } catch {
+      setError('No se pudo generar el archivo Excel del corte de caja.');
+    } finally {
+      setExportandoExcel(false);
+    }
+  };
 
   return (
     <div className="card p-5 space-y-5">
@@ -356,21 +392,38 @@ export default function PanelCorteDiario({
         </div>
 
         {corte && !cargando && (
-          <button
-            type="button"
-            onClick={() =>
-              imprimirCorteCaja(corte, {
-                tituloDocumento,
-                encabezadoImpresion,
-                columnaPersona,
-                periodoTexto,
-              })
-            }
-            className="btn btn-primary text-xs flex items-center gap-1.5 cursor-pointer py-1.5 px-3.5 self-start sm:self-auto"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>Imprimir corte</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={exportarExcel}
+              disabled={exportandoExcel}
+              className="btn btn-secondary text-xs flex items-center gap-1.5 cursor-pointer py-1.5 px-3"
+              title="Descargar corte en Excel (.xlsx)"
+            >
+              {exportandoExcel ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-ink-500" />
+              ) : (
+                <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+              )}
+              <span>{exportandoExcel ? 'Generando...' : 'Exportar Excel'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                imprimirCorteCaja(corte, {
+                  tituloDocumento,
+                  encabezadoImpresion,
+                  columnaPersona,
+                  periodoTexto,
+                })
+              }
+              className="btn btn-primary text-xs flex items-center gap-1.5 cursor-pointer py-1.5 px-3.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>Imprimir corte</span>
+            </button>
+          </div>
         )}
       </div>
 

@@ -687,6 +687,7 @@ export default function CajaMostrador() {
               recibidoNum={recibidoNum}
               cambioEntregar={cambioEntregar}
               faltantePago={faltantePago}
+              esAdmin={esAdmin}
               descuentoPOS={descuentoPOS}
               setDescuentoPOS={setDescuentoPOS}
               descuentoAplicado={descuentoAplicado}

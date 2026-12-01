@@ -5,6 +5,7 @@ import {
   RefreshCw,
   Clock,
   Radar,
+  Network,
   Router as RouterIcon,
   Users,
   ZoomIn,
@@ -19,7 +20,7 @@ import {
   Play,
 } from 'lucide-react';
 import api from '../../services/api';
-import { FilterPills, EmptyState, Skeleton } from '../ui';
+import { PageHeader, FilterPills, EmptyState, Skeleton } from '../ui';
 import ModalEscanerVecinos from './ModalEscanerVecinos';
 import NodoClienteDiagrama from './NodoClienteDiagrama';
 import BuscadorTopologia from './BuscadorTopologia';
@@ -70,7 +71,7 @@ function TopologiaSkeleton() {
   );
 }
 
-export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false }) {
+export default function DiagramaTopologiaRed({ onRecargarTodo }) {
   const [topologia, setTopologia] = useState(null);
   const [cargandoBase, setCargandoBase] = useState(true);
   const [filtroEstado, setFiltroEstado] = useState('todos'); // 'todos' | 'en_linea' | 'regular' | 'sin_conexion'
@@ -634,91 +635,108 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
     });
   };
 
-  return (
+  const accionesHeader = (
+    <div className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={() => setModalVecinosAbierto(true)}
+        disabled={routersRealesCount === 0}
+        className="btn btn-secondary h-9 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer"
+        title="Detectar MikroTiks o antenas AP conectadas en la red (MNDP/LLDP)"
+      >
+        <Radar className="w-3.5 h-3.5 text-ink-500" />
+        <span>Escanear red</span>
+      </button>
+
+      {pantallaCompleta ? (
+        <button
+          type="button"
+          onClick={() => setPantallaCompleta(false)}
+          className="btn btn-secondary h-9 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          title="Salir de pantalla completa (Esc)"
+        >
+          <Minimize2 className="w-3.5 h-3.5 text-ink-600" />
+          <span>Salir</span>
+          <span className="hidden sm:inline text-[11px] text-ink-400">· Esc</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setPantallaCompleta(true)}
+          className="btn btn-secondary h-9 px-3 text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+          title="Ver topología en pantalla completa"
+        >
+          <Maximize2 className="w-3.5 h-3.5 text-ink-500" />
+          <span className="hidden sm:inline">Pantalla completa</span>
+        </button>
+      )}
+    </div>
+  );
+
+  const contenidoTopologia = (
     <div
       className={
         pantallaCompleta
-          ? 'fixed inset-0 z-40 overflow-y-auto bg-[#f6f6f7] p-4 sm:p-6 space-y-4 animate-fade-in'
+          ? 'fixed inset-0 z-[60] overflow-y-auto bg-[#f6f6f7] p-4 sm:p-6 space-y-4 animate-fade-in'
           : 'space-y-5'
       }
     >
-      {/* ── ENCABEZADO Y CONTROLES SUPERIORES ──────────────────────────────────── */}
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          {embedded && !pantallaCompleta ? (
-            <h2 className="text-sm font-semibold text-ink-900">Topología de red</h2>
-          ) : (
-            <h2 className="text-lg font-semibold text-ink-900 tracking-tight">
-              Topología de red
-            </h2>
-          )}
-          {pantallaCompleta && (
-            <span className="rounded-md bg-ink-200/70 px-2 py-0.5 text-[11px] font-medium text-ink-700">
-              Pantalla completa · Esc para salir
-            </span>
-          )}
+      {!pantallaCompleta ? (
+        <PageHeader title="Topología" icon={Network} actions={accionesHeader} />
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-ink-200 pb-3">
+          <h2 className="text-base font-semibold text-ink-900 tracking-tight">Topología</h2>
+          {accionesHeader}
         </div>
+      )}
 
-        <div className="flex flex-wrap items-center gap-3 w-full xl:w-auto">
-          <BuscadorTopologia
-            refBuscador={refBuscador}
-            inputBusquedaRef={inputBusquedaRef}
-            busquedaCliente={busquedaCliente}
-            onBusquedaChange={setBusquedaCliente}
-            dropdownAbierto={dropdownAbierto}
-            setDropdownAbierto={setDropdownAbierto}
-            modoBuscador={modoBuscador}
-            setModoBuscador={setModoBuscador}
-            avisoBuscador={avisoBuscador}
-            setAvisoBuscador={setAvisoBuscador}
-            sectorActivoBase={sectorActivoBase}
-            buscandoRed={buscandoRed}
-            clientesRed={clientesRed}
-            clientesSectorDropdown={clientesSectorDropdown}
-            mapaSectores={mapaSectores}
-            onSeleccionarCliente={seleccionarClienteEnTopologia}
-          />
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <BuscadorTopologia
+          refBuscador={refBuscador}
+          inputBusquedaRef={inputBusquedaRef}
+          busquedaCliente={busquedaCliente}
+          onBusquedaChange={setBusquedaCliente}
+          dropdownAbierto={dropdownAbierto}
+          setDropdownAbierto={setDropdownAbierto}
+          modoBuscador={modoBuscador}
+          setModoBuscador={setModoBuscador}
+          avisoBuscador={avisoBuscador}
+          setAvisoBuscador={setAvisoBuscador}
+          sectorActivoBase={sectorActivoBase}
+          buscandoRed={buscandoRed}
+          clientesRed={clientesRed}
+          clientesSectorDropdown={clientesSectorDropdown}
+          mapaSectores={mapaSectores}
+          onSeleccionarCliente={seleccionarClienteEnTopologia}
+        />
 
-          <button
-            type="button"
-            onClick={() => setModalVecinosAbierto(true)}
-            disabled={routersRealesCount === 0}
-            className="btn btn-secondary py-1.5 px-3 h-9 text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            title="Detectar MikroTiks o antenas AP conectadas en la red (MNDP/LLDP)"
-          >
-            <Radar className="w-3.5 h-3.5 text-ink-500" />
-            <span>Escanear red</span>
-          </button>
-
-          <FilterPills
-            value={filtroEstado}
-            onChange={(nuevo) => {
-              setFiltroEstado(nuevo);
-              setPaginaRamas(1);
-            }}
-            options={[
-              { id: 'todos', label: `Todos (${clientesSectorEnVivo.length})` },
-              {
-                id: 'en_linea',
-                label: `En línea (${totalOnlineSector})`,
-                dot: 'bg-emerald-600',
-              },
-              {
-                id: 'regular',
-                label: `Regular (${regularesCount})`,
-                dot: 'bg-amber-500',
-              },
-              {
-                id: 'sin_conexion',
-                label: `Offline (${offlineCount})`,
-                dot: 'bg-ink-400',
-              },
-            ]}
-          />
-        </div>
+        <FilterPills
+          value={filtroEstado}
+          onChange={(nuevo) => {
+            setFiltroEstado(nuevo);
+            setPaginaRamas(1);
+          }}
+          options={[
+            { id: 'todos', label: `Todos (${clientesSectorEnVivo.length})` },
+            {
+              id: 'en_linea',
+              label: `En línea (${totalOnlineSector})`,
+              dot: 'bg-emerald-600',
+            },
+            {
+              id: 'regular',
+              label: `Regular (${regularesCount})`,
+              dot: 'bg-amber-500',
+            },
+            {
+              id: 'sin_conexion',
+              label: `Offline (${offlineCount})`,
+              dot: 'bg-ink-400',
+            },
+          ]}
+        />
       </div>
 
-      {/* ── LIENZO PRINCIPAL DE TOPOLOGÍA ──────────────────────────────────────── */}
       {cargandoBase ? (
         <TopologiaSkeleton />
       ) : listaRouters.length === 0 ? (
@@ -736,7 +754,6 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
         </div>
       ) : (
         <div className="card p-4 sm:p-6 relative md:min-h-[540px] flex flex-col justify-between gap-4">
-          {/* ── BARRA COMPACTA DE AP SELECCIONADO, VISTA DE RAMAS Y ZOOM ─────── */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-ink-100 text-xs">
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
               {sectorActivoBase ? (
@@ -825,26 +842,10 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
                 >
                   <span>Ajustar</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setPantallaCompleta((prev) => !prev)}
-                  className="p-1.5 rounded text-ink-600 hover:bg-white hover:text-ink-900 cursor-pointer"
-                  title={pantallaCompleta ? 'Salir de pantalla completa' : 'Pantalla completa'}
-                  aria-label={
-                    pantallaCompleta ? 'Salir de pantalla completa' : 'Ver topología en pantalla completa'
-                  }
-                >
-                  {pantallaCompleta ? (
-                    <Minimize2 className="w-3.5 h-3.5" />
-                  ) : (
-                    <Maximize2 className="w-3.5 h-3.5" />
-                  )}
-                </button>
               </div>
             </div>
           </div>
 
-          {/* ── LIENZO DE TOPOLOGÍA CON SCROLL HORIZONTAL Y ZOOM ─────────────── */}
           <div ref={viewportRef} className="w-full overflow-x-auto pb-2">
             <div
               style={
@@ -1201,7 +1202,6 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
             </div>
           </div>
 
-          {/* ── LEYENDA TÉCNICA INFERIOR Y SONDEO EN VIVO ────────────────────── */}
           <div className="pt-3.5 border-t border-ink-100 flex flex-wrap items-center justify-between gap-3 text-xs text-ink-600 select-none">
             <div className="flex flex-wrap items-center gap-5">
               <div className="flex items-center gap-2">
@@ -1324,4 +1324,10 @@ export default function DiagramaTopologiaRed({ onRecargarTodo, embedded = false 
       />
     </div>
   );
+
+  if (pantallaCompleta && typeof document !== 'undefined') {
+    return createPortal(contenidoTopologia, document.body);
+  }
+
+  return contenidoTopologia;
 }

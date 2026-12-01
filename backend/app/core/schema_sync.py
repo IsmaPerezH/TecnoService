@@ -716,12 +716,8 @@ async def verificar_y_sincronizar_esquema(session: AsyncSession) -> None:
             async with session.begin_nested():
                 await session.execute(text("CREATE EXTENSION IF NOT EXISTS pg_trgm;"))
                 await session.execute(text(
-                    "CREATE INDEX IF NOT EXISTS idx_clientes_nombre_trgm "
-                    "ON clientes USING gin (nombre_completo gin_trgm_ops);"
-                ))
-                await session.execute(text(
-                    "CREATE INDEX IF NOT EXISTS idx_clientes_telefono_trgm "
-                    "ON clientes USING gin (telefono gin_trgm_ops);"
+                    "CREATE INDEX IF NOT EXISTS idx_titulares_nombre_trgm "
+                    "ON titulares USING gin (nombre_completo gin_trgm_ops);"
                 ))
         except Exception as exc:
             logger.warning("No se pudieron habilitar índices pg_trgm en clientes: %s", exc)

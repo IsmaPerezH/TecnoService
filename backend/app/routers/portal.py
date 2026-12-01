@@ -283,16 +283,20 @@ async def crear_ticket_portal(
 
     _validar_titularidad_portal(cliente, portal_token, optional_user)
 
-    usuario_creador_id = cliente.usuario_id
+    usuario_creador_id = (
+        optional_user.id
+        if (optional_user is not None and getattr(optional_user, "rol_id", None) is not None)
+        else None
+    )
     if not usuario_creador_id:
         usuario_creador_id = (await db.execute(select(Usuario.id).where(Usuario.nombre_usuario == "sistema").limit(1))).scalar()
-        if not usuario_creador_id:
-            usuario_creador_id = (await db.execute(select(Usuario.id).where(Usuario.activo == True).order_by(Usuario.id).limit(1))).scalar()
-        if not usuario_creador_id:
-            raise HTTPException(
-                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-                detail="La cuenta de servicio 'sistema' no está configurada; no es posible registrar el reporte.",
-            )
+    if not usuario_creador_id:
+        usuario_creador_id = (await db.execute(select(Usuario.id).where(Usuario.activo == True).order_by(Usuario.id).limit(1))).scalar()
+    if not usuario_creador_id:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No hay una cuenta administrativa activa para registrar el reporte.",
+        )
 
     nuevo_ticket = Ticket(
         cliente_id=cliente.id,

@@ -136,8 +136,80 @@ export default function TabNotificacionesWhatsApp({
               description="Los avisos automáticos de vencimiento, recibos de pago y mensajes enviados por WhatsApp aparecerán aquí."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <>
+              {/* Vista móvil */}
+              <div className="md:hidden divide-y divide-ink-100">
+                {notificacionesFiltradas.map((n) => {
+                  const waUrl = normalizarWaLink(n.cliente_telefono, n.mensaje);
+                  const fechaTxt = n.enviado_en
+                    ? new Date(n.enviado_en).toLocaleString('es-MX', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })
+                    : n.programado_en
+                    ? new Date(n.programado_en).toLocaleString('es-MX', {
+                        dateStyle: 'short',
+                        timeStyle: 'short',
+                      })
+                    : '—';
+
+                  return (
+                    <div key={n.id} className="p-4 space-y-2 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-semibold text-ink-900 truncate">
+                            <span className="font-mono text-ink-400 mr-1.5">#{n.id}</span>
+                            {n.cliente_nombre}
+                          </div>
+                          <div className="text-[11px] text-ink-500 mt-0.5 flex flex-wrap items-center gap-x-2">
+                            <span className="font-mono">{n.cliente_telefono || '—'}</span>
+                            <span>·</span>
+                            <span>{ETIQUETAS_TIPO_NOTIF[n.tipo] || n.tipo}</span>
+                          </div>
+                        </div>
+                        <Badge
+                          tone={
+                            n.estado === 'enviada'
+                              ? 'emerald'
+                              : n.estado === 'pendiente'
+                              ? 'amber'
+                              : 'red'
+                          }
+                        >
+                          {n.estado}
+                        </Badge>
+                      </div>
+
+                      {n.mensaje && (
+                        <p className="text-[11px] text-ink-600 line-clamp-2">{n.mensaje}</p>
+                      )}
+                      {n.error_mensaje && (
+                        <p className="text-[11px] text-amber-700 line-clamp-2">{n.error_mensaje}</p>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-ink-100 text-[11px] text-ink-500 tabular">
+                        <span>{fechaTxt}</span>
+                        {waUrl && (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-secondary py-1 px-2.5 text-[11px] inline-flex items-center gap-1"
+                            title="Abrir mensaje en WhatsApp"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            <span>wa.me</span>
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Vista escritorio */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-ink-200 bg-surface-50 text-[12px] font-medium text-ink-500">
                     <th className="py-3 px-4">ID</th>
@@ -221,7 +293,8 @@ export default function TabNotificacionesWhatsApp({
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>

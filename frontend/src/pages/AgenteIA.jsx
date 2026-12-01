@@ -5,7 +5,7 @@ import { PageHeader, PageTabs, ToastNotification } from '../components/ui';
 import TabNotificacionesWhatsApp from '../components/agente/TabNotificacionesWhatsApp';
 import TabConfigWhatsApp from '../components/agente/TabConfigWhatsApp';
 
-export default function AgenteIA({ embedded = false }) {
+export default function AgenteIA() {
   const [tabActiva, setTabActiva] = useState('notificaciones');
   const [toast, setToast] = useState(null);
 
@@ -243,7 +243,7 @@ export default function AgenteIA({ embedded = false }) {
         />
       )}
 
-      {!embedded && <PageHeader icon={MessageSquare} title="Agente y WhatsApp" />}
+      <PageHeader icon={MessageSquare} title="WhatsApp y Avisos" />
 
       <PageTabs
         tabs={[

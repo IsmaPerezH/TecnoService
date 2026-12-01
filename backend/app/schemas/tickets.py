@@ -1,7 +1,23 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 from app.models.tickets import TipoTicketEnum, EstadoTicketEnum, PrioridadEnum
+
+_TIPO_TICKET_ALIASES = {
+    "intermitencia": "lentitud",
+    "falla_equipo": "equipo",
+    "visita_tecnica": "instalacion",
+    "cambio_domicilio": "instalacion",
+    "consulta_cobro": "administrativo",
+    "facturacion": "administrativo",
+}
+
+
+def _normalizar_tipo_ticket(v):
+    if isinstance(v, str):
+        low = v.strip().lower()
+        return _TIPO_TICKET_ALIASES.get(low, low)
+    return v
 
 
 class ComentarioCreate(BaseModel):
@@ -29,6 +45,11 @@ class TicketBase(BaseModel):
     prioridad: PrioridadEnum = PrioridadEnum.media
     asignado_a_usuario_id: Optional[int] = None
 
+    @field_validator("tipo", mode="before")
+    @classmethod
+    def validar_tipo(cls, v):
+        return _normalizar_tipo_ticket(v)
+
 
 class TicketCreate(TicketBase):
     pass
@@ -41,6 +62,11 @@ class TicketUpdate(BaseModel):
     prioridad: Optional[PrioridadEnum] = None
     estado: Optional[EstadoTicketEnum] = None
     asignado_a_usuario_id: Optional[int] = None
+
+    @field_validator("tipo", mode="before")
+    @classmethod
+    def validar_tipo(cls, v):
+        return _normalizar_tipo_ticket(v)
 
 
 class TicketRead(TicketBase):

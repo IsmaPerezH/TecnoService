@@ -314,9 +314,7 @@ export default function PortalCliente() {
     );
   }
 
-  // ============================================================================
   // 1. VISTA DE LOGIN DEL CLIENTE
-  // ============================================================================
   if (!cliente) {
     return (
       <div className="relative min-h-screen w-full flex items-center justify-center p-4 pt-16 overflow-hidden bg-side-950 font-sans antialiased">
@@ -448,9 +446,7 @@ export default function PortalCliente() {
     );
   }
 
-  // ============================================================================
   // 2. VISTA AUTENTICADA DEL PORTAL DE CLIENTES
-  // ============================================================================
   const estadoTexto =
     cliente.estado === 'suspendido' || cliente.semaforo === 'rojo'
       ? 'Servicio suspendido'

@@ -39,6 +39,7 @@ export default function PasoCobroPOS({
   recibidoNum,
   cambioEntregar,
   faltantePago,
+  esAdmin = false,
   descuentoPOS,
   setDescuentoPOS,
   descuentoAplicado = 0,
@@ -483,20 +484,27 @@ export default function PasoCobroPOS({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
               <div>
-                <label className="text-[11px] font-medium text-ink-600 block mb-1">Descuento ($)</label>
+                <label className="text-[11px] font-medium text-ink-600 block mb-1">
+                  {esAdmin ? 'Descuento ($)' : 'Descuento ($) · Solo Admin'}
+                </label>
                 <input
                   type="number"
                   step="any"
                   min="0"
                   max={subtotalCarrito}
-                  value={descuentoPOS}
-                  onChange={(e) => setDescuentoPOS(e.target.value)}
+                  disabled={!esAdmin}
+                  value={esAdmin ? descuentoPOS : '0.00'}
+                  onChange={(e) => esAdmin && setDescuentoPOS(e.target.value)}
                   className={`input text-xs py-1 px-2 font-mono tabular text-right ${
-                    descuentoInvalido ? 'border-red-400 text-red-700 focus:border-red-500' : ''
+                    !esAdmin
+                      ? 'bg-ink-100 text-ink-400 cursor-not-allowed'
+                      : descuentoInvalido
+                      ? 'border-red-400 text-red-700 focus:border-red-500'
+                      : ''
                   }`}
                   placeholder="0.00"
                 />
-                {descuentoInvalido && (
+                {esAdmin && descuentoInvalido && (
                   <p className="text-[11px] text-red-600 font-medium mt-1">
                     {mensajeDescuentoInvalido}
                   </p>

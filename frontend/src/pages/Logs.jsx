@@ -140,7 +140,7 @@ function formatearJson(obj) {
   }
 }
 
-export default function Logs({ embedded = false }) {
+export default function Logs() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [modulos, setModulos] = useState([]);
@@ -221,24 +221,9 @@ export default function Logs({ embedded = false }) {
 
   return (
     <div className="space-y-4">
-      {!embedded ? (
-        <PageHeader
-          title="Logs"
-          actions={
-            <button
-              type="button"
-              onClick={cargarLogs}
-              disabled={cargando}
-              className="btn btn-secondary text-xs cursor-pointer"
-            >
-              <RefreshCw className={`h-3.5 w-3.5 ${cargando ? 'animate-spin' : ''}`} />
-              <span>Actualizar</span>
-            </button>
-          }
-        />
-      ) : (
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">Logs del sistema</h2>
+      <PageHeader
+        title="Logs"
+        actions={
           <button
             type="button"
             onClick={cargarLogs}
@@ -248,8 +233,8 @@ export default function Logs({ embedded = false }) {
             <RefreshCw className={`h-3.5 w-3.5 ${cargando ? 'animate-spin' : ''}`} />
             <span>Actualizar</span>
           </button>
-        </div>
-      )}
+        }
+      />
 
       {error && <ToastNotification type="error" message={error} onClose={() => setError('')} />}
 

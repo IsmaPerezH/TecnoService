@@ -14,7 +14,7 @@ import {
 import ModalNuevaInstalacion from '../components/instalaciones/ModalNuevaInstalacion';
 import { imprimirHojaServicio, imprimirFormatoOrdenBlanco } from '../utils/impresion';
 
-export default function Instalaciones({ embedded = false }) {
+export default function Instalaciones() {
   const location = useLocation();
   const navigate = useNavigate();
   const [ordenes, setOrdenes] = useState([]);
@@ -198,14 +198,7 @@ export default function Instalaciones({ embedded = false }) {
         />
       )}
 
-      {!embedded ? (
-        <PageHeader title="Instalaciones" icon={Wrench} actions={accionesHeader} />
-      ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-ink-900">Órdenes de instalación</h2>
-          {accionesHeader}
-        </div>
-      )}
+      <PageHeader title="Instalaciones" icon={Wrench} actions={accionesHeader} />
 
       <div className="card p-5 space-y-4">
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-ink-100 pb-3">
