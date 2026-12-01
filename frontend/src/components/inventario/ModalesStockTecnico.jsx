@@ -1,7 +1,9 @@
+// Modal para consultar y ajustar el material asignado a cada tecnico.
 import React from 'react';
 import { Truck, RotateCcw, Trash2, Loader2 } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
 
+// Modal para traspasar artículos desde la bodega hacia la camioneta de un técnico.
 export function ModalTraspasoTecnico({
   open,
   onClose,
@@ -163,6 +165,7 @@ export function ModalTraspasoTecnico({
   );
 }
 
+// Modal para registrar la devolución de material desde un técnico hacia la bodega.
 export function ModalDevolucionTecnico({
   open,
   onClose,

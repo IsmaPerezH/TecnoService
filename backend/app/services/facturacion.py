@@ -1,3 +1,5 @@
+"""Calcula fechas de vencimiento, días de gracia y estado de pago de clientes."""
+
 from calendar import monthrange
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -10,14 +12,17 @@ DIAS_SEMANA_VALIDOS = range(1, 8)
 
 
 def ultimo_dia_mes(anio: int, mes: int) -> int:
+    """Devuelve el último día calendario del mes indicado."""
     return monthrange(anio, mes)[1]
 
 
 def ancla_en_mes(anio: int, mes: int, ancla: int) -> int:
+    """Ajusta el día de corte al rango válido del mes (por ejemplo, 28 en febrero)."""
     return min(max(int(ancla), 1), ultimo_dia_mes(anio, mes))
 
 
 def siguiente_ancla(desde: date, ancla: int) -> date:
+    """Calcula la próxima fecha de corte posterior a la fecha indicada."""
     candidata = date(desde.year, desde.month, ancla_en_mes(desde.year, desde.month, ancla))
     if candidata <= desde:
         if desde.month == 12:
@@ -29,10 +34,12 @@ def siguiente_ancla(desde: date, ancla: int) -> date:
 
 
 def fin_ciclo(desde: date, ancla: int) -> date:
+    """Devuelve el último día cubierto antes del siguiente día de corte."""
     return siguiente_ancla(desde, ancla) - timedelta(days=1)
 
 
 def fin_mes_gratis(fecha_instalacion: date) -> date:
+    """Calcula la fecha en que termina el primer mes de cortesía desde la instalación."""
     if fecha_instalacion.month == 12:
         anio, mes = fecha_instalacion.year + 1, 1
     else:
@@ -42,6 +49,7 @@ def fin_mes_gratis(fecha_instalacion: date) -> date:
 
 
 def normalizar_dias_semana(dias: Optional[Iterable[int]]) -> Optional[list[int]]:
+    """Limpia los días de la semana activos (1 a 7); devuelve None si aplican todos."""
     if not dias:
         return None
     validos: set[int] = set()
@@ -59,6 +67,7 @@ def normalizar_dias_semana(dias: Optional[Iterable[int]]) -> Optional[list[int]]
 
 
 def contar_dias_activos(desde: date, hasta: date, dias_semana: Optional[list[int]]) -> int:
+    """Cuenta cuántos días dentro del rango corresponden a los días activos del cliente."""
     if desde > hasta:
         return 0
     dias_norm = normalizar_dias_semana(dias_semana)
@@ -74,6 +83,7 @@ def contar_dias_activos(desde: date, hasta: date, dias_semana: Optional[list[int
 
 
 def sumar_dias_activos(desde: date, cantidad: int, dias_semana: Optional[list[int]]) -> date:
+    """Avanza la cantidad indicada contando solo los días de la semana habilitados."""
     cantidad = max(int(cantidad), 1)
     dias_norm = normalizar_dias_semana(dias_semana)
     if not dias_norm:
@@ -89,12 +99,14 @@ def sumar_dias_activos(desde: date, cantidad: int, dias_semana: Optional[list[in
 
 
 def tarifa_diaria(precio_mensual: Decimal | float | int) -> Decimal:
+    """Calcula el costo por día dividiendo la mensualidad entre 30 días."""
     return (Decimal(str(precio_mensual)) / Decimal(DIAS_BASE_MES)).quantize(
         Decimal("0.01"), rounding=ROUND_HALF_UP
     )
 
 
 def calcular_dias_pagados(monto: Decimal | float | int, precio_mensual: Decimal | float | int) -> int:
+    """Convierte un monto abonado en la cantidad de días de servicio que cubre."""
     precio_dec = Decimal(str(precio_mensual))
     tarifa = tarifa_diaria(precio_dec)
     if precio_dec <= 0 or tarifa <= 0:
@@ -113,6 +125,7 @@ def monto_ciclo(
     hasta: date,
     dias_semana: Optional[list[int]] = None,
 ) -> Decimal:
+    """Calcula el cobro completo o proporcional de un ciclo de facturación."""
     precio = Decimal(str(precio_mensual))
     dias_ciclo = contar_dias_activos(ciclo_inicio, ciclo_fin, dias_semana)
     dias_cubiertos = contar_dias_activos(desde, hasta, dias_semana)
@@ -128,6 +141,7 @@ def monto_ciclo(
 async def generar_folio_secuencial(
     db: AsyncSession, modelo, prefijo_codigo: str, lock_id: int
 ) -> str:
+    """Genera el siguiente folio anual consecutivo bloqueando la serie para evitar repetidos."""
     prefijo = f"{prefijo_codigo}-{date.today().year}-"
     await db.execute(text(f"SELECT pg_advisory_xact_lock({int(lock_id)})"))
     res = await db.execute(
@@ -156,7 +170,7 @@ async def establecer_contexto_historial_cliente(
     usuario_id: Optional[int] = None,
     motivo: Optional[str] = None,
 ) -> None:
-    """Inyecta metadatos locales a la transacción actual para el trigger trg_clientes_historial_estado."""
+    """Guarda el origen, usuario y motivo del cambio para el registro automático de historial."""
     await db.execute(
         text(
             "SELECT "
@@ -173,6 +187,7 @@ async def establecer_contexto_historial_cliente(
 
 
 def tiene_promesa_activa_sql(ahora_utc: datetime):
+    """Subconsulta que verifica si el cliente tiene una promesa de pago vigente."""
     from app.models.clientes import Cliente
     from app.models.promesas import EstadoPromesaEnum, PromesaPago
 
@@ -186,6 +201,7 @@ def tiene_promesa_activa_sql(ahora_utc: datetime):
 
 
 def expresion_semaforo_sql(hoy: date, ahora_utc: datetime):
+    """Expresión de base de datos que clasifica al cliente en verde, ámbar, rojo o sin servicio."""
     from app.config import settings
     from app.models.clientes import Cliente, EstadoClienteEnum, Titular
 

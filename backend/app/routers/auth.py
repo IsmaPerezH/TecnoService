@@ -1,3 +1,5 @@
+"""Endpoints de inicio de sesión, perfil del usuario actual y cambio de contraseña."""
+
 import asyncio
 from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -9,16 +11,16 @@ from app.database import get_db
 from app.models.usuarios import Usuario
 from app.core.security import (
     DUMMY_PASSWORD_HASH,
-    verify_password,
-    hash_password,
-    create_access_token,
-    decode_token,
+    verificar_clave,
+    cifrar_clave,
+    crear_token,
+    decodificar_token,
     firma_version_password,
     revocar_token_jti,
 )
 from app.core.dependencies import (
     COOKIE_TOKEN_NAME,
-    CurrentUser,
+    UsuarioActual,
     DBSession,
     oauth2_scheme,
     _extraer_token,
@@ -32,8 +34,9 @@ router = APIRouter(prefix="/auth", tags=["Autenticacion"])
 
 
 def _emitir_token_y_cookie(response: Response, usuario: Usuario) -> tuple[str, int]:
+    """Genera el token de sesión del usuario y lo guarda en la cookie."""
     max_age_sec = settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60
-    token = create_access_token(data={
+    token = crear_token(data={
         "sub": usuario.nombre_usuario,
         "rol_id": usuario.rol_id,
         "pwd_v": firma_version_password(usuario.contrasena_hash),
@@ -57,6 +60,7 @@ async def login(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(40, 60, "login")),
 ) -> Token:
+    """Inicia sesión con usuario y contraseña y emite el token de acceso."""
     username_norm = (form_data.username or "").strip().lower()
     if username_norm:
         await verificar_limite_clave(f"login_user:{username_norm}", 6, 60)
@@ -64,8 +68,9 @@ async def login(
     result = await db.execute(select(Usuario).where(Usuario.nombre_usuario == form_data.username))
     usuario = result.scalar_one_or_none()
 
+    # Verifica contra una clave ficticia si el usuario no existe para no revelar usuarios válidos
     hash_objetivo = usuario.contrasena_hash if usuario else DUMMY_PASSWORD_HASH
-    password_valida = await asyncio.to_thread(verify_password, form_data.password, hash_objetivo)
+    password_valida = await asyncio.to_thread(verificar_clave, form_data.password, hash_objetivo)
     if not usuario or not password_valida:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -95,10 +100,11 @@ async def logout(
     response: Response,
     token: Annotated[Optional[str], Depends(oauth2_scheme)],
 ):
+    """Cierra la sesión actual, invalida el token y borra la cookie."""
     raw_token = _extraer_token(request, token)
     if raw_token:
         try:
-            payload = decode_token(raw_token)
+            payload = decodificar_token(raw_token)
             revocar_token_jti(payload.get("jti"), payload.get("exp"))
         except Exception:
             pass
@@ -107,21 +113,23 @@ async def logout(
 
 
 @router.get("/me", response_model=UsuarioConRol)
-async def mi_perfil(current_user: CurrentUser) -> UsuarioConRol:
-    return UsuarioConRol.desde_modelo(current_user)
+async def mi_perfil(usuario_actual: UsuarioActual) -> UsuarioConRol:
+    """Devuelve los datos y el rol del usuario autenticado."""
+    return UsuarioConRol.desde_modelo(usuario_actual)
 
 
 @router.put("/me", response_model=UsuarioConRol)
 async def actualizar_mi_perfil(
     datos: PerfilUpdate,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: DBSession,
 ) -> UsuarioConRol:
-    if datos.correo.lower() != current_user.correo.lower():
+    """Actualiza el nombre, apellido y correo del usuario autenticado."""
+    if datos.correo.lower() != usuario_actual.correo.lower():
         existe_correo = await db.execute(
             select(Usuario).where(
                 func.lower(Usuario.correo) == datos.correo.strip().lower(),
-                Usuario.id != current_user.id,
+                Usuario.id != usuario_actual.id,
             )
         )
         if existe_correo.scalar_one_or_none():
@@ -130,12 +138,12 @@ async def actualizar_mi_perfil(
                 detail="El correo electrónico ya está registrado por otro usuario",
             )
 
-    current_user.nombre = datos.nombre.strip()
-    current_user.apellido = datos.apellido.strip()
-    current_user.correo = datos.correo.strip().lower()
+    usuario_actual.nombre = datos.nombre.strip()
+    usuario_actual.apellido = datos.apellido.strip()
+    usuario_actual.correo = datos.correo.strip().lower()
 
     await db.commit()
-    res = await db.execute(select(Usuario).options(selectinload(Usuario.rol)).where(Usuario.id == current_user.id))
+    res = await db.execute(select(Usuario).options(selectinload(Usuario.rol)).where(Usuario.id == usuario_actual.id))
     return UsuarioConRol.desde_modelo(res.scalar_one())
 
 
@@ -143,11 +151,12 @@ async def actualizar_mi_perfil(
 async def cambiar_mi_password(
     response: Response,
     datos: CambiarPassword,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: DBSession,
     _rl: None = Depends(rate_limit(5, 60, "cambiar_password")),
 ):
-    if not await asyncio.to_thread(verify_password, datos.contrasena_actual, current_user.contrasena_hash):
+    """Cambia la contraseña del usuario actual y renueva su sesión."""
+    if not await asyncio.to_thread(verificar_clave, datos.contrasena_actual, usuario_actual.contrasena_hash):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="La contraseña actual no es correcta",
@@ -158,8 +167,8 @@ async def cambiar_mi_password(
             detail="La nueva contraseña debe ser diferente a la actual",
         )
 
-    current_user.contrasena_hash = await asyncio.to_thread(hash_password, datos.nueva_contrasena)
+    usuario_actual.contrasena_hash = await asyncio.to_thread(cifrar_clave, datos.nueva_contrasena)
     await db.commit()
 
-    nuevo_token, _ = _emitir_token_y_cookie(response, current_user)
+    nuevo_token, _ = _emitir_token_y_cookie(response, usuario_actual)
     return {"mensaje": "Contraseña actualizada exitosamente", "access_token": nuevo_token, "token_type": "bearer"}

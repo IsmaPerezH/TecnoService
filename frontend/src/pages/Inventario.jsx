@@ -1,3 +1,4 @@
+// Gestión de bodega, movimientos de stock, vales de salida y stock de técnicos.
 import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/api';
@@ -76,6 +77,7 @@ const PRODUCTO_INICIAL = {
   stock_inicial: 0,
 };
 
+// Administra catálogo de productos, entradas, vales de salida y material en campo.
 export default function Inventario() {
   const location = useLocation();
   const [tabActiva, setTabActiva] = useState(() => {
@@ -238,7 +240,8 @@ export default function Inventario() {
     };
   }, [location.state?.tab, cargarVales, cargarStockTecnicos]);
 
-  const handleCrearVale = async (e) => {
+  // Registra un vale de salida de material para un técnico y lo manda a imprimir.
+  const crearVale = async (e) => {
     e.preventDefault();
     if (!formNuevoVale.tecnico_id) {
       setErrorModal('Selecciona al técnico responsable.');
@@ -302,7 +305,8 @@ export default function Inventario() {
     setModalLiquidarVale(true);
   };
 
-  const handleLiquidarVale = async (e) => {
+  // Registra el material usado y devuelve a bodega el sobrante del vale.
+  const liquidarVale = async (e) => {
     e.preventDefault();
     if (!valeALiquidar) return;
 
@@ -364,7 +368,7 @@ export default function Inventario() {
     setModalTraspasoTecnico(true);
   };
 
-  const handleTraspasarTecnico = async (e) => {
+  const traspasarTecnico = async (e) => {
     e.preventDefault();
     if (!formTraspasoTecnico.tecnico_id) {
       setErrorModal('Selecciona el técnico que recibirá el material.');
@@ -425,7 +429,7 @@ export default function Inventario() {
     setModalDevolucionTecnico(true);
   };
 
-  const handleDevolverTecnico = async (e) => {
+  const devolverTecnico = async (e) => {
     e.preventDefault();
     const detallesValidos = formDevolucionTecnico.detalles.filter(
       (d) => Number(d.cantidad_devolver) > 0
@@ -516,7 +520,7 @@ export default function Inventario() {
     setModalProductoAbierto(true);
   };
 
-  const handleEliminarProducto = async () => {
+  const eliminarProducto = async () => {
     if (!productoAEliminar) return;
     setGuardando(true);
     try {
@@ -531,7 +535,7 @@ export default function Inventario() {
     }
   };
 
-  const handleCrearProducto = async (e) => {
+  const crearProducto = async (e) => {
     e.preventDefault();
     setGuardando(true);
     setErrorModal('');
@@ -606,7 +610,7 @@ export default function Inventario() {
     });
   };
 
-  const handleEntradaStock = async (e) => {
+  const entradaStock = async (e) => {
     e.preventDefault();
     setGuardando(true);
     setErrorModal('');
@@ -992,7 +996,7 @@ export default function Inventario() {
         categorias={CATEGORIAS}
         guardando={guardando}
         errorModal={errorModal}
-        onSubmit={handleCrearProducto}
+        onSubmit={crearProducto}
       />
 
       <EscanerCodigoBarras
@@ -1030,14 +1034,14 @@ export default function Inventario() {
         onAgregarFila={agregarFilaItemStock}
         onEliminarFila={eliminarFilaItemStock}
         onCambiarItem={cambiarItemStock}
-        onSubmit={handleEntradaStock}
+        onSubmit={entradaStock}
       />
 
       <ModalEliminarProducto
         producto={productoAEliminar}
         onClose={() => setProductoAEliminar(null)}
         guardando={guardando}
-        onConfirmar={handleEliminarProducto}
+        onConfirmar={eliminarProducto}
       />
 
       <ModalNuevoVale
@@ -1049,7 +1053,7 @@ export default function Inventario() {
         productos={productos}
         guardando={guardando}
         errorModal={errorModal}
-        onSubmit={handleCrearVale}
+        onSubmit={crearVale}
       />
 
       <ModalLiquidarVale
@@ -1060,7 +1064,7 @@ export default function Inventario() {
         setFormLiquidarVale={setFormLiquidarVale}
         guardando={guardando}
         errorModal={errorModal}
-        onSubmit={handleLiquidarVale}
+        onSubmit={liquidarVale}
       />
 
       <ModalTraspasoTecnico
@@ -1072,7 +1076,7 @@ export default function Inventario() {
         productos={productos}
         guardando={guardando}
         errorModal={errorModal}
-        onSubmit={handleTraspasarTecnico}
+        onSubmit={traspasarTecnico}
       />
 
       <ModalDevolucionTecnico
@@ -1082,7 +1086,7 @@ export default function Inventario() {
         setFormDevolucion={setFormDevolucionTecnico}
         guardando={guardando}
         errorModal={errorModal}
-        onSubmit={handleDevolverTecnico}
+        onSubmit={devolverTecnico}
       />
 
       {modalKardex && (

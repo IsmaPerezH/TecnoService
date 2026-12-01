@@ -1,3 +1,4 @@
+// Configuracion, ejecucion y descarga de respaldos de PostgreSQL y Drive.
 import React, { useState, useEffect } from 'react';
 import api from '../../services/api';
 import {
@@ -28,6 +29,7 @@ const DIAS_SEMANA = [
   { value: 6, label: 'Domingo' },
 ];
 
+// Convierte un tamaño en bytes a texto legible en B, KB o MB.
 function formatearTamano(bytes) {
   if (!bytes && bytes !== 0) return '—';
   if (bytes < 1024) return `${bytes} B`;
@@ -35,6 +37,7 @@ function formatearTamano(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
+// Panel para programar respaldos automáticos de PostgreSQL, subir a Drive y descargar copias.
 export default function TabRespaldosBD({ embedded = false }) {
   const [config, setConfig] = useState({
     habilitado: true,
@@ -116,7 +119,8 @@ export default function TabRespaldosBD({ embedded = false }) {
     };
   }, []);
 
-  const handleGuardarConfig = async (e) => {
+  // Guarda la frecuencia, retención y opciones de Google Drive en el servidor.
+  const guardarConfig = async (e) => {
     e.preventDefault();
     setGuardandoConfig(true);
     setMsg(null);
@@ -141,7 +145,8 @@ export default function TabRespaldosBD({ embedded = false }) {
     }
   };
 
-  const handleVerificarRclone = async () => {
+  // Comprueba si rclone está instalado y conectado con el remoto de Google Drive.
+  const verificarRclone = async () => {
     setVerificandoRclone(true);
     setMsg(null);
     try {
@@ -175,7 +180,8 @@ export default function TabRespaldosBD({ embedded = false }) {
     }
   };
 
-  const handleEjecutarRespaldo = async () => {
+  // Dispara un respaldo inmediato de la base de datos y actualiza el historial.
+  const ejecutarRespaldo = async () => {
     setEjecutando(true);
     setMsg(null);
     try {
@@ -209,7 +215,8 @@ export default function TabRespaldosBD({ embedded = false }) {
     }
   };
 
-  const handleSubirDrive = async (item) => {
+  // Sube o reintenta el envío de un respaldo local hacia Google Drive.
+  const subirDrive = async (item) => {
     setSubiendoId(item.id);
     setMsg(null);
     try {
@@ -227,6 +234,7 @@ export default function TabRespaldosBD({ embedded = false }) {
     }
   };
 
+  // Descarga el archivo SQL o comprimido de un respaldo al equipo del usuario.
   const handleDescargar = async (item) => {
     setDescargandoId(item.id);
     try {
@@ -251,6 +259,7 @@ export default function TabRespaldosBD({ embedded = false }) {
     }
   };
 
+  // Borra el registro y el archivo local del respaldo seleccionado.
   const confirmarEliminar = async () => {
     if (!respaldoAEliminar) return;
     setEliminando(true);
@@ -365,7 +374,7 @@ export default function TabRespaldosBD({ embedded = false }) {
       )}
 
       {/* Configuración */}
-      <form onSubmit={handleGuardarConfig} className="card p-5 space-y-5">
+      <form onSubmit={guardarConfig} className="card p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ink-200">
           <h3 className="text-sm font-semibold text-ink-900">
             Configuración de respaldos PostgreSQL y Google Drive
@@ -374,7 +383,7 @@ export default function TabRespaldosBD({ embedded = false }) {
             <ActionButton
               variant="secondary"
               icon={verificandoRclone ? Loader2 : RefreshCw}
-              onClick={handleVerificarRclone}
+              onClick={verificarRclone}
               disabled={verificandoRclone}
             >
               Verificar rclone
@@ -568,7 +577,7 @@ export default function TabRespaldosBD({ embedded = false }) {
           <ActionButton
             variant="primary"
             icon={ejecutando ? Loader2 : Play}
-            onClick={handleEjecutarRespaldo}
+            onClick={ejecutarRespaldo}
             disabled={ejecutando}
           >
             {ejecutando ? 'Generando respaldo...' : 'Generar respaldo ahora'}
@@ -658,7 +667,7 @@ export default function TabRespaldosBD({ embedded = false }) {
                         item.archivo && (
                           <button
                             type="button"
-                            onClick={() => handleSubirDrive(item)}
+                            onClick={() => subirDrive(item)}
                             disabled={subiendoId === item.id}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-ink-200 bg-white hover:bg-ink-50 text-[11px] text-ink-700 cursor-pointer"
                           >
@@ -760,7 +769,7 @@ export default function TabRespaldosBD({ embedded = false }) {
                         {item.archivo && item.drive_estado !== 'subido' && (
                           <button
                             type="button"
-                            onClick={() => handleSubirDrive(item)}
+                            onClick={() => subirDrive(item)}
                             disabled={subiendoId === item.id}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-ink-200 bg-white hover:bg-ink-50 text-[11px] text-ink-700 cursor-pointer"
                           >

@@ -1,3 +1,4 @@
+// Visor filtrado de la bitácora de eventos y auditoría del sistema.
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   FileText,
@@ -17,6 +18,7 @@ import {
 
 const LIMITE_POR_PAGINA = 100;
 
+// Formatea una fecha y hora corta al estilo dd/mm/aa hh:mm:ss.
 function formatearHoraWinbox(valor) {
   if (!valor) return '—';
   const d = new Date(valor);
@@ -30,6 +32,7 @@ function formatearHoraWinbox(valor) {
   return `${dd}/${mm}/${yy} ${hh}:${mi}:${ss}`;
 }
 
+// Asigna color visual según si la acción es crítica, advertencia o informativa.
 function obtenerSeveridadWinbox(accion = '') {
   const txt = accion.toUpperCase();
   if (
@@ -77,6 +80,7 @@ function obtenerSeveridadWinbox(accion = '') {
   };
 }
 
+// Agrupa módulo, tabla y tipo de evento para mostrar etiquetas rápidas.
 function obtenerTopicosWinbox(log) {
   const mod = String(log.modulo || 'sistema').toLowerCase();
   const tabla = String(log.referencia_tabla || '').toLowerCase();
@@ -90,12 +94,14 @@ function obtenerTopicosWinbox(log) {
   return parts.join(', ');
 }
 
+// Convierte cualquier valor a texto breve para el resumen de cambios.
 function formatearValorCorto(val) {
   if (val === null || val === undefined) return 'null';
   if (typeof val === 'object') return JSON.stringify(val);
   return String(val);
 }
 
+// Construye una línea legible con usuario, acción y campos modificados.
 function construirMensajeWinbox(log) {
   const actor = log.usuario_username || log.usuario_nombre || `uid:${log.usuario_id}`;
   const accion = String(log.accion || '').toLowerCase();
@@ -129,6 +135,7 @@ function construirMensajeWinbox(log) {
   return `${actor}: ${accion} on ${ref}${sufijoCambios}${sufijoIp}`;
 }
 
+// Formatea un objeto como texto JSON legible para el detalle del evento.
 function formatearJson(obj) {
   if (!obj || (typeof obj === 'object' && Object.keys(obj).length === 0)) {
     return null;
@@ -140,6 +147,7 @@ function formatearJson(obj) {
   }
 }
 
+// Muestra la bitácora del sistema con filtros, paginación y detalle por evento.
 export default function Logs() {
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
@@ -167,6 +175,7 @@ export default function Logs() {
     return () => clearTimeout(t);
   }, [buscar]);
 
+  // Consulta la página actual de registros aplicando los filtros activos.
   const cargarLogs = useCallback(async () => {
     try {
       setCargando(true);

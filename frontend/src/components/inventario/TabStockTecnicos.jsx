@@ -1,3 +1,4 @@
+// Vista del inventario que lleva cada tecnico en campo.
 import React, { useMemo } from 'react';
 import { Truck, Plus, RotateCcw } from 'lucide-react';
 import { EmptyState, Skeleton, SkeletonTableRows } from '../ui';
@@ -21,6 +22,7 @@ const fmtMoneda = (n) =>
     maximumFractionDigits: 2,
   });
 
+// Agrupa y muestra el inventario asignado a cada técnico con filtros y botones de carga o devolución.
 export default function TabStockTecnicos({
   stockTecnicos = [],
   tecnicos = [],

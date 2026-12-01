@@ -1,3 +1,5 @@
+"""Tabla de prórrogas temporales de pago otorgadas a clientes."""
+
 from datetime import datetime
 from typing import Optional, TYPE_CHECKING
 import enum
@@ -11,6 +13,8 @@ if TYPE_CHECKING:
 
 
 class EstadoPromesaEnum(str, enum.Enum):
+    """Estados posibles de una promesa de pago."""
+
     activa = "activa"
     cumplida = "cumplida"
     vencida = "vencida"
@@ -18,6 +22,8 @@ class EstadoPromesaEnum(str, enum.Enum):
 
 
 class PromesaPago(Base):
+    """Prórroga temporal que mantiene activo el servicio mientras el cliente realiza su pago."""
+
     __tablename__ = "promesas_pago"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

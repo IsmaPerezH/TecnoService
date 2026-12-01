@@ -1,3 +1,5 @@
+"""Tablas de routers MikroTik, sus credenciales cifradas y el historial de sus respaldos."""
+
 from datetime import datetime
 from typing import Optional, List, TYPE_CHECKING
 from sqlalchemy import String, Boolean, Integer, Text, ForeignKey, DateTime, CheckConstraint, func
@@ -10,6 +12,8 @@ if TYPE_CHECKING:
 
 
 class Router(Base):
+    """Router MikroTik administrado por el sistema con su modo de control y corte."""
+
     __tablename__ = "routers"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -58,6 +62,8 @@ class Router(Base):
 
 
 class RespaldoMikrotik(Base):
+    """Registro de cada respaldo (.rsc y .backup) descargado de un router MikroTik."""
+
     __tablename__ = "respaldos_mikrotik"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

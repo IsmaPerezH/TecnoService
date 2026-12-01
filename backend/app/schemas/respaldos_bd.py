@@ -1,9 +1,13 @@
+"""Esquemas de configuración e historial de respaldos de la base de datos."""
+
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict
 
 
 class RespaldoBDConfigSchema(BaseModel):
+    """Parámetros de programación, retención y subida a la nube para respaldos."""
+
     habilitado: bool = True
     frecuencia: str = Field(default="diario", pattern="^(diario|cada_12h|semanal)$")
     hora_ejecucion: str = Field(default="03:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -16,6 +20,8 @@ class RespaldoBDConfigSchema(BaseModel):
 
 
 class RespaldoBDRead(BaseModel):
+    """Registro de lectura de un respaldo ejecutado de la base de datos."""
+
     id: int
     nombre_base: str
     origen: str

@@ -1,3 +1,4 @@
+// Listado y mapa de clientes de internet y compradores con filtros y acciones rápidas.
 import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
@@ -38,6 +39,7 @@ import {
 
 const MapaClientes = lazy(() => import('../components/clientes/MapaClientes'));
 
+// Muestra el listado paginado, vista en mapa, altas, bajas y corte rápido.
 export default function Clientes() {
   const FILAS_POR_PAGINA = 15;
   const navigate = useNavigate();
@@ -76,6 +78,7 @@ export default function Clientes() {
 
   const [clienteABajar, setClienteABajar] = useState(null);
 
+  // Carga los clientes con coordenadas para mostrarlos en el mapa.
   const cargarClientesMapa = useCallback(async () => {
     try {
       const res = await api.get('/clientes/mapa', {
@@ -93,6 +96,7 @@ export default function Clientes() {
     }
   }, [tabPadron, filtroSemaforo, buscarDebounced]);
 
+  // Consulta la página actual de clientes según pestaña, búsqueda y estado.
   const cargarClientes = useCallback(async () => {
     setCargandoClientes(true);
     try {
@@ -159,7 +163,7 @@ export default function Clientes() {
     setModalAbierto(true);
   };
 
-  const handleClienteGuardado = (data, fueEdicion) => {
+  const clienteGuardado = (data, fueEdicion) => {
     setModalAbierto(false);
     setClienteAEditar(null);
     setExitoMensaje(
@@ -172,7 +176,7 @@ export default function Clientes() {
     setTimeout(() => setExitoMensaje(''), 4000);
   };
 
-  const handleBajaProcesada = (mensaje) => {
+  const bajaProcesada = (mensaje) => {
     setClienteABajar(null);
     setExitoMensaje(mensaje);
     cargarClientes();
@@ -196,6 +200,7 @@ export default function Clientes() {
   const [procesandoCorteId, setProcesandoCorteId] = useState(null);
   const [clienteAConfirmarCorte, setClienteAConfirmarCorte] = useState(null);
 
+  // Suspende o reactiva el servicio del cliente directamente en MikroTik.
   const toggleCorteServicioCliente = async (cliente) => {
     const estaSuspendido = cliente.estado === 'suspendido' || cliente.semaforo === 'rojo';
     const endpoint = estaSuspendido
@@ -864,7 +869,7 @@ export default function Clientes() {
         cliente={clienteAEditar}
         catalogos={catalogos}
         tipoInicialComprador={tabPadron === 'compradores'}
-        onGuardado={handleClienteGuardado}
+        onGuardado={clienteGuardado}
         onAbrirPlanes={() => {
           setModalAbierto(false);
           navigate('/planes');
@@ -874,7 +879,7 @@ export default function Clientes() {
       <ModalBajaCliente
         cliente={clienteABajar}
         onClose={() => setClienteABajar(null)}
-        onProcesado={handleBajaProcesada}
+        onProcesado={bajaProcesada}
       />
 
       <ConfirmModal

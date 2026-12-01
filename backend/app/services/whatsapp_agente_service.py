@@ -1,3 +1,5 @@
+"""Procesa comandos administrativos recibidos por WhatsApp."""
+
 import asyncio
 import logging
 import re
@@ -23,7 +25,7 @@ _CANCELAR_RE = re.compile(r"^(?:no|n|0|2|cancelar|cancela|nel|detener)$")
 _SELECCION_NUM_RE = re.compile(r"^(?:opcion\s*)?#?(\d+)$")
 _IPV4_EXACT_RE = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}$")
 
-# Sesiones conversacionales y control de idempotencia de webhooks WhatsApp
+# Sesiones activas y control para evitar procesar mensajes repetidos
 _sesiones_wa: dict[str, dict] = {}
 _message_ids_procesados: dict[str, float] = {}
 _message_ids_lock = asyncio.Lock()
@@ -36,6 +38,7 @@ def limpiar_sesiones_wa() -> None:
 
 
 def _limpiar_expiradas(ahora: float) -> None:
+    """Elimina de memoria las conversaciones que superaron el tiempo de inactividad."""
     expiradas = [
         k for k, v in _sesiones_wa.items()
         if ahora - float(v.get("updated_at", 0)) > TTL_SESION_SEGUNDOS
@@ -45,6 +48,7 @@ def _limpiar_expiradas(ahora: float) -> None:
 
 
 def _obtener_sesion(clave: str) -> dict:
+    """Obtiene o crea la sesión conversacional en memoria para un número telefónico."""
     ahora = time.monotonic()
     _limpiar_expiradas(ahora)
     sesion = _sesiones_wa.get(clave)
@@ -62,6 +66,7 @@ def _obtener_sesion(clave: str) -> dict:
 
 
 def _markdown_a_whatsapp(texto: str) -> str:
+    """Adapta las negritas de Markdown (**texto**) al formato de WhatsApp (*texto*)."""
     if not texto:
         return ""
     convertido = re.sub(r"\*\*(.+?)\*\*", r"*\1*", texto)
@@ -69,6 +74,7 @@ def _markdown_a_whatsapp(texto: str) -> str:
 
 
 def _extraer_tarjeta(res: dict, tipo: str) -> Optional[dict]:
+    """Busca y devuelve la primera tarjeta del tipo indicado en la respuesta del agente."""
     for t in res.get("tarjetas") or []:
         if isinstance(t, dict) and t.get("tipo") == tipo:
             return t
@@ -76,6 +82,7 @@ def _extraer_tarjeta(res: dict, tipo: str) -> Optional[dict]:
 
 
 def _formatear_desambiguacion_wa(tarjeta: dict) -> tuple[str, list[dict]]:
+    """Convierte la lista de clientes coincidentes en un menú numerado para WhatsApp."""
     candidatos = list(tarjeta.get("candidatos") or [])
     accion_label = tarjeta.get("accion_label") or "esta acción"
     lineas = [f"Encontré *{len(candidatos)} suscriptores* para *{accion_label}*:\n"]
@@ -98,6 +105,7 @@ def _formatear_desambiguacion_wa(tarjeta: dict) -> tuple[str, list[dict]]:
 
 
 def _formatear_confirmacion_wa(res: dict, tarjeta: dict) -> str:
+    """Formatea la solicitud de confirmación (SI / NO) para enviarla por WhatsApp."""
     cliente = tarjeta.get("cliente") or {}
     ip_txt = cliente.get("ip_asignada")
     base = _markdown_a_whatsapp(res.get("respuesta") or "¿Confirmas ejecutar esta acción?")
@@ -107,6 +115,7 @@ def _formatear_confirmacion_wa(res: dict, tarjeta: dict) -> str:
 
 
 async def _obtener_admin_por_defecto(db: AsyncSession) -> Optional[Usuario]:
+    """Obtiene el primer administrador activo para registrar auditorías de comandos WhatsApp."""
     res = await db.execute(
         select(Usuario)
         .where(

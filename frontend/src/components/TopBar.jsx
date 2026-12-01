@@ -1,3 +1,4 @@
+// Barra superior con buscador global de clientes, chat IA y acceso al perfil.
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -15,6 +16,7 @@ import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { SemaforoBadge } from './ui';
 
+// Cabecera fija con búsqueda rápida de clientes (Ctrl+K), estado de MikroTik, asistente y sesión.
 export default function TopBar({
   onOpenSidebar,
   sidebarCollapsed = false,
@@ -62,28 +64,28 @@ export default function TopBar({
 
   // Atajo de teclado global Ctrl+K para buscar
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const alTecla = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         inputBusquedaRef.current?.focus();
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', alTecla);
+    return () => window.removeEventListener('keydown', alTecla);
   }, []);
 
   // Click outside para cerrar menús flotantes
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    const alClicFuera = (e) => {
       if (refBusqueda.current && !refBusqueda.current.contains(e.target)) {
         setDropdownBusquedaAbierto(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('mousedown', alClicFuera);
+    return () => document.removeEventListener('mousedown', alClicFuera);
   }, []);
 
-  // Búsqueda en vivo con debounce de 220ms
+  // Búsqueda en vivo esperando 220 ms al escribir
   useEffect(() => {
     let activo = true;
     const term = busqueda.trim();
@@ -144,7 +146,8 @@ export default function TopBar({
     navigate('/cobranza', { state: { clienteId: c.id } });
   };
 
-  const handleKeyDownBusqueda = (e) => {
+  // Controla la navegación con teclado sobre los resultados de búsqueda (flechas, Enter y Escape).
+  const alTeclaBusqueda = (e) => {
     if (e.key === 'Escape') {
       if (dropdownBusquedaAbierto) {
         e.preventDefault();
@@ -240,7 +243,7 @@ export default function TopBar({
                 if (clientesEncontrados.length > 0) setDropdownBusquedaAbierto(true);
               }}
               onChange={(e) => setBusqueda(e.target.value)}
-              onKeyDown={handleKeyDownBusqueda}
+              onKeyDown={alTeclaBusqueda}
               className="input pl-8 pr-8 py-1.5 text-xs w-full h-9 bg-ink-50/70 focus:bg-white transition-colors"
             />
             {busqueda && (

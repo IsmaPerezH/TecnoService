@@ -1,3 +1,5 @@
+"""Esquemas para tickets de soporte y seguimiento de comentarios."""
+
 from datetime import datetime
 from typing import Optional, List
 from pydantic import BaseModel, Field, ConfigDict, field_validator
@@ -14,6 +16,7 @@ _TIPO_TICKET_ALIASES = {
 
 
 def _normalizar_tipo_ticket(v):
+    """Traduce nombres antiguos o alternativos del tipo de ticket al valor vigente."""
     if isinstance(v, str):
         low = v.strip().lower()
         return _TIPO_TICKET_ALIASES.get(low, low)
@@ -21,11 +24,15 @@ def _normalizar_tipo_ticket(v):
 
 
 class ComentarioCreate(BaseModel):
+    """Datos para agregar un comentario de seguimiento a un ticket."""
+
     contenido: str = Field(..., min_length=2, max_length=2000)
     es_interno: bool = False
 
 
 class ComentarioRead(BaseModel):
+    """Comentario registrado dentro de un ticket."""
+
     id: int
     ticket_id: int
     usuario_id: int
@@ -38,6 +45,8 @@ class ComentarioRead(BaseModel):
 
 
 class TicketBase(BaseModel):
+    """Campos base de un ticket de soporte técnico."""
+
     cliente_id: int
     tipo: TipoTicketEnum = TipoTicketEnum.sin_internet
     asunto: str = Field(..., min_length=4, max_length=200)
@@ -48,14 +57,19 @@ class TicketBase(BaseModel):
     @field_validator("tipo", mode="before")
     @classmethod
     def validar_tipo(cls, v):
+        """Normaliza el tipo de ticket antes de validarlo."""
         return _normalizar_tipo_ticket(v)
 
 
 class TicketCreate(TicketBase):
+    """Datos para abrir un nuevo ticket de soporte."""
+
     pass
 
 
 class TicketUpdate(BaseModel):
+    """Campos editables para actualizar estado, prioridad o asignación de un ticket."""
+
     tipo: Optional[TipoTicketEnum] = None
     asunto: Optional[str] = Field(None, min_length=4, max_length=200)
     descripcion: Optional[str] = Field(None, max_length=4000)
@@ -66,10 +80,13 @@ class TicketUpdate(BaseModel):
     @field_validator("tipo", mode="before")
     @classmethod
     def validar_tipo(cls, v):
+        """Normaliza el tipo de ticket antes de validarlo."""
         return _normalizar_tipo_ticket(v)
 
 
 class TicketRead(TicketBase):
+    """Vista completa de un ticket con sus comentarios y nombre del cliente."""
+
     id: int
     creado_por_usuario_id: int
     estado: EstadoTicketEnum

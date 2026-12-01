@@ -1,3 +1,4 @@
+// Punto de venta en mostrador, historial de ventas y corte de caja.
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/api';
@@ -21,6 +22,7 @@ import ModalNuevoComprador from '../components/caja/ModalNuevoComprador';
 import EscanerCodigoBarras from '../components/inventario/EscanerCodigoBarras';
 import { imprimirTicketVenta } from '../utils/impresion';
 
+// Gestiona ventas de productos en mostrador, historial y corte diario.
 export default function CajaMostrador() {
   const { user } = useAuth();
   const esAdmin = user?.rol_id === 1;
@@ -104,7 +106,8 @@ export default function CajaMostrador() {
     }
   };
 
-  const handleConfirmarCancelarVenta = async () => {
+  // Cancela la venta seleccionada y actualiza inventario e historial.
+  const confirmarCancelarVenta = async () => {
     if (!ventaACancelar) return;
     setCancelandoVenta(true);
     setErrorHistorial('');
@@ -160,6 +163,7 @@ export default function CajaMostrador() {
     };
   }, [location]);
 
+  // Obtiene el precio del producto según la lista elegida o usa el costo base.
   const obtenerPrecioProductoPorTipo = (producto, tipoId) => {
     if (!producto.precios || producto.precios.length === 0) {
       return parseFloat(producto.precio_costo) || 0;
@@ -175,6 +179,7 @@ export default function CajaMostrador() {
     return parseFloat(producto.precio_costo) || 0;
   };
 
+  // Agrega un producto al carrito validando que haya existencia disponible.
   const agregarAlCarrito = (prod) => {
     setErrorPOS('');
     if (parseFloat(prod.stock_actual) <= 0) {
@@ -274,7 +279,7 @@ export default function CajaMostrador() {
   const cambioEntregar = recibidoNum >= totalNetoCarrito ? recibidoNum - totalNetoCarrito : 0;
   const faltantePago = recibidoNum > 0 && recibidoNum < totalNetoCarrito ? totalNetoCarrito - recibidoNum : 0;
 
-  const handleKeyDownBuscarProd = (e) => {
+  const alTeclaBuscarProd = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       const term = buscarProdPOS.trim();
@@ -305,7 +310,7 @@ export default function CajaMostrador() {
     }
   };
 
-  const handleCrearNuevoCompradorRapido = async (e) => {
+  const crearNuevoCompradorRapido = async (e) => {
     e.preventDefault();
     setGuardandoComprador(true);
     setErrorPOS('');
@@ -335,7 +340,8 @@ export default function CajaMostrador() {
     }
   };
 
-  const handleCompletarVentaPOS = async (e) => {
+  // Registra la venta en el servidor, limpia el carrito y recarga existencias.
+  const completarVentaPOS = async (e) => {
     e.preventDefault();
     if (procesandoVenta) return;
     if (carrito.length === 0) {
@@ -479,7 +485,7 @@ export default function CajaMostrador() {
                         placeholder="Buscar por artículo, modelo, o escanear código de barras (Enter)..."
                         value={buscarProdPOS}
                         onChange={(e) => setBuscarProdPOS(e.target.value)}
-                        onKeyDown={handleKeyDownBuscarProd}
+                        onKeyDown={alTeclaBuscarProd}
                         className="input pl-9 pr-9 text-xs py-2 w-full"
                       />
                       {buscarProdPOS && (
@@ -704,7 +710,7 @@ export default function CajaMostrador() {
               onActualizarCantidad={actualizarCantidadItem}
               onEliminarItem={eliminarItemCarrito}
               onAbrirNuevoComprador={() => setModalNuevoComprador(true)}
-              onCompletarVenta={handleCompletarVentaPOS}
+              onCompletarVenta={completarVentaPOS}
               onImprimirTicket={imprimirTicketVenta}
               onNuevaVenta={() => {
                 setUltimaVenta(null);
@@ -752,7 +758,7 @@ export default function CajaMostrador() {
           form={formNuevoComprador}
           setForm={setFormNuevoComprador}
           guardando={guardandoComprador}
-          onSubmit={handleCrearNuevoCompradorRapido}
+          onSubmit={crearNuevoCompradorRapido}
         />
       )}
 
@@ -788,7 +794,7 @@ export default function CajaMostrador() {
         cancelLabel="Conservar"
         tone="danger"
         loading={cancelandoVenta}
-        onConfirm={handleConfirmarCancelarVenta}
+        onConfirm={confirmarCancelarVenta}
         onCancel={() => setVentaACancelar(null)}
       />
     </div>

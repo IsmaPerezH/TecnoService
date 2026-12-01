@@ -1,8 +1,10 @@
+// Graficas ligeras de ingresos y distribucion de clientes para el Dashboard.
 import React from 'react';
 
 const numero = (n) =>
   (Number(n) || 0).toLocaleString('es-MX', { maximumFractionDigits: 0 });
 
+// Gráfica de áreas apiladas que compara ingresos diarios de internet y tienda.
 export function SerieIngresos({ datos = [] }) {
   const ancho = 720;
   const alto = 200;
@@ -121,6 +123,7 @@ export function SerieIngresos({ datos = [] }) {
   );
 }
 
+// Anillo circular SVG que muestra el porcentaje de disponibilidad de la red.
 export function AnilloDisponibilidad({ porcentaje = 100, tono = 'ok', etiqueta }) {
   const pct = Math.min(Math.max(Number(porcentaje) || 0, 0), 100);
   const radio = 46;

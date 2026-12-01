@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tsee-arquitectura-title tsee-arquitectura-desc" id="d-01_arquitectura_sistema-root">
+        <title id="tsee-arquitectura-title">Arquitectura general del sistema TSEE</title>
+        <desc id="tsee-arquitectura-desc">Diagrama de arquitectura en blanco y negro del sistema TSEE: presentación, aplicación FastAPI/React, base de datos PostgreSQL, routers MikroTik y servicio WhatsApp.</desc>
+        <defs>
+      <style>#d-01_arquitectura_sistema-root { font-family: Arial, Helvetica, sans-serif; color: #111111; }
+      #d-01_arquitectura_sistema-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#d-01_arquitectura_sistema-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="d-01_arquitectura_sistema-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#111111"/></marker>
+          <marker id="d-01_arquitectura_sistema-arrow-open" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polyline points="0 0, 8 3.5, 0 7" fill="none" stroke="#111111" stroke-width="1.2"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#ffffff"/>
+
+        <!-- Zonas tipo Dia -->
+        <rect x="24" y="24" width="200" height="404" rx="0" fill="#fafafa" stroke="#444444" stroke-width="1" stroke-dasharray="5,3"/>
+        <rect x="36" y="16" width="112" height="16" fill="#ffffff"/>
+        <text x="92" y="28" fill="#111111" font-size="9" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">PRESENTACIÓN</text>
+
+        <rect x="268" y="24" width="296" height="404" rx="0" fill="#fafafa" stroke="#444444" stroke-width="1" stroke-dasharray="5,3"/>
+        <rect x="280" y="16" width="152" height="16" fill="#ffffff"/>
+        <text x="356" y="28" fill="#111111" font-size="9" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">APLICACIÓN Y LÓGICA</text>
+
+        <rect x="616" y="24" width="320" height="404" rx="0" fill="#fafafa" stroke="#444444" stroke-width="1" stroke-dasharray="5,3"/>
+        <rect x="628" y="16" width="188" height="16" fill="#ffffff"/>
+        <text x="722" y="28" fill="#111111" font-size="9" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">DATOS, RED E INTEGRACIONES</text>
+
+        <!-- Conectores ortogonales -->
+        <path d="M 204,132 H 244 V 196 H 292" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <path d="M 204,316 H 244 V 236 H 292" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+
+        <line x1="416" y1="264" x2="416" y2="300" stroke="#111111" stroke-width="1.4" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <rect x="364" y="274" width="104" height="14" fill="#fafafa"/>
+        <text x="416" y="284" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">REST JSON / JWT</text>
+
+        <line x1="416" y1="140" x2="416" y2="176" stroke="#111111" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <rect x="374" y="150" width="84" height="14" fill="#fafafa"/>
+        <text x="416" y="160" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">CRON / CORTES</text>
+
+        <path d="M 540,328 H 588 V 116 H 652" fill="none" stroke="#111111" stroke-width="1.4" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <rect x="548" y="180" width="80" height="14" fill="#ffffff"/>
+        <text x="588" y="190" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">ASYNCPG:5432</text>
+
+        <path d="M 540,352 H 608 V 240 H 652" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <rect x="568" y="292" width="80" height="14" fill="#ffffff"/>
+        <text x="608" y="302" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">ROUTEROS:8728</text>
+
+        <path d="M 540,376 H 652" fill="none" stroke="#111111" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <rect x="556" y="356" width="84" height="14" fill="#ffffff"/>
+        <text x="598" y="366" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">HTTP API:8080</text>
+
+        <!-- Nodos: PRESENTACIÓN -->
+        <g>
+          <rect x="44" y="88" width="160" height="88" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="44" y="88" width="160" height="22" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="124" y="103" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">PERSONAL</text>
+          <text x="124" y="132" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Personal interno</text>
+          <text x="124" y="152" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Navegador web / LAN</text>
+        </g>
+
+        <g>
+          <rect x="44" y="272" width="160" height="88" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="44" y="272" width="160" height="22" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="124" y="287" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">CLIENTES</text>
+          <text x="124" y="316" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Portal y Aviso Corte</text>
+          <text x="124" y="336" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">/portal · Walled Garden</text>
+        </g>
+
+        <!-- Nodos: APLICACIÓN -->
+        <g>
+          <rect x="292" y="64" width="248" height="76" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3"/>
+          <text x="416" y="88" fill="#444444" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">«TAREAS PROGRAMADAS»</text>
+          <text x="416" y="106" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Programador APScheduler</text>
+          <text x="416" y="124" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Cortes, promesas 24h/48h, respaldos</text>
+        </g>
+
+        <g>
+          <rect x="292" y="176" width="248" height="88" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="292" y="176" width="248" height="22" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="416" y="191" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">FRONTEND</text>
+          <text x="416" y="220" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Aplicación Web React 19</text>
+          <text x="416" y="240" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Vite · Tailwind v4 · Leaflet · Axios</text>
+        </g>
+
+        <g>
+          <rect x="292" y="300" width="248" height="104" rx="0" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+          <rect x="292" y="300" width="248" height="22" fill="#e2e2e2" stroke="#111111" stroke-width="1.6"/>
+          <text x="416" y="315" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">NÚCLEO API</text>
+          <text x="416" y="344" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Backend FastAPI Asíncrono</text>
+          <text x="416" y="364" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">SQLAlchemy 2.0 · Pydantic v2 · RBAC</text>
+          <text x="416" y="382" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">21 routers · 16 servicios · JWT/Fernet</text>
+        </g>
+
+        <!-- Nodos: DATOS, RED E INTEGRACIONES -->
+        <g>
+          <rect x="652" y="68" width="260" height="96" rx="0" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+          <rect x="652" y="68" width="260" height="22" fill="#e2e2e2" stroke="#111111" stroke-width="1.6"/>
+          <text x="782" y="83" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">BASE DE DATOS</text>
+          <text x="782" y="112" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">PostgreSQL 16 (Docker)</text>
+          <text x="782" y="132" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">31 tablas + Alembic · Kardex</text>
+          <text x="782" y="148" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Respaldos pg_dump programados</text>
+        </g>
+
+        <g>
+          <rect x="652" y="196" width="260" height="88" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="652" y="196" width="260" height="22" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="782" y="211" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">RED WISP</text>
+          <text x="782" y="240" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Routers MikroTik RouterOS</text>
+          <text x="782" y="260" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Simple Queues · PPPoE · Address Lists</text>
+        </g>
+
+        <g>
+          <rect x="652" y="316" width="260" height="88" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="652" y="316" width="260" height="22" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="782" y="331" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">MENSAJERÍA</text>
+          <text x="782" y="360" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Servicio WhatsApp (Node.js)</text>
+          <text x="782" y="380" fill="#444444" font-size="9" font-family="Consolas, monospace" text-anchor="middle">Baileys · Avisos, recibos y bot</text>
+        </g>
+
+        <!-- Leyenda inferior -->
+        <line x1="24" y1="456" x2="936" y2="456" stroke="#888888" stroke-width="1"/>
+        <rect x="24" y="474" width="14" height="12" fill="#e2e2e2" stroke="#111111" stroke-width="1.8"/>
+        <text x="46" y="484" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Componentes núcleo (API + BD)</text>
+
+        <line x1="252" y1="480" x2="288" y2="480" stroke="#111111" stroke-width="1.3" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <text x="296" y="484" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Comunicación síncrona (HTTP / SQL / RouterOS)</text>
+
+        <line x1="564" y1="480" x2="600" y2="480" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-01_arquitectura_sistema-arrow)"/>
+        <text x="608" y="484" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Ejecución asíncrona o programada</text>
+      </svg>

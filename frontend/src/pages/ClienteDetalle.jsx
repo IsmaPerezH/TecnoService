@@ -1,3 +1,4 @@
+// Ficha completa del cliente: datos, diagnóstico MikroTik, pagos, equipos y tickets.
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../services/api';
@@ -47,6 +48,7 @@ import TabTicketsCliente from '../components/clientes/TabTicketsCliente';
 import { imprimirReciboPago } from '../utils/impresion';
 import { etiquetaModoControl, etiquetaTipoConexion } from '../utils/modosRouter';
 
+// Convierte la respuesta de error del servidor en un texto legible.
 const extraerMensajeError = (err, fallback = 'No se pudo completar la operación.') => {
   if (!err) return fallback;
   const detail = err.response?.data?.detail ?? err.message;
@@ -62,6 +64,7 @@ const extraerMensajeError = (err, fallback = 'No se pudo completar la operación
   return fallback;
 };
 
+// Muestra toda la información de un cliente, acciones en MikroTik, pagos y tickets.
 export default function ClienteDetalle() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -117,6 +120,7 @@ export default function ClienteDetalle() {
     setMostrarPass((prev) => ({ ...prev, [campo]: !prev[campo] }));
   };
 
+  // Carga la ficha del cliente junto con catálogos, equipos, servicios e historial.
   const cargarCliente = async () => {
     try {
       setCargando(true);
@@ -156,7 +160,7 @@ export default function ClienteDetalle() {
     };
   }, [id]);
 
-  // Diagnóstico MikroTik (Ping ICMP y sesión)
+  // Consulta estado de conexión y ping del cliente en su router MikroTik.
   const ejecutarDiagnostico = async () => {
     if (!id) return;
     setDiagnostico((prev) => ({ ...prev, cargando: true, error: '' }));
@@ -262,7 +266,7 @@ export default function ClienteDetalle() {
     setImprimiendoRecibo(false);
   };
 
-  // Acciones Rápidas MikroTik estilo MikroWisp
+  // Ejecuta corte, reactivación, reinicio de sesión o sincronización de cola.
   const ejecutarAccionMikrotik = async (accion) => {
     setEjecutandoAccionMk(true);
     setMensajeAccionMk({ tipo: '', texto: '' });
@@ -297,7 +301,8 @@ export default function ClienteDetalle() {
     }
   };
 
-  const handleGuardarAmarre = async (e) => {
+  // Fija la dirección MAC e IP del cliente en el router.
+  const guardarAmarre = async (e) => {
     e.preventDefault();
     if (!modalAmarre) return;
     setModalAmarre((prev) => ({ ...prev, cargando: true, error: '', exito: '' }));
@@ -335,7 +340,8 @@ export default function ClienteDetalle() {
     });
   };
 
-  const handleCrearServicioAdicional = async (e) => {
+  // Crea un servicio adicional vinculado al mismo titular.
+  const crearServicioAdicional = async (e) => {
     e.preventDefault();
     if (!modalNuevoServicio) return;
     setModalNuevoServicio((prev) => ({ ...prev, cargando: true, error: '' }));
@@ -1586,7 +1592,7 @@ export default function ClienteDetalle() {
           size="md"
           icon={Building2}
         >
-          <form onSubmit={handleCrearServicioAdicional} className="space-y-3.5 text-xs">
+          <form onSubmit={crearServicioAdicional} className="space-y-3.5 text-xs">
             {modalNuevoServicio.error && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg">
                 {modalNuevoServicio.error}
@@ -1723,7 +1729,7 @@ export default function ClienteDetalle() {
           size="md"
           icon={ShieldCheck}
         >
-          <form onSubmit={handleGuardarAmarre} className="space-y-4 text-xs">
+          <form onSubmit={guardarAmarre} className="space-y-4 text-xs">
             {modalAmarre.error && (
               <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-lg">
                 {modalAmarre.error}

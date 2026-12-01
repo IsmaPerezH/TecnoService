@@ -1,3 +1,4 @@
+// Mapa interactivo (Leaflet) con ubicacion GPS de clientes y sectores.
 import React, { useState, useMemo } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -13,6 +14,7 @@ L.Icon.Default.mergeOptions({
   shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/images/marker-shadow.png',
 });
 
+// Crea un marcador circular de Leaflet con el color del semáforo de pago.
 const crearIcono = (color) =>
   new L.DivIcon({
     className: 'custom-leaflet-pin',
@@ -25,6 +27,7 @@ const iconoVerde = crearIcono('#10b981');
 const iconoAmbar = crearIcono('#f59e0b');
 const iconoRojo = crearIcono('#ef4444');
 
+// Escucha los cambios de zoom del mapa para activar o desactivar la agrupación de pines.
 function ZoomWatcher({ onZoomChange }) {
   const map = useMapEvents({
     zoomend: () => onZoomChange(map.getZoom()),
@@ -32,6 +35,7 @@ function ZoomWatcher({ onZoomChange }) {
   return null;
 }
 
+// Agrupa clientes cercanos en círculos numéricos cuando hay muchos puntos y el zoom está alejado.
 function ClustersGrid({ clientesConGps, zoom }) {
   const map = useMap();
 
@@ -113,6 +117,7 @@ function ClustersGrid({ clientesConGps, zoom }) {
   );
 }
 
+// Mapa interactivo que ubica clientes según su estado de pago y permite abrir su ficha o editarlos.
 export default function MapaClientes({
   clientesConGps,
   onVerDetalle,

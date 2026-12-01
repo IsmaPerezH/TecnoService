@@ -1,9 +1,13 @@
+"""Esquemas de respuesta paginada para la bitácora del sistema."""
+
 from datetime import datetime
 from typing import Any, List, Optional
 from pydantic import BaseModel, ConfigDict
 
 
 class LogAuditoriaRead(BaseModel):
+    """Registro individual de la bitácora de auditoría."""
+
     id: int
     usuario_id: int
     usuario_nombre: Optional[str] = None
@@ -21,6 +25,7 @@ class LogAuditoriaRead(BaseModel):
 
     @classmethod
     def desde_modelo(cls, log: Any) -> "LogAuditoriaRead":
+        """Construye la respuesta enriquecida con el nombre del usuario."""
         usuario = getattr(log, "usuario", None)
         nombre_completo = None
         username = None
@@ -45,6 +50,8 @@ class LogAuditoriaRead(BaseModel):
 
 
 class LogsPaginadosResponse(BaseModel):
+    """Lista paginada de registros de auditoría y filtros disponibles."""
+
     items: List[LogAuditoriaRead]
     total: int
     limite: int

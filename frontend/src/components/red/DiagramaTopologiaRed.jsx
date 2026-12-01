@@ -1,3 +1,4 @@
+// Diagrama interactivo de routers, antenas AP y clientes conectados en vivo.
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -27,6 +28,7 @@ import BuscadorTopologia from './BuscadorTopologia';
 
 const LIMITE_RAMAS_INDIVIDUALES = 12;
 
+// Esqueleto de carga que imita la estructura de tres columnas del diagrama.
 function TopologiaSkeleton() {
   return (
     <div
@@ -71,6 +73,7 @@ function TopologiaSkeleton() {
   );
 }
 
+// Vista interactiva que conecta routers, antenas AP y clientes con estado y señal en tiempo real.
 export default function DiagramaTopologiaRed({ onRecargarTodo }) {
   const [topologia, setTopologia] = useState(null);
   const [cargandoBase, setCargandoBase] = useState(true);
@@ -383,12 +386,12 @@ export default function DiagramaTopologiaRed({ onRecargarTodo }) {
 
   // Cerrar dropdown o salir de pantalla completa al presionar Escape
   useEffect(() => {
-    const handleClickOutside = (e) => {
+    const alClicFuera = (e) => {
       if (refBuscador.current && !refBuscador.current.contains(e.target)) {
         setDropdownAbierto(false);
       }
     };
-    const handleKeyDown = (e) => {
+    const alTecla = (e) => {
       if (e.key === 'Escape') {
         if (dropdownAbierto) {
           setDropdownAbierto(false);
@@ -397,11 +400,11 @@ export default function DiagramaTopologiaRed({ onRecargarTodo }) {
         }
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', alClicFuera);
+    window.addEventListener('keydown', alTecla);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', alClicFuera);
+      window.removeEventListener('keydown', alTecla);
     };
   }, [dropdownAbierto, pantallaCompleta, modalVecinosAbierto]);
 
@@ -462,6 +465,7 @@ export default function DiagramaTopologiaRed({ onRecargarTodo }) {
     };
   }, [clienteEnfocado, sectorSeleccionadoId, clientesSectorEnVivo]);
 
+  // Cambia al router y sector del cliente elegido y lo resalta en el diagrama.
   const seleccionarClienteEnTopologia = (cliente, esDeRedGlobal = false) => {
     setAvisoBuscador('');
     if (esDeRedGlobal) {

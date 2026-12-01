@@ -1,3 +1,5 @@
+"""Esquemas para registro, edición, diagnóstico y respaldos de routers MikroTik."""
+
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field, ConfigDict, field_validator
@@ -26,7 +28,7 @@ _DEFAULTS_IDENTIFICADOR_ROS = {
 
 
 def _limpiar_identificador_ros(valor: Optional[str], campo: str, requerido: bool = False) -> Optional[str]:
-    """Sanitiza nombres de colas, listas o interfaces de RouterOS evitando saltos de línea o valores vacíos."""
+    """Limpia nombres de colas, listas o interfaces de MikroTik y evita saltos de línea."""
     if valor is None:
         return _DEFAULTS_IDENTIFICADOR_ROS.get(campo) if requerido else None
     limpio = str(valor).strip()
@@ -38,13 +40,18 @@ def _limpiar_identificador_ros(valor: Optional[str], campo: str, requerido: bool
 
 
 class _HostStrMixin(BaseModel):
+    """Convierte el campo host a texto antes de validarlo."""
+
     @field_validator("host", mode="before", check_fields=False)
     @classmethod
     def convert_ip_to_str(cls, v):
+        """Asegura que la dirección IP del router se maneje como cadena."""
         return str(v) if v is not None else v
 
 
 class _RouterConfigMixin(BaseModel):
+    """Validadores compartidos para nombres de colas, listas e interfaces del router."""
+
     @field_validator(
         "lista_morosos",
         "queue_parent_down",
@@ -57,15 +64,19 @@ class _RouterConfigMixin(BaseModel):
     )
     @classmethod
     def validar_identificador_requerido(cls, v, info):
+        """Limpia campos obligatorios del router y aplica su valor por defecto si viene vacío."""
         return _limpiar_identificador_ros(v, info.field_name, requerido=True)
 
     @field_validator("interfaz_lan", "interfaz_wan", mode="before", check_fields=False)
     @classmethod
     def validar_identificador_opcional(cls, v, info):
+        """Limpia los nombres de interfaces opcionales del router."""
         return _limpiar_identificador_ros(v, info.field_name, requerido=False)
 
 
 class RouterConexionDTO(_HostStrMixin, _RouterConfigMixin):
+    """Credenciales y parámetros internos usados para conectarse a un router."""
+
     id: Optional[int] = None
     host: str
     puerto: int = 8728
@@ -86,6 +97,8 @@ class RouterConexionDTO(_HostStrMixin, _RouterConfigMixin):
 
 
 class RouterBase(_HostStrMixin, _RouterConfigMixin):
+    """Campos base de configuración de un router MikroTik."""
+
     nombre: str = Field(..., min_length=2, max_length=100)
     descripcion: Optional[str] = None
     host: str
@@ -109,10 +122,14 @@ class RouterBase(_HostStrMixin, _RouterConfigMixin):
 
 
 class RouterCreate(RouterBase):
+    """Datos para registrar un nuevo router con su contraseña de acceso."""
+
     password: str = Field(..., min_length=0, max_length=255)
 
 
 class RouterUpdate(_RouterConfigMixin):
+    """Campos opcionales para editar un router existente."""
+
     nombre: Optional[str] = Field(None, min_length=2, max_length=100)
     descripcion: Optional[str] = None
     host: Optional[str] = None
@@ -138,6 +155,8 @@ class RouterUpdate(_RouterConfigMixin):
 
 
 class RouterRead(RouterBase):
+    """Información de lectura de un router registrado."""
+
     id: int
     activo: bool
     creado_en: datetime
@@ -147,6 +166,8 @@ class RouterRead(RouterBase):
 
 
 class RouterEstado(_HostStrMixin):
+    """Resultado de diagnóstico de conexión y recursos de un router."""
+
     router_id: int
     router_nombre: str
     host: str
@@ -157,6 +178,8 @@ class RouterEstado(_HostStrMixin):
 
 
 class RespaldoMikrotikConfigSchema(BaseModel):
+    """Parámetros de programación y retención para respaldos de routers."""
+
     habilitado: bool = True
     frecuencia: str = Field(default="diario", pattern="^(diario|cada_12h|semanal)$")
     hora_ejecucion: str = Field(default="02:30", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -170,6 +193,8 @@ class RespaldoMikrotikConfigSchema(BaseModel):
 
 
 class RespaldoMikrotikRead(BaseModel):
+    """Registro de lectura de un respaldo generado para un router."""
+
     id: int
     router_id: Optional[int] = None
     router_nombre: str

@@ -1,3 +1,5 @@
+"""Gestiona órdenes de instalación, consumo de material y activación del cliente."""
+
 import asyncio
 import logging
 from datetime import date, timedelta
@@ -32,6 +34,7 @@ logger = logging.getLogger(__name__)
 
 
 def normalizar_mac(mac: str | None) -> str | None:
+    """Da formato estándar separado por dos puntos a una dirección MAC."""
     if not mac:
         return None
     limpia = re.sub(r"[^a-fA-F0-9]", "", mac.strip())
@@ -41,12 +44,14 @@ def normalizar_mac(mac: str | None) -> str | None:
 
 
 async def generar_folio_orden(db: AsyncSession) -> str:
+    """Genera el siguiente folio anual consecutivo para órdenes de servicio."""
     return await generar_folio_secuencial(db, OrdenServicio, "ORD", 202603)
 
 
 async def _prebloquear_productos_ordenados(
     db: AsyncSession, producto_ids: list[int]
 ) -> dict[int, Producto]:
+    """Bloquea los productos en orden de ID para evitar choques entre instalaciones simultáneas."""
     ids_unicos = sorted({int(pid) for pid in producto_ids if pid})
     if not ids_unicos:
         return {}
@@ -63,6 +68,7 @@ async def _prebloquear_productos_ordenados(
 async def _cargar_vales_tecnico(
     db: AsyncSession, tecnico_id: int | None
 ) -> list[ValeSalidaCampo]:
+    """Obtiene los vales de salida pendientes del técnico para descontar material usado."""
     if not tecnico_id:
         return []
     res = await db.execute(
@@ -81,6 +87,7 @@ async def _cargar_vales_tecnico(
 async def _cargar_stock_tecnico(
     db: AsyncSession, tecnico_id: int | None
 ) -> dict[int, StockTecnico]:
+    """Obtiene las existencias disponibles en la camioneta del técnico."""
     if not tecnico_id:
         return {}
     res = await db.execute(
@@ -110,6 +117,7 @@ async def _descontar_material_orden(
     exigir_serie: bool = False,
     registrar_equipo: bool = False,
 ) -> None:
+    """Descuenta el material de camioneta, vales o bodega y registra el equipo instalado."""
     res_prod = await db.execute(select(Producto).where(Producto.id == producto_id).with_for_update())
     producto = res_prod.scalar_one_or_none()
     if not producto:
@@ -261,6 +269,7 @@ async def crear_orden_servicio_transaccional(
     data: OrdenServicioCreate,
     usuario: Usuario,
 ) -> OrdenServicio:
+    """Crea una orden de servicio, descuenta sus materiales y registra los equipos entregados."""
     cliente = await db.get(Cliente, data.cliente_id)
     if not cliente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Cliente con ID {data.cliente_id} no encontrado.")
@@ -423,6 +432,7 @@ async def procesar_instalacion_wizard(
     usuario: Usuario,
     ejecutar_mikrotik: bool = True,
 ) -> OrdenServicio:
+    """Completa una instalación nueva: descuenta material, actualiza la ficha y activa el servicio."""
     res_cli = await db.execute(select(Cliente).where(Cliente.id == data.cliente_id).with_for_update())
     cliente = res_cli.scalar_one_or_none()
     if not cliente:

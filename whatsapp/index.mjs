@@ -1,3 +1,4 @@
+// Servicio puente de WhatsApp con Baileys para enviar notificaciones y recibir mensajes del agente.
 import http from "node:http";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -20,6 +21,7 @@ const BACKEND_WEBHOOK_URL = (
 const MAX_BODY_BYTES = 64 * 1024;
 const logger = pino({ level: "silent" });
 
+// Compara la clave recibida en la cabecera contra la clave configurada sin revelar su contenido.
 function validarApiKey(req) {
   if (!API_KEY) return false;
   const authHeader = String(req.headers["authorization"] || "").replace(/^Bearer\s+/i, "").trim();
@@ -41,6 +43,7 @@ const cacheMensajes = new Map();
 const mensajesEnviadosPorBot = new Set();
 const mensajesProcesados = new Set();
 
+// Guarda un identificador en el conjunto manteniendo un límite máximo de 500 elementos.
 function registrarIdAcotado(conjunto, id) {
   if (!id) return;
   conjunto.add(id);
@@ -50,6 +53,7 @@ function registrarIdAcotado(conjunto, id) {
   }
 }
 
+// Almacena temporalmente un mensaje enviado por el bot para evitar ecos y permitir reintentos.
 function guardarMensajeReintento(msgEnviado, texto) {
   const id = msgEnviado?.key?.id;
   if (!id) return;
@@ -61,6 +65,7 @@ function guardarMensajeReintento(msgEnviado, texto) {
   }
 }
 
+// Obtiene el texto útil de mensajes normales, temporales, de una vista o con pie de foto.
 function extraerTextoMensaje(message) {
   if (!message) return "";
   const interno =
@@ -77,6 +82,7 @@ function extraerTextoMensaje(message) {
   ).trim();
 }
 
+// Obtiene el número telefónico real del remitente aunque WhatsApp envíe un identificador interno.
 async function resolverRemitenteNumero(msg) {
   const key = msg?.key || {};
   const candidatos = [key.remoteJidAlt, key.participantAlt, key.participant, key.remoteJid].filter(Boolean);
@@ -97,6 +103,7 @@ async function resolverRemitenteNumero(msg) {
   return String(jid).split(":")[0].split("@")[0];
 }
 
+// Filtra mensajes entrantes válidos, los envía al backend del agente y responde por WhatsApp.
 async function reenviarMensajeAlAgente(msg) {
   const key = msg?.key || {};
   const msgId = key.id || "";
@@ -154,6 +161,7 @@ async function reenviarMensajeAlAgente(msg) {
   }
 }
 
+// Inicia la sesión de WhatsApp, genera el código QR y reconecta automáticamente si se cae.
 async function iniciarWhatsApp() {
   if (iniciando) return;
   iniciando = true;
@@ -245,6 +253,7 @@ async function iniciarWhatsApp() {
   }
 }
 
+// Cierra la conexión actual, borra las credenciales guardadas y solicita un nuevo QR.
 async function cerrarSesionYReiniciar() {
   console.log("[TSEE WA] Desvinculando cuenta de WhatsApp y eliminando sesion...");
   if (sock) {
@@ -276,6 +285,7 @@ async function cerrarSesionYReiniciar() {
   void iniciarWhatsApp();
 }
 
+// Espera brevemente hasta que exista un código QR disponible o la sesión quede abierta.
 async function esperarQrOConexion(timeoutMs = 7000) {
   const inicio = Date.now();
   while (Date.now() - inicio < timeoutMs) {
@@ -284,6 +294,7 @@ async function esperarQrOConexion(timeoutMs = 7000) {
   }
 }
 
+// Normaliza un número mexicano y busca su identificador real en WhatsApp antes de enviar.
 async function resolverJid(numeroRaw) {
   const digitos = String(numeroRaw || "").replace(/\D/g, "");
   if (!digitos) throw new Error("Numero vacio");
@@ -309,11 +320,13 @@ async function resolverJid(numeroRaw) {
   return `${fallback}@s.whatsapp.net`;
 }
 
+// Envía una respuesta HTTP en formato JSON con el código de estado indicado.
 function responderJson(res, status, data) {
   res.writeHead(status);
   res.end(JSON.stringify(data));
 }
 
+// Servidor HTTP local que expone rutas de estado, QR, desvinculación y envío de mensajes.
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url || "/", `http://localhost:${PORT}`);
   const pathname = urlObj.pathname;

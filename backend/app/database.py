@@ -1,3 +1,5 @@
+"""Configura la conexión asíncrona a PostgreSQL y las sesiones de base de datos."""
+
 from datetime import datetime
 from typing import AsyncGenerator
 from sqlalchemy import DateTime
@@ -23,12 +25,15 @@ AsyncSessionLocal = async_sessionmaker(
 
 
 class Base(DeclarativeBase):
+    """Clase base de la que heredan todas las tablas del sistema."""
+
     type_annotation_map = {
         datetime: DateTime(timezone=True),
     }
 
 
 async def get_db() -> AsyncGenerator[AsyncSession, None]:
+    """Abre una sesión de base de datos por petición y guarda o revierte cambios al terminar."""
     async with AsyncSessionLocal() as session:
         try:
             yield session

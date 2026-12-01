@@ -1,3 +1,5 @@
+"""Resuelve qué router MikroTik corresponde a cada cliente y ejecuta cortes o altas."""
+
 import asyncio
 import ipaddress
 import logging
@@ -14,11 +16,13 @@ logger = logging.getLogger(__name__)
 
 
 def detalle_error_router(exc: Exception, mensaje_prod: str = "Error de comunicación con RouterOS.") -> str:
+    """Devuelve el detalle real del error solo en desarrollo y un mensaje genérico en producción."""
     logger.warning("Error de conexion/operacion RouterOS: %s", exc)
     return str(exc) if settings.is_development else mensaje_prod
 
 
 def _construir_dto(router: Router) -> RouterConexionDTO:
+    """Convierte el registro de router en un objeto de conexión con la contraseña descifrada."""
     raw_pwd = getattr(router, "password_enc", None) or ""
     if raw_pwd and is_encrypted(raw_pwd):
         raw_pwd = decrypt_secret(raw_pwd)
@@ -44,7 +48,7 @@ def _construir_dto(router: Router) -> RouterConexionDTO:
 
 
 def resolver_modo_control(cliente: Cliente, router_dto: RouterConexionDTO | None) -> str:
-    """Resuelve el método efectivo de control de ancho de banda: cliente específico o heredado del router."""
+    """Determina cómo se controla la velocidad del cliente: su modo propio o el del router."""
     c_tipo = (getattr(cliente, "tipo_conexion", None) or "auto").strip().lower()
     r_modo = (getattr(router_dto, "modo_control", None) or "simple_queue").strip().lower()
     if c_tipo == "auto":
@@ -55,7 +59,7 @@ def resolver_modo_control(cliente: Cliente, router_dto: RouterConexionDTO | None
 
 
 def resolver_modo_corte(cliente: Cliente, router_dto: RouterConexionDTO | None) -> str:
-    """Resuelve el método de corte/suspensión según el modo efectivo del cliente y la configuración del router."""
+    """Determina cómo suspender al cliente según su tipo de conexión y la configuración del router."""
     modo_ctrl = resolver_modo_control(cliente, router_dto)
     r_corte = (getattr(router_dto, "modo_corte", None) or "address_list").strip().lower()
     if modo_ctrl == "pppoe" and getattr(cliente, "pppoe_usuario", None):
@@ -67,6 +71,7 @@ async def obtener_router_por_id(
     router_id: int,
     db: AsyncSession,
 ) -> RouterConexionDTO | None:
+    """Busca un router activo por ID y devuelve sus datos de conexión."""
     router: Router | None = await db.get(Router, router_id)
     if not router or not router.activo:
         return None
@@ -77,6 +82,7 @@ async def obtener_router_activo_o_primero(
     router_id: int | None,
     db: AsyncSession,
 ) -> RouterConexionDTO | None:
+    """Devuelve el router indicado o el primer router activo registrado."""
     if router_id is not None:
         return await obtener_router_por_id(router_id, db)
 
@@ -91,6 +97,7 @@ async def obtener_router_de_cliente(
     cliente: Cliente,
     db: AsyncSession,
 ) -> RouterConexionDTO | None:
+    """Ubica el router del cliente por su sector, por segmento de IP o tomando el primero activo."""
     if cliente.sector_id:
         sector: Sector | None = await db.get(Sector, cliente.sector_id)
         if sector and sector.router_id:
@@ -120,6 +127,7 @@ async def ejecutar_reactivacion_mikrotik(
     router_dto: RouterConexionDTO | None,
     plan_obj: Plan | None = None,
 ) -> str | None:
+    """Quita el bloqueo del cliente en el router ya sea por PPPoE o por lista de morosos."""
     corte = resolver_modo_corte(cliente, router_dto)
     if corte in ("pppoe_disable", "pppoe_address_list") and getattr(cliente, "pppoe_usuario", None):
         profile_name = None
@@ -155,6 +163,7 @@ async def ejecutar_suspension_mikrotik(
     router_dto: RouterConexionDTO | None,
     comentario: str | None = None,
 ) -> str | None:
+    """Bloquea el servicio del cliente en el router según su modo de corte."""
     corte = resolver_modo_corte(cliente, router_dto)
     if corte in ("pppoe_disable", "pppoe_address_list") and getattr(cliente, "pppoe_usuario", None):
         await asyncio.to_thread(
@@ -182,6 +191,7 @@ async def reactivar_cliente_mikrotik(
     db: AsyncSession,
     plan: Plan | None = None,
 ) -> bool:
+    """Resuelve el router del cliente y reactiva su servicio capturando errores de red."""
     plan_obj = plan or (await db.get(Plan, cliente.plan_id) if cliente.plan_id else None)
     try:
         router_dto = await obtener_router_de_cliente(cliente, db)
@@ -197,6 +207,7 @@ async def suspender_cliente_mikrotik(
     db: AsyncSession,
     comentario: str | None = None,
 ) -> bool:
+    """Resuelve el router del cliente y suspende su servicio capturando errores de red."""
     try:
         router_dto = await obtener_router_de_cliente(cliente, db)
         modo = await ejecutar_suspension_mikrotik(cliente, router_dto, comentario=comentario)
@@ -213,6 +224,7 @@ def _resolver_router_en_mapa(
     router_redes: list[tuple[ipaddress.IPv4Network, RouterConexionDTO]],
     primer_router: RouterConexionDTO | None,
 ) -> RouterConexionDTO | None:
+    """Busca el router del cliente usando mapas en memoria para evitar consultas repetidas."""
     if cliente.sector_id and cliente.sector_id in sectores_router:
         r_dto = routers_dto.get(sectores_router[cliente.sector_id])
         if r_dto:

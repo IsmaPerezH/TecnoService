@@ -1,3 +1,4 @@
+// Vista pública de aviso de suspensión mostrada a clientes con corte activo.
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
@@ -12,16 +13,18 @@ import {
 } from 'lucide-react';
 import { Skeleton } from '../components/ui';
 
+// Muestra el saldo pendiente, datos bancarios y acceso a soporte por WhatsApp.
 export default function AvisoCorte() {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [identificadorManual, setIdentificadorManual] = useState('');
   const [buscando, setBuscando] = useState(false);
   const [clabeCopiada, setClabeCopiada] = useState(false);
 
+  // Identifica al cliente por IP o por búsqueda manual de teléfono o ID.
   const cargarEstadoSuspension = async (idManual = null) => {
-    setLoading(!idManual);
+    setCargando(!idManual);
     if (idManual) setBuscando(true);
     setError('');
 
@@ -38,7 +41,7 @@ export default function AvisoCorte() {
           'No se pudo consultar el estado de la cuenta.'
       );
     } finally {
-      setLoading(false);
+      setCargando(false);
       setBuscando(false);
     }
   };
@@ -60,6 +63,7 @@ export default function AvisoCorte() {
     setTimeout(() => setClabeCopiada(false), 2000);
   };
 
+  // Abre WhatsApp con un mensaje listo para enviar el comprobante de pago.
   const abrirWhatsAppPago = () => {
     if (!data) return;
     const telefono = data.whatsapp_soporte || '9531281949';
@@ -98,7 +102,7 @@ export default function AvisoCorte() {
       </header>
 
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 sm:px-6 py-8 flex flex-col justify-center">
-        {loading ? (
+        {cargando ? (
           <div role="status" aria-label="Verificando servicio" className="card overflow-hidden">
             <div className="border-b border-ink-200 bg-ink-50 px-5 py-4 flex items-center gap-3">
               <Skeleton className="h-9 w-9 shrink-0 rounded-lg" />

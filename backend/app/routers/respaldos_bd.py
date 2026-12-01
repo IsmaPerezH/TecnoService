@@ -1,3 +1,5 @@
+"""Configuración, ejecución y descarga de respaldos de la base de datos PostgreSQL."""
+
 import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -5,7 +7,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import CurrentAdmin
+from app.core.dependencies import AdminActual
 from app.core.scheduler import (
     obtener_proxima_ejecucion_respaldos_bd,
     reprogramar_respaldos_bd,
@@ -20,6 +22,7 @@ router = APIRouter(prefix="/respaldos-bd", tags=["Respaldos Base de Datos"])
 
 
 async def _estado_payload_async(cfg: dict) -> dict:
+    """Arma el resumen de configuración, herramienta de respaldo, rclone y próximo horario."""
     herramienta, rclone_estado, dir_local = await asyncio.to_thread(
         lambda: (
             respaldo_bd_service.obtener_estado_herramienta_bd(),
@@ -37,7 +40,8 @@ async def _estado_payload_async(cfg: dict) -> dict:
 
 
 @router.get("/config")
-async def obtener_configuracion(current_admin: CurrentAdmin):
+async def obtener_configuracion(current_admin: AdminActual):
+    """Devuelve la configuración actual y estado de los respaldos de base de datos."""
     cfg = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
     return await _estado_payload_async(cfg)
 
@@ -45,9 +49,10 @@ async def obtener_configuracion(current_admin: CurrentAdmin):
 @router.put("/config")
 async def actualizar_configuracion(
     payload: RespaldoBDConfigSchema,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Guarda la configuración de respaldos de base de datos y reprograma el horario."""
     anteriores = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
     try:
         actualizado = await asyncio.to_thread(respaldo_bd_service.guardar_configuracion_respaldos_bd, payload.model_dump())
@@ -71,23 +76,25 @@ async def actualizar_configuracion(
 
 @router.get("/rclone-estado")
 async def consultar_rclone_estado(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     remote: Optional[str] = Query(None, max_length=64),
 ):
+    """Verifica el estado de conexión de rclone para subir respaldos de base de datos."""
     cfg = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
     return await asyncio.to_thread(respaldo_bd_service.obtener_estado_rclone, remote or cfg.get("rclone_remote"))
 
 
 @router.get("")
 async def listar_respaldos_bd(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
     limite: int = Query(default=50, ge=1, le=200),
 ):
-    query = select(RespaldoBaseDatos).order_by(
+    """Lista los respaldos de base de datos ordenados del más reciente al más antiguo."""
+    consulta = select(RespaldoBaseDatos).order_by(
         RespaldoBaseDatos.creado_en.desc(), RespaldoBaseDatos.id.desc()
     )
-    items = (await db.execute(query.limit(limite))).scalars().all()
+    items = (await db.execute(consulta.limit(limite))).scalars().all()
     total = int((await db.execute(select(func.count(RespaldoBaseDatos.id)))).scalar() or 0)
     return {
         "total": total,
@@ -97,9 +104,10 @@ async def listar_respaldos_bd(
 
 @router.post("/ejecutar")
 async def ejecutar_respaldo_ahora(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Genera un respaldo manual de la base de datos y deja registro en auditoría."""
     res = await respaldo_bd_service.ejecutar_respaldo_bd(
         db=db,
         origen="manual",
@@ -132,9 +140,10 @@ async def ejecutar_respaldo_ahora(
 @router.post("/{respaldo_id}/subir-drive", response_model=RespaldoBDRead)
 async def reintentar_subida_drive(
     respaldo_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reintenta subir a Google Drive un respaldo de base de datos existente."""
     respaldo = await db.get(RespaldoBaseDatos, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo de base de datos no encontrado.")
@@ -151,9 +160,10 @@ async def reintentar_subida_drive(
 @router.get("/{respaldo_id}/descargar")
 async def descargar_archivo_respaldo_bd(
     respaldo_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Descarga el archivo .sql o .sql.gz de un respaldo de base de datos."""
     respaldo = await db.get(RespaldoBaseDatos, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo de base de datos no encontrado.")
@@ -170,9 +180,10 @@ async def descargar_archivo_respaldo_bd(
 @router.delete("/{respaldo_id}")
 async def borrar_respaldo_bd(
     respaldo_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina un respaldo de base de datos del disco y del historial."""
     respaldo = await db.get(RespaldoBaseDatos, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo de base de datos no encontrado.")

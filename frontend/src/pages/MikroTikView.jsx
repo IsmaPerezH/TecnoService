@@ -1,3 +1,4 @@
+// Monitor y control en vivo de routers MikroTik: colas, árboles, firewall e importación.
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -37,6 +38,7 @@ import {
 } from '../components/mikrotik/ModalesMikrotik';
 import { etiquetaModoControl, etiquetaModoCorte } from '../utils/modosRouter';
 
+// Muestra recursos del router, colas de velocidad, listas de corte e importación WinBox.
 export default function MikroTikView() {
   const [routers, setRouters] = useState([]);
   const [routerSel, setRouterSel] = useState(null); // null = global .env
@@ -50,8 +52,8 @@ export default function MikroTikView() {
     listas: [],
     entradas: [],
   });
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
+  const [cargando, setCargando] = useState(true);
+  const [procesando, setProcesando] = useState(false);
   const [msg, setMsg] = useState(null);
 
   // Filtros de búsqueda
@@ -87,7 +89,7 @@ export default function MikroTikView() {
   };
 
   const cargarRouters = async () => {
-    setLoading(true);
+    setCargando(true);
     try {
       const res = await api.get('/routers');
       const lista = res.data || [];
@@ -106,10 +108,11 @@ export default function MikroTikView() {
       setRouters([]);
       setRouterSel(null);
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
+  // Consulta estado, colas, árbol de colas y listas de firewall del router elegido.
   const cargarDatos = async () => {
     if (!routerSel) {
       setEstado(null);
@@ -119,7 +122,7 @@ export default function MikroTikView() {
       setAddressListsData({ total_entradas: 0, listas: [], entradas: [] });
       return;
     }
-    setLoading(true);
+    setCargando(true);
     try {
       const estadoUrl = `/routers/${routerSel}/estado`;
       const morososUrl = `/routers/${routerSel}/morosos`;
@@ -153,7 +156,7 @@ export default function MikroTikView() {
         setAddressListsData({ total_entradas: 0, listas: [], entradas: [] });
       }
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
@@ -185,11 +188,12 @@ export default function MikroTikView() {
     };
   }, [routerSel]);
 
-  const handleSuspenderSubmit = async (e) => {
+  // Agrega una dirección IP a una lista de firewall del router.
+  const suspenderSubmit = async (e) => {
     e.preventDefault();
     if (!suspenderForm.ip || !routerSel) return;
     const listaDestino = (suspenderForm.lista || 'morosos').trim();
-    setActionLoading(true);
+    setProcesando(true);
     try {
       const res = await api.post('/mikrotik/address-lists', {
         ip: suspenderForm.ip.trim(),
@@ -210,13 +214,14 @@ export default function MikroTikView() {
         text: err.response?.data?.detail || 'Error al registrar la IP en la Address List de MikroTik',
       });
     } finally {
-      setActionLoading(false);
+      setProcesando(false);
     }
   };
 
-  const handleEliminarDeAddressList = async (entry) => {
+  // Retira una dirección IP de la lista de firewall seleccionada.
+  const eliminarDeAddressList = async (entry) => {
     if (!entry || !routerSel) return;
-    setActionLoading(true);
+    setProcesando(true);
     try {
       const res = await api.post('/mikrotik/address-lists/eliminar', {
         entry_id: entry.id || null,
@@ -237,14 +242,15 @@ export default function MikroTikView() {
         text: err.response?.data?.detail || 'Error al retirar la IP de la Address List en MikroTik',
       });
     } finally {
-      setActionLoading(false);
+      setProcesando(false);
     }
   };
 
-  const handleGuardarQueue = async (e) => {
+  // Crea o actualiza una cola simple de velocidad para una IP.
+  const guardarQueue = async (e) => {
     e.preventDefault();
     if (!queueForm.ip || !queueForm.nombre || !routerSel) return;
-    setActionLoading(true);
+    setProcesando(true);
     try {
       const res = await api.post('/mikrotik/configurar-queue', {
         nombre_cliente: queueForm.nombre.trim(),
@@ -265,7 +271,7 @@ export default function MikroTikView() {
         text: err.response?.data?.detail || 'Error al configurar la cola simple en MikroTik',
       });
     } finally {
-      setActionLoading(false);
+      setProcesando(false);
     }
   };
 
@@ -340,7 +346,7 @@ export default function MikroTikView() {
     });
   }, [entradasFirewall, filtroListaFirewall, busquedaMorosos]);
 
-  if (!loading && routers.length === 0) {
+  if (!cargando && routers.length === 0) {
     return (
       <div className="space-y-5">
         <PageHeader
@@ -372,7 +378,7 @@ export default function MikroTikView() {
 
   const selectorRouter = (
     <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-      {loading && routers.length === 0 ? (
+      {cargando && routers.length === 0 ? (
         <Skeleton className="h-9 w-full sm:w-52 rounded-lg" />
       ) : (
         <div className="relative flex items-center flex-1 sm:flex-initial min-w-0">
@@ -402,11 +408,11 @@ export default function MikroTikView() {
       <button
         type="button"
         onClick={cargarDatos}
-        disabled={loading || !routerSel}
+        disabled={cargando || !routerSel}
         className="btn btn-secondary h-9 text-xs cursor-pointer"
         title="Actualizar datos en vivo"
       >
-        <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+        <RefreshCw className={`h-3.5 w-3.5 ${cargando ? 'animate-spin' : ''}`} />
         <span>Actualizar</span>
       </button>
     </div>
@@ -452,7 +458,7 @@ export default function MikroTikView() {
 
       {tabActiva === 'estado' && (
         <div className="space-y-5 animate-fade-in">
-          {loading && !estado ? (
+          {cargando && !estado ? (
             <div role="status" aria-label="Consultando estado de MikroTik" className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <SkeletonCard />
@@ -525,7 +531,7 @@ export default function MikroTikView() {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
               label="Equipo / Modelo"
-              value={estado?.recursos?.board_name || (loading ? 'Consultando…' : '—')}
+              value={estado?.recursos?.board_name || (cargando ? 'Consultando…' : '—')}
               hint={estado?.recursos?.architecture || 'Arquitectura de hardware'}
               icon={Server}
               tone={estaConectado ? 'brand' : 'ink'}
@@ -534,7 +540,7 @@ export default function MikroTikView() {
             <div className="card p-5">
               <MetricGauge
                 label="Carga de CPU"
-                value={estado?.recursos?.cpu_load ?? (loading ? '…' : '—')}
+                value={estado?.recursos?.cpu_load ?? (cargando ? '…' : '—')}
                 percent={cpuPercent}
                 icon={Cpu}
               />
@@ -546,7 +552,7 @@ export default function MikroTikView() {
                 value={
                   estado?.recursos
                     ? `${freeMemoryMb} MB libre`
-                    : loading
+                    : cargando
                     ? '…'
                     : '—'
                 }
@@ -558,7 +564,7 @@ export default function MikroTikView() {
             <StatCard
               label="Tiempo Activo (Uptime)"
               value={
-                loading
+                cargando
                   ? 'Verificando…'
                   : estaConectado
                   ? estado?.recursos?.uptime || 'En línea'
@@ -777,7 +783,7 @@ export default function MikroTikView() {
 
           {/* Tabla de colas */}
           <div className="card overflow-hidden">
-            {loading && queues.length === 0 ? (
+            {cargando && queues.length === 0 ? (
               <div role="status" aria-label="Cargando colas simples" className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
@@ -942,7 +948,7 @@ export default function MikroTikView() {
           </div>
 
           <div className="card overflow-hidden">
-            {loading && queueTree.length === 0 ? (
+            {cargando && queueTree.length === 0 ? (
               <div role="status" aria-label="Cargando árbol de colas" className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
@@ -1061,7 +1067,7 @@ export default function MikroTikView() {
           listas={addressListsData.listas || []}
           entradasFirewall={entradasFirewall}
           entradasFiltradas={entradasFirewallFiltradas}
-          actionLoading={actionLoading}
+          actionLoading={procesando}
           copiadoIp={copiadoIp}
           onCopiarIp={copiarAlPortapapeles}
           onAbrirModalAgregar={() => {
@@ -1072,7 +1078,7 @@ export default function MikroTikView() {
             });
             setModalSuspenderAbierto(true);
           }}
-          onEliminarEntrada={handleEliminarDeAddressList}
+          onEliminarEntrada={eliminarDeAddressList}
         />
       )}
 
@@ -1090,8 +1096,8 @@ export default function MikroTikView() {
         onClose={() => setModalQueueAbierto(false)}
         queueForm={queueForm}
         setQueueForm={setQueueForm}
-        onSubmit={handleGuardarQueue}
-        actionLoading={actionLoading}
+        onSubmit={guardarQueue}
+        actionLoading={procesando}
       />
 
       <ModalAddressList
@@ -1100,8 +1106,8 @@ export default function MikroTikView() {
         suspenderForm={suspenderForm}
         setSuspenderForm={setSuspenderForm}
         listas={addressListsData.listas || []}
-        onSubmit={handleSuspenderSubmit}
-        actionLoading={actionLoading}
+        onSubmit={suspenderSubmit}
+        actionLoading={procesando}
       />
     </div>
   );

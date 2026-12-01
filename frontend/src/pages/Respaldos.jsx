@@ -1,3 +1,4 @@
+// Pantalla unificada de respaldos automáticos de Base de Datos y MikroTik.
 import React, { useState, useEffect } from 'react';
 import { Database, Router } from 'lucide-react';
 import api from '../services/api';
@@ -5,6 +6,7 @@ import { PageHeader, PageTabs } from '../components/ui';
 import TabRespaldosBD from '../components/configuracion/TabRespaldosBD';
 import TabRespaldosMikrotik from '../components/red/TabRespaldosMikrotik';
 
+// Permite alternar entre respaldos de la base de datos y de los routers MikroTik.
 export default function Respaldos() {
   const [tabActiva, setTabActiva] = useState('bd');
   const [routers, setRouters] = useState([]);

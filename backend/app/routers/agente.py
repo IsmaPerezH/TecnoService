@@ -1,3 +1,5 @@
+"""Endpoints del asistente IA, configuración de WhatsApp y cola de notificaciones."""
+
 import hmac
 import ipaddress
 import socket
@@ -11,7 +13,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.database import get_db
-from app.core.dependencies import CurrentAdmin
+from app.core.dependencies import AdminActual
 from app.core.ratelimit import rate_limit
 from app.models.clientes import (
     Cliente,
@@ -26,12 +28,16 @@ router = APIRouter(prefix="/agente", tags=["Agente IA & WhatsApp"])
 
 
 class ChatMensajeRequest(BaseModel):
+    """Datos para enviar un mensaje al asistente del panel."""
+
     mensaje: str = Field(..., min_length=1, max_length=1000)
     historial: Optional[List[dict]] = Field(default=None, max_length=30)
     confirmado: bool = False
 
 
 class ConfiguracionUpdateRequest(BaseModel):
+    """Campos editables para configurar WhatsApp y el asistente IA."""
+
     whatsapp_provider: Optional[str] = Field(default=None, max_length=32)
     evolution_url: Optional[str] = Field(default=None, max_length=255)
     evolution_api_key: Optional[str] = Field(default=None, max_length=255)
@@ -45,6 +51,7 @@ class ConfiguracionUpdateRequest(BaseModel):
     @field_validator("evolution_url")
     @classmethod
     def validar_evolution_url(cls, v: Optional[str]) -> Optional[str]:
+        """Valida que la URL de Evolution sea segura y no apunte a servicios internos."""
         if v is None or not v.strip():
             return v
         parsed = urlparse(v.strip())
@@ -82,6 +89,8 @@ class ConfiguracionUpdateRequest(BaseModel):
 
 
 class PruebaWhatsAppRequest(BaseModel):
+    """Datos para enviar un mensaje de prueba por WhatsApp."""
+
     telefono: str = Field(..., min_length=10, max_length=20)
     mensaje: Optional[str] = Field(
         default="Mensaje de prueba desde Tecno Service Eben-Ezer (TSEE). Conexión de WhatsApp operativa.",
@@ -89,6 +98,8 @@ class PruebaWhatsAppRequest(BaseModel):
 
 
 class WhatsAppEntranteRequest(BaseModel):
+    """Datos de un mensaje entrante recibido desde el conector de WhatsApp."""
+
     remitente: str = Field(..., min_length=5, max_length=80)
     mensaje: str = Field(..., min_length=1, max_length=1000)
     jid: Optional[str] = Field(default=None, max_length=120)
@@ -96,6 +107,7 @@ class WhatsAppEntranteRequest(BaseModel):
 
 
 def _validar_whatsapp_webhook_key(x_whatsapp_key: Optional[str]) -> None:
+    """Comprueba que la clave enviada por el conector de WhatsApp sea válida."""
     candidata = (x_whatsapp_key or "").strip()
     cfg = whatsapp_service.obtener_configuracion()
     claves_validas = [
@@ -109,6 +121,8 @@ def _validar_whatsapp_webhook_key(x_whatsapp_key: Optional[str]) -> None:
 
 
 class EnviarNotificacionClienteRequest(BaseModel):
+    """Datos para enviar un aviso manual por WhatsApp a un cliente."""
+
     cliente_id: int
     tipo: TipoNotifEnum = TipoNotifEnum.recordatorio_3d
     mensaje: Optional[str] = None
@@ -117,9 +131,10 @@ class EnviarNotificacionClienteRequest(BaseModel):
 @router.post("/chat")
 async def chat_agente_operativo(
     data: ChatMensajeRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Procesa una consulta o acción enviada al asistente desde el panel."""
     return await agente_service.procesar_mensaje_agente(
         db=db,
         usuario_admin=current_admin,
@@ -130,15 +145,17 @@ async def chat_agente_operativo(
 
 
 @router.get("/configuracion")
-async def leer_configuracion(current_admin: CurrentAdmin):
+async def leer_configuracion(current_admin: AdminActual):
+    """Devuelve la configuración actual de WhatsApp e IA sin exponer claves."""
     return whatsapp_service.obtener_configuracion_publica()
 
 
 @router.put("/configuracion")
 async def actualizar_configuracion(
     data: ConfiguracionUpdateRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
 ):
+    """Guarda los cambios en la configuración de WhatsApp y el asistente IA."""
     actualizado = whatsapp_service.guardar_configuracion(data.model_dump(exclude_unset=True))
     return {
         "mensaje": "Configuración actualizada correctamente.",
@@ -147,23 +164,26 @@ async def actualizar_configuracion(
 
 
 @router.get("/whatsapp/estado")
-async def estado_whatsapp(current_admin: CurrentAdmin):
+async def estado_whatsapp(current_admin: AdminActual):
+    """Consulta si el conector de WhatsApp está conectado y listo."""
     return await whatsapp_service.consultar_estado_conector_whatsapp()
 
 
 @router.post("/whatsapp/qr")
 async def generar_qr_whatsapp(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     forzar: bool = False,
 ):
+    """Obtiene o regenera el código QR para vincular WhatsApp."""
     return await whatsapp_service.obtener_qr_evolution(forzar=forzar)
 
 
 @router.post("/whatsapp/probar")
 async def probar_envio_whatsapp(
     data: PruebaWhatsAppRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
 ):
+    """Envía un mensaje de prueba al teléfono indicado para verificar WhatsApp."""
     return await whatsapp_service.enviar_mensaje_whatsapp(data.telefono, data.mensaje or "Prueba TSEE")
 
 
@@ -174,6 +194,7 @@ async def recibir_mensaje_whatsapp(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(60, 60, "wa_webhook")),
 ):
+    """Recibe y procesa mensajes entrantes de WhatsApp enviados por el conector."""
     _validar_whatsapp_webhook_key(x_whatsapp_key)
     return await whatsapp_agente_service.procesar_mensaje_whatsapp_entrante(
         db=db,
@@ -185,11 +206,12 @@ async def recibir_mensaje_whatsapp(
 
 @router.get("/notificaciones")
 async def listar_notificaciones(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     estado: Optional[EstadoNotifEnum] = Query(None),
     limite: int = Query(default=100, ge=1, le=500),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las notificaciones de WhatsApp registradas, con filtro opcional por estado."""
     query = (
         select(Notificacion)
         .options(selectinload(Notificacion.cliente))
@@ -223,9 +245,10 @@ async def listar_notificaciones(
 @router.post("/notificaciones/enviar")
 async def enviar_notificacion_manual(
     data: EnviarNotificacionClienteRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Registra y envía una notificación manual por WhatsApp a un cliente."""
     cliente = await db.get(Cliente, data.cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado.")
@@ -278,7 +301,8 @@ async def enviar_notificacion_manual(
 
 @router.post("/notificaciones/despachar")
 async def despachar_cola_notificaciones(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Intenta enviar todas las notificaciones pendientes en cola."""
     return await whatsapp_service.despachar_notificaciones_pendientes(db)

@@ -1,3 +1,5 @@
+"""Gestión de tickets de soporte técnico y seguimiento de comentarios."""
+
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,12 +10,13 @@ from app.models.tickets import Ticket, ComentarioTicket, EstadoTicketEnum, Prior
 from app.models.clientes import Cliente
 from app.models.usuarios import Usuario
 from app.schemas.tickets import TicketRead, TicketCreate, TicketUpdate, ComentarioRead, ComentarioCreate
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import UsuarioActual
 
 router = APIRouter(prefix="/tickets", tags=["Tickets"])
 
 
 def _serializar_ticket(t: Ticket, nombre_cliente: Optional[str] = None) -> TicketRead:
+    """Convierte un ticket a su respuesta incluyendo el nombre del cliente."""
     t_read = TicketRead.model_validate(t)
     t_read.nombre_cliente = nombre_cliente or (t.cliente.nombre_completo if t.cliente else None)
     return t_read
@@ -22,9 +25,10 @@ def _serializar_ticket(t: Ticket, nombre_cliente: Optional[str] = None) -> Ticke
 @router.post("", response_model=TicketRead, status_code=status.HTTP_201_CREATED)
 async def crear_ticket(
     data: TicketCreate,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> TicketRead:
+    """Crea un nuevo ticket de soporte para un cliente."""
     cliente = await db.get(Cliente, data.cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {data.cliente_id} no encontrado.")
@@ -36,7 +40,7 @@ async def crear_ticket(
 
     ticket = Ticket(
         cliente_id=data.cliente_id,
-        creado_por_usuario_id=current_user.id,
+        creado_por_usuario_id=usuario_actual.id,
         asignado_a_usuario_id=data.asignado_a_usuario_id,
         tipo=data.tipo,
         asunto=data.asunto,
@@ -54,7 +58,7 @@ async def crear_ticket(
 
 @router.get("", response_model=List[TicketRead])
 async def listar_tickets(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     estado: Optional[EstadoTicketEnum] = Query(None),
     prioridad: Optional[PrioridadEnum] = Query(None),
@@ -64,29 +68,31 @@ async def listar_tickets(
     limite: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> List[TicketRead]:
-    query = select(Ticket).options(selectinload(Ticket.comentarios), selectinload(Ticket.cliente)).order_by(Ticket.id.desc())
+    """Lista tickets de soporte aplicando filtros por estado, prioridad, tipo, cliente o técnico."""
+    consulta = select(Ticket).options(selectinload(Ticket.comentarios), selectinload(Ticket.cliente)).order_by(Ticket.id.desc())
 
     if estado:
-        query = query.where(Ticket.estado == estado)
+        consulta = consulta.where(Ticket.estado == estado)
     if prioridad:
-        query = query.where(Ticket.prioridad == prioridad)
+        consulta = consulta.where(Ticket.prioridad == prioridad)
     if tipo:
-        query = query.where(Ticket.tipo == tipo)
+        consulta = consulta.where(Ticket.tipo == tipo)
     if cliente_id:
-        query = query.where(Ticket.cliente_id == cliente_id)
+        consulta = consulta.where(Ticket.cliente_id == cliente_id)
     if tecnico_id:
-        query = query.where(Ticket.asignado_a_usuario_id == tecnico_id)
+        consulta = consulta.where(Ticket.asignado_a_usuario_id == tecnico_id)
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     return [_serializar_ticket(t) for t in res.scalars().all()]
 
 
 @router.get("/{ticket_id}", response_model=TicketRead)
 async def obtener_ticket(
     ticket_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> TicketRead:
+    """Obtiene el detalle y comentarios de un ticket por su ID."""
     res = await db.execute(
         select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.comentarios), selectinload(Ticket.cliente))
     )
@@ -100,9 +106,10 @@ async def obtener_ticket(
 async def actualizar_ticket(
     ticket_id: int,
     data: TicketUpdate,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> TicketRead:
+    """Actualiza estado, prioridad o técnico asignado de un ticket."""
     res = await db.execute(
         select(Ticket).where(Ticket.id == ticket_id).options(selectinload(Ticket.comentarios), selectinload(Ticket.cliente))
     )
@@ -136,16 +143,17 @@ async def actualizar_ticket(
 async def agregar_comentario(
     ticket_id: int,
     data: ComentarioCreate,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ComentarioRead:
+    """Agrega un comentario o nota interna de seguimiento a un ticket."""
     ticket = await db.get(Ticket, ticket_id)
     if not ticket:
         raise HTTPException(status_code=404, detail="Ticket no encontrado.")
 
     comentario = ComentarioTicket(
         ticket_id=ticket.id,
-        usuario_id=current_user.id,
+        usuario_id=usuario_actual.id,
         contenido=data.contenido,
         es_interno=data.es_interno,
     )
@@ -154,5 +162,5 @@ async def agregar_comentario(
     await db.refresh(comentario)
 
     c_read = ComentarioRead.model_validate(comentario)
-    c_read.nombre_usuario = current_user.nombre_usuario
+    c_read.nombre_usuario = usuario_actual.nombre_usuario
     return c_read

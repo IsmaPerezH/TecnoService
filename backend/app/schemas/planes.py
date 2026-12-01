@@ -1,3 +1,5 @@
+"""Esquemas de validación para planes de internet y tarifas."""
+
 from decimal import Decimal
 from datetime import datetime
 from typing import Optional
@@ -6,6 +8,8 @@ from app.models.clientes import TecnologiaEnum
 
 
 class PlanBase(BaseModel):
+    """Campos comunes de un plan de internet con sus velocidades y precio."""
+
     nombre: str = Field(..., min_length=2, max_length=100)
     descripcion: Optional[str] = None
     tecnologia: TecnologiaEnum
@@ -23,10 +27,14 @@ class PlanBase(BaseModel):
 
 
 class PlanCreate(PlanBase):
+    """Datos requeridos para crear un plan de internet."""
+
     pass
 
 
 class PlanUpdate(BaseModel):
+    """Campos opcionales para actualizar un plan existente."""
+
     nombre: Optional[str] = Field(default=None, min_length=2, max_length=100)
     descripcion: Optional[str] = None
     tecnologia: Optional[TecnologiaEnum] = None
@@ -44,6 +52,8 @@ class PlanUpdate(BaseModel):
 
 
 class PlanRead(PlanBase):
+    """Representación de lectura de un plan de internet."""
+
     id: int
     creado_en: datetime
 

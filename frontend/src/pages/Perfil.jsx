@@ -1,3 +1,4 @@
+// Edición de datos personales y cambio de contraseña del usuario conectado.
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -15,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PageHeader, Modal, ToastNotification } from '../components/ui';
 
+// Muestra la ficha del usuario actual con modales para editar datos y contraseña.
 export default function Perfil() {
   const { user, setUser } = useAuth();
 
@@ -52,7 +54,8 @@ export default function Perfil() {
     setModalPasswordAbierto(true);
   };
 
-  const handleGuardarPerfil = async (e) => {
+  // Valida y guarda los cambios de nombre, apellido y correo.
+  const guardarPerfil = async (e) => {
     e.preventDefault();
 
     if (!nombre.trim() || !apellido.trim() || !correo.trim()) {
@@ -90,7 +93,8 @@ export default function Perfil() {
     }
   };
 
-  const handleCambiarPassword = async (e) => {
+  // Valida la nueva contraseña y la actualiza en el servidor.
+  const cambiarPassword = async (e) => {
     e.preventDefault();
 
     if (!passwordActual) {
@@ -329,7 +333,7 @@ export default function Perfil() {
           </div>
         }
       >
-        <form id="form-editar-perfil" onSubmit={handleGuardarPerfil} className="space-y-4 text-xs">
+        <form id="form-editar-perfil" onSubmit={guardarPerfil} className="space-y-4 text-xs">
           <div>
             <label className="label">Nombre de usuario</label>
             <div className="relative">
@@ -420,7 +424,7 @@ export default function Perfil() {
           </div>
         }
       >
-        <form id="form-cambiar-password" onSubmit={handleCambiarPassword} className="space-y-4 text-xs">
+        <form id="form-cambiar-password" onSubmit={cambiarPassword} className="space-y-4 text-xs">
           <div>
             <label className="label">
               Contraseña actual <span className="text-red-500">*</span>

@@ -1,3 +1,5 @@
+"""Esquemas para crear y consultar órdenes de instalación y servicio."""
+
 from decimal import Decimal
 from datetime import date, datetime
 from typing import Optional, List
@@ -6,6 +8,8 @@ from app.models.ordenes import TipoOrdenEnum, EstadoOrdenEnum, EstadoEquipoEnum
 
 
 class DetalleOrdenCreate(BaseModel):
+    """Material o concepto incluido al crear una orden de servicio."""
+
     producto_id: Optional[int] = None
     descripcion: str = Field(..., min_length=3)
     cantidad: Decimal = Field(default=Decimal("1"), gt=0)
@@ -16,6 +20,8 @@ class DetalleOrdenCreate(BaseModel):
 
 
 class DetalleOrdenRead(BaseModel):
+    """Renglón de lectura de una orden de servicio."""
+
     id: int
     producto_id: Optional[int]
     descripcion: str
@@ -30,6 +36,8 @@ class DetalleOrdenRead(BaseModel):
 
 
 class EquipoClienteRead(BaseModel):
+    """Equipo instalado y asignado a un cliente."""
+
     id: int
     cliente_id: int
     producto_id: int
@@ -43,6 +51,8 @@ class EquipoClienteRead(BaseModel):
 
 
 class OrdenServicioCreate(BaseModel):
+    """Datos para registrar una orden de servicio o instalación."""
+
     cliente_id: int
     tipo: TipoOrdenEnum = TipoOrdenEnum.instalacion
     concepto: str = Field(..., min_length=5)
@@ -57,6 +67,8 @@ class OrdenServicioCreate(BaseModel):
 
 
 class InstalacionWizardCreate(BaseModel):
+    """Datos completos del asistente guiado para instalar un servicio nuevo."""
+
     cliente_id: int
     tecnico_id: Optional[int] = None
     fecha_programada: Optional[date] = None
@@ -102,6 +114,8 @@ class InstalacionWizardCreate(BaseModel):
 
 
 class OrdenServicioRead(BaseModel):
+    """Vista completa de una orden de servicio con datos del cliente y técnico."""
+
     id: int
     folio: str
     cliente_id: int

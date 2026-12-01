@@ -1,3 +1,4 @@
+// Enrutador principal de la aplicación, rutas protegidas y diseño base.
 import React, { useState, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -29,6 +30,7 @@ const Perfil = lazy(() => import('./pages/Perfil'));
 const AvisoCorte = lazy(() => import('./pages/AvisoCorte'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
+// Fila de pestañas de carga mientras se abre una vista.
 function SkeletonTabsRow({ count = 3 }) {
   return (
     <div className="flex items-center gap-2 border-b border-ink-200 pb-2">
@@ -39,6 +41,7 @@ function SkeletonTabsRow({ count = 3 }) {
   );
 }
 
+// Muestra la pantalla de carga adaptada según la ruta actual.
 function RouteSkeleton() {
   const { pathname } = useLocation();
 
@@ -349,6 +352,7 @@ function RouteSkeleton() {
   );
 }
 
+// Pantalla inicial mientras se verifica la sesión.
 const BootScreen = () => (
   <div
     role="status"
@@ -378,6 +382,7 @@ const BootScreen = () => (
 
 const PublicFallback = () => <BootScreen />;
 
+// Protege rutas que requieren sesión iniciada y opcionalmente rol administrador.
 const RutaPrivada = ({ children, adminOnly = false }) => {
   const { isAuthenticated, loading, user } = useAuth();
 
@@ -392,6 +397,7 @@ const RutaPrivada = ({ children, adminOnly = false }) => {
 
 const SIDEBAR_STORAGE_KEY = 'tsee_sidebar_collapsed';
 
+// Estructura principal con menú lateral, barra superior y chat flotante.
 const LayoutProtegido = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatAbierto, setChatAbierto] = useState(false);
@@ -453,11 +459,13 @@ const LayoutProtegido = () => {
 
 const SoloAdmin = ({ children }) => <RutaPrivada adminOnly>{children}</RutaPrivada>;
 
+// Mantiene compatibilidad con la ruta anterior de caja.
 const RutaCajaCompat = () => {
   const location = useLocation();
   return location.state?.tab === 'ventas_pos' ? <CajaMostrador /> : <Cobranza />;
 };
 
+// Componente raíz con autenticación y mapa de rutas.
 export default function App() {
   return (
     <AuthProvider>

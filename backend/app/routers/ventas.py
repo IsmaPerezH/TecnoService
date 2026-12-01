@@ -1,3 +1,5 @@
+"""Registro, historial y cancelación de ventas en mostrador (POS)."""
+
 from typing import List, Optional
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -9,7 +11,7 @@ from app.models.clientes import Cliente, TipoPrecio
 from app.models.inventario import Venta, DetalleVenta, Producto, TipoMovEnum, EstadoVentaEnum
 from app.models.usuarios import LogAuditoria
 from app.schemas.inventario import VentaCreate, VentaRead, DetalleVentaRead, VentaCancelarRequest
-from app.core.dependencies import CurrentUser, CurrentAdmin, CobranzaUser, RolIdEnum
+from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza, RolIdEnum
 from app.services.inventario_service import registrar_movimiento_almacen
 
 router = APIRouter(prefix="/ventas", tags=["Ventas"])
@@ -23,6 +25,7 @@ _VENTA_LOAD_OPTIONS = (
 
 
 def _serializar_venta(v: Venta) -> VentaRead:
+    """Construye la respuesta de una venta con sus productos, costo y utilidad bruta."""
     detalles_dto = []
     costo_acum = Decimal("0.00")
     for d in v.detalles:
@@ -68,9 +71,10 @@ def _serializar_venta(v: Venta) -> VentaRead:
 
 @router.get("/tipos-precio")
 async def obtener_tipos_precio(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las tarifas o niveles de precio activos para ventas en mostrador."""
     res = await db.execute(select(TipoPrecio).where(TipoPrecio.activo == True).order_by(TipoPrecio.orden))
     return [
         {
@@ -86,9 +90,10 @@ async def obtener_tipos_precio(
 @router.post("", response_model=VentaRead, status_code=status.HTTP_201_CREATED)
 async def crear_venta(
     data: VentaCreate,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ) -> VentaRead:
+    """Registra una venta en mostrador, aplica precios y descuenta existencias en bodega."""
     tipo_precio = await db.get(TipoPrecio, data.tipo_precio_id)
     if not tipo_precio:
         raise HTTPException(status_code=400, detail="El tipo_precio_id proporcionado no existe.")
@@ -100,8 +105,7 @@ async def crear_venta(
             raise HTTPException(status_code=400, detail=f"El cliente_id {data.cliente_id} no existe.")
         nombre_comprador = cli.nombre_completo
 
-    # Bloquear productos en orden ascendente determinista antes de insertar DetalleVenta
-    # para evitar deadlocks por orden inverso y por escalado FOR KEY SHARE -> FOR UPDATE.
+    # Bloquea los productos en orden fijo por ID para evitar choques entre ventas simultáneas
     ids_productos = sorted({item.producto_id for item in data.detalles})
     res_prods = await db.execute(
         select(Producto)
@@ -128,14 +132,14 @@ async def crear_venta(
         total=Decimal("0.00"),
         metodo_pago=data.metodo_pago,
         estado=EstadoVentaEnum.activa,
-        registrado_por_usuario_id=current_user.id,
+        registrado_por_usuario_id=usuario_actual.id,
         notas=data.notas,
     )
     db.add(nueva_venta)
     await db.flush()
     await db.refresh(nueva_venta)
 
-    es_admin = current_user.rol_id == RolIdEnum.ADMINISTRADOR
+    es_admin = usuario_actual.rol_id == RolIdEnum.ADMINISTRADOR
     subtotal_acumulado = Decimal("0.00")
     for item in data.detalles:
         producto = productos_map[item.producto_id]
@@ -171,7 +175,7 @@ async def crear_venta(
             tipo=TipoMovEnum.salida_venta,
             cantidad=item.cantidad,
             motivo=f"Venta de mostrador #{nueva_venta.id} ({nombre_comprador})",
-            usuario=current_user,
+            usuario=usuario_actual,
             venta_id=nueva_venta.id,
             detalle_venta_id=detalle.id,
         )
@@ -190,11 +194,12 @@ async def crear_venta(
 
 @router.get("", response_model=List[VentaRead])
 async def listar_ventas(
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[VentaRead]:
+    """Lista las ventas registradas de la más reciente a la más antigua."""
     res = await db.execute(
         select(Venta).options(*_VENTA_LOAD_OPTIONS).order_by(Venta.id.desc()).limit(limite).offset(offset)
     )
@@ -204,10 +209,11 @@ async def listar_ventas(
 @router.post("/{venta_id}/cancelar", response_model=VentaRead)
 async def cancelar_venta(
     venta_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     payload: Optional[VentaCancelarRequest] = None,
     db: AsyncSession = Depends(get_db),
 ) -> VentaRead:
+    """Cancela una venta, regresa los productos a bodega y registra el evento en auditoría."""
     res = await db.execute(
         select(Venta).options(*_VENTA_LOAD_OPTIONS).where(Venta.id == venta_id).with_for_update()
     )

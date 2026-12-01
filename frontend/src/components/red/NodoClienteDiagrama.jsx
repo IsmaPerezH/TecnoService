@@ -1,8 +1,10 @@
+// Tarjeta individual de cada cliente dentro del diagrama de topologia.
 import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
 
+// Muestra un cliente como rama del diagrama con su estado de señal y tarjeta flotante de resumen.
 export default function NodoClienteDiagrama({
   cliente,
   resaltado = false,

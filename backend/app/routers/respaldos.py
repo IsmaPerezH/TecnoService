@@ -1,3 +1,5 @@
+"""Configuración, ejecución y descarga de respaldos de routers MikroTik."""
+
 import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,7 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import CurrentAdmin
+from app.core.dependencies import AdminActual
 from app.core.scheduler import (
     obtener_proxima_ejecucion_respaldos,
     reprogramar_respaldos_mikrotik,
@@ -21,10 +23,13 @@ router = APIRouter(prefix="/respaldos-mikrotik", tags=["Respaldos MikroTik"])
 
 
 class EjecutarRespaldoRequest(BaseModel):
+    """Parámetro opcional para respaldar un solo router en lugar de todos."""
+
     router_id: Optional[int] = None
 
 
 async def _estado_payload_async(cfg: dict) -> dict:
+    """Arma el resumen de configuración, estado de rclone y próxima ejecución."""
     rclone_estado, dir_local = await asyncio.to_thread(
         lambda: (
             respaldo_service.obtener_estado_rclone(cfg.get("rclone_remote")),
@@ -40,7 +45,8 @@ async def _estado_payload_async(cfg: dict) -> dict:
 
 
 @router.get("/config")
-async def obtener_configuracion(current_admin: CurrentAdmin):
+async def obtener_configuracion(current_admin: AdminActual):
+    """Devuelve la configuración actual y estado del servicio de respaldos MikroTik."""
     cfg = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
     return await _estado_payload_async(cfg)
 
@@ -48,9 +54,10 @@ async def obtener_configuracion(current_admin: CurrentAdmin):
 @router.put("/config")
 async def actualizar_configuracion(
     payload: RespaldoMikrotikConfigSchema,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Guarda la configuración de respaldos MikroTik y reprograma el horario automático."""
     anteriores = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
     try:
         actualizado = await asyncio.to_thread(respaldo_service.guardar_configuracion_respaldos, payload.model_dump())
@@ -74,27 +81,29 @@ async def actualizar_configuracion(
 
 @router.get("/rclone-estado")
 async def consultar_rclone_estado(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     remote: Optional[str] = Query(None, max_length=64),
 ):
+    """Verifica si rclone está instalado y conectado al destino configurado en Drive."""
     cfg = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
     return await asyncio.to_thread(respaldo_service.obtener_estado_rclone, remote or cfg.get("rclone_remote"))
 
 
 @router.get("")
 async def listar_respaldos(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
     router_id: Optional[int] = Query(None),
     limite: int = Query(default=50, ge=1, le=200),
 ):
-    query = select(RespaldoMikrotik).order_by(
+    """Lista los respaldos de routers registrados, con filtro opcional por router."""
+    consulta = select(RespaldoMikrotik).order_by(
         RespaldoMikrotik.creado_en.desc(), RespaldoMikrotik.id.desc()
     )
     if router_id is not None:
-        query = query.where(RespaldoMikrotik.router_id == router_id)
+        consulta = consulta.where(RespaldoMikrotik.router_id == router_id)
 
-    items = (await db.execute(query.limit(limite))).scalars().all()
+    items = (await db.execute(consulta.limit(limite))).scalars().all()
     count_q = select(func.count(RespaldoMikrotik.id))
     if router_id is not None:
         count_q = count_q.where(RespaldoMikrotik.router_id == router_id)
@@ -107,11 +116,12 @@ async def listar_respaldos(
 
 @router.post("/ejecutar")
 async def ejecutar_respaldo_ahora(
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
     payload: Optional[EjecutarRespaldoRequest] = None,
     router_id: Optional[int] = Query(None),
 ):
+    """Ejecuta un respaldo inmediato de uno o todos los routers activos."""
     objetivo_id = payload.router_id if (payload and payload.router_id is not None) else router_id
     if objetivo_id is not None:
         router_obj = await db.get(Router, objetivo_id)
@@ -153,9 +163,10 @@ async def ejecutar_respaldo_ahora(
 @router.post("/{respaldo_id}/subir-drive", response_model=RespaldoMikrotikRead)
 async def reintentar_subida_drive(
     respaldo_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reintenta subir a Google Drive un respaldo local ya generado."""
     respaldo = await db.get(RespaldoMikrotik, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo no encontrado.")
@@ -173,9 +184,10 @@ async def reintentar_subida_drive(
 async def descargar_archivo_respaldo(
     respaldo_id: int,
     tipo: str,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Descarga el archivo .rsc o .backup de un respaldo de router."""
     respaldo = await db.get(RespaldoMikrotik, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo no encontrado.")
@@ -194,9 +206,10 @@ async def descargar_archivo_respaldo(
 @router.delete("/{respaldo_id}")
 async def borrar_respaldo(
     respaldo_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina un respaldo de router de disco y de base de datos."""
     respaldo = await db.get(RespaldoMikrotik, respaldo_id)
     if not respaldo:
         raise HTTPException(status_code=404, detail="Respaldo no encontrado.")

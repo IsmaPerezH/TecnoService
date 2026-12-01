@@ -1,3 +1,5 @@
+"""Configura y arranca las tareas programadas (cortes, avisos y respaldos)."""
+
 import logging
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
@@ -24,6 +26,7 @@ JOB_RESPALDOS_BD_ID = "respaldos_bd_tsee"
 
 
 async def tarea_nocturna_vencimientos():
+    """Revisa vencimientos de clientes al inicio del día y aplica gracia o corte."""
     logger.info("[CRON] Iniciando barrido diario de vencimientos...")
     try:
         r = await ejecutar_barrido_nocturno_tolerancia(despachar_ahora=False)
@@ -39,6 +42,7 @@ async def tarea_nocturna_vencimientos():
 
 
 async def tarea_despacho_matutino_whatsapp():
+    """Envía a las 09:00 los avisos de WhatsApp pendientes y reintenta los fallidos."""
     logger.info("[SCHEDULER] Despachando cola de WhatsApp (09:00 hrs)...")
     try:
         async with AsyncSessionLocal() as db:
@@ -53,6 +57,7 @@ async def tarea_despacho_matutino_whatsapp():
 
 
 async def tarea_monitoreo_noc():
+    """Actualiza en segundo plano el estado de routers y sectores para el tablero de monitoreo."""
     try:
         async with AsyncSessionLocal() as db:
             await obtener_tablero_completo_noc(db, forzar_recarga=True)
@@ -61,6 +66,7 @@ async def tarea_monitoreo_noc():
 
 
 async def tarea_horarios_servicio():
+    """Activa o pausa clientes con cobro por días según su horario configurado."""
     logger.info("[SCHEDULER] Aplicando horarios por dias de servicio...")
     try:
         r = await aplicar_horarios_servicio()
@@ -75,6 +81,7 @@ async def tarea_horarios_servicio():
 
 
 async def tarea_respaldo_automatico_mikrotik():
+    """Genera el respaldo programado de todos los routers MikroTik activos."""
     logger.info("[SCHEDULER] Ejecutando respaldo automático de routers MikroTik...")
     try:
         r = await ejecutar_respaldos_mikrotik(origen="automatico")
@@ -90,6 +97,7 @@ async def tarea_respaldo_automatico_mikrotik():
 
 
 async def tarea_respaldo_automatico_bd():
+    """Genera el respaldo programado de la base de datos PostgreSQL."""
     logger.info("[SCHEDULER] Ejecutando respaldo automático de Base de Datos...")
     try:
         r = await ejecutar_respaldo_bd(origen="automatico")
@@ -105,6 +113,7 @@ async def tarea_respaldo_automatico_bd():
 
 
 def _construir_trigger_respaldos(cfg: dict) -> CronTrigger:
+    """Construye el horario de ejecución para respaldos según la frecuencia elegida."""
     hora_raw = str(cfg.get("hora_ejecucion") or "02:30")
     try:
         hh_str, mm_str = hora_raw.split(":", 1)
@@ -124,6 +133,7 @@ def _construir_trigger_respaldos(cfg: dict) -> CronTrigger:
 
 
 def _reprogramar_job_respaldo(job_id: str, nombre: str, tarea, cfg: dict) -> None:
+    """Actualiza o quita una tarea de respaldo programada según su configuración."""
     if not cfg.get("habilitado", True):
         if scheduler.get_job(job_id):
             scheduler.remove_job(job_id)
@@ -138,6 +148,7 @@ def _reprogramar_job_respaldo(job_id: str, nombre: str, tarea, cfg: dict) -> Non
 
 
 def _proxima_ejecucion_job(job_id: str) -> str | None:
+    """Devuelve la fecha y hora de la próxima ejecución de una tarea programada."""
     if not scheduler.running:
         return None
     job = scheduler.get_job(job_id)
@@ -145,6 +156,7 @@ def _proxima_ejecucion_job(job_id: str) -> str | None:
 
 
 def reprogramar_respaldos_mikrotik(cfg: dict | None = None) -> None:
+    """Aplica el horario vigente para los respaldos automáticos de routers MikroTik."""
     _reprogramar_job_respaldo(
         JOB_RESPALDOS_ID,
         "Respaldo automático de routers MikroTik",
@@ -154,10 +166,12 @@ def reprogramar_respaldos_mikrotik(cfg: dict | None = None) -> None:
 
 
 def obtener_proxima_ejecucion_respaldos() -> str | None:
+    """Devuelve cuándo correrá el siguiente respaldo automático de routers MikroTik."""
     return _proxima_ejecucion_job(JOB_RESPALDOS_ID)
 
 
 def reprogramar_respaldos_bd(cfg: dict | None = None) -> None:
+    """Aplica el horario vigente para los respaldos automáticos de la base de datos."""
     _reprogramar_job_respaldo(
         JOB_RESPALDOS_BD_ID,
         "Respaldo automático de Base de Datos PostgreSQL",
@@ -167,10 +181,12 @@ def reprogramar_respaldos_bd(cfg: dict | None = None) -> None:
 
 
 def obtener_proxima_ejecucion_respaldos_bd() -> str | None:
+    """Devuelve cuándo correrá el siguiente respaldo automático de la base de datos."""
     return _proxima_ejecucion_job(JOB_RESPALDOS_BD_ID)
 
 
 def iniciar_scheduler():
+    """Registra todas las tareas periódicas del sistema y arranca el programador."""
     tareas_base = (
         (tarea_horarios_servicio, CronTrigger(minute="*/15"), "horarios_servicio_tsee", "Activacion por dias de servicio (cada 15 min)"),
         (tarea_nocturna_vencimientos, CronTrigger(hour=0, minute=1), "barrido_nocturno_tsee", "Barrido diario de vencimientos"),
@@ -185,6 +201,7 @@ def iniciar_scheduler():
 
 
 def detener_scheduler():
+    """Detiene el programador de tareas si está en ejecución."""
     if scheduler.running:
         scheduler.shutdown()
         logger.info("[SCHEDULER] Detenido.")

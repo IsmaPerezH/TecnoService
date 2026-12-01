@@ -1,3 +1,4 @@
+// Panel principal con ingresos, clientes en gracia, pagos recientes y tickets.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
@@ -32,17 +33,20 @@ import {
 import { SerieIngresos, AnilloDisponibilidad } from '../components/charts';
 import { formatearFecha } from '../utils/fechas';
 
+// Formatea un número como moneda mexicana con separador de miles.
 const mxn = (val, decimales = 2) =>
   (Number(val) || 0).toLocaleString('es-MX', {
     minimumFractionDigits: decimales,
     maximumFractionDigits: decimales,
   });
 
+// Devuelve la hora en formato corto hh:mm.
 const horaCorta = (fecha) =>
   fecha
     ? fecha.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
     : '—';
 
+// Convierte una fecha AAAA-MM-DD a día y mes abreviado.
 const fechaCorta = (iso) => {
   if (!iso) return '';
   return new Date(`${iso}T00:00:00`).toLocaleDateString('es-MX', {
@@ -66,19 +70,21 @@ const ETIQUETA_ESTADO_TICKET = {
   cerrado: 'Cerrado',
 };
 
+// Muestra resumen financiero, estado de red, clientes en gracia y actividad reciente.
 export default function Dashboard() {
   const { user } = useAuth();
   const verFinanzas = user?.rol_id !== 2;
   const [resumen, setResumen] = useState(null);
   const [operativo, setOperativo] = useState(null);
   const [analitica, setAnalitica] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [cargando, setCargando] = useState(true);
   const [error, setError] = useState('');
   const [actualizado, setActualizado] = useState(null);
   const [tabOperativa, setTabOperativa] = useState('gracia');
 
+  // Carga resumen, operación y analítica del panel principal.
   const cargarDatos = useCallback(async ({ silencioso = false } = {}) => {
-    if (!silencioso) setLoading(true);
+    if (!silencioso) setCargando(true);
     try {
       const [rResumen, rOperativo, rAnalitica] = await Promise.all([
         api.get('/dashboard/resumen'),
@@ -94,7 +100,7 @@ export default function Dashboard() {
       console.error('Error al cargar datos del dashboard:', err);
       setError('No se pudo cargar la información del dashboard.');
     } finally {
-      if (!silencioso) setLoading(false);
+      if (!silencioso) setCargando(false);
     }
   }, []);
 
@@ -147,7 +153,7 @@ export default function Dashboard() {
 
   const listaGracia = resumen?.clientes_en_gracia_lista ?? [];
   const listaTruncada = listaGracia.length < enGracia;
-  const cargaInicial = loading && !resumen;
+  const cargaInicial = cargando && !resumen;
 
   return (
     <div className="space-y-5">
@@ -162,11 +168,11 @@ export default function Dashboard() {
             </span>
             <button
               onClick={() => cargarDatos()}
-              disabled={loading}
+              disabled={cargando}
               className="btn btn-secondary text-xs cursor-pointer"
               aria-label="Actualizar métricas"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`h-3.5 w-3.5 ${cargando ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Actualizar</span>
             </button>
           </div>

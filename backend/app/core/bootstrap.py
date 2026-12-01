@@ -1,9 +1,11 @@
+"""Revisa y cambia las contraseñas por defecto de las cuentas iniciales."""
+
 import asyncio
 import logging
 import secrets
 import string
 from sqlalchemy import select
-from app.core.security import verify_password, hash_password
+from app.core.security import verificar_clave, cifrar_clave
 from app.models.usuarios import Usuario
 
 logger = logging.getLogger(__name__)
@@ -18,10 +20,12 @@ _ALFABETO = string.ascii_letters + string.digits + ".-_#*+"
 
 
 def generar_password_fuerte(longitud: int = 18) -> str:
+    """Genera una contraseña aleatoria segura con letras, números y símbolos."""
     return "".join(secrets.choice(_ALFABETO) for _ in range(longitud))
 
 
 async def advertir_credenciales_por_defecto(db) -> list[str]:
+    """Cambia la clave inicial de 'sistema' y avisa si otras cuentas aún usan su clave por defecto."""
     res = await db.execute(
         select(Usuario).where(Usuario.nombre_usuario.in_(list(CREDENCIALES_POR_DEFECTO)))
     )
@@ -31,9 +35,9 @@ async def advertir_credenciales_por_defecto(db) -> list[str]:
     rotado_sistema = False
     for usuario in usuarios:
         clave_inicial = CREDENCIALES_POR_DEFECTO.get(usuario.nombre_usuario)
-        if clave_inicial and verify_password(clave_inicial, usuario.contrasena_hash):
+        if clave_inicial and verificar_clave(clave_inicial, usuario.contrasena_hash):
             if usuario.nombre_usuario == "sistema":
-                usuario.contrasena_hash = hash_password(generar_password_fuerte(24))
+                usuario.contrasena_hash = cifrar_clave(generar_password_fuerte(24))
                 rotado_sistema = True
             else:
                 inseguros.append(usuario.nombre_usuario)
@@ -51,6 +55,7 @@ async def advertir_credenciales_por_defecto(db) -> list[str]:
 
 
 async def rotar_credenciales_iniciales(db) -> dict[str, str]:
+    """Reemplaza por contraseñas nuevas todas las cuentas que aún tengan la clave inicial."""
     res = await db.execute(
         select(Usuario).where(Usuario.nombre_usuario.in_(list(CREDENCIALES_POR_DEFECTO)))
     )
@@ -59,9 +64,9 @@ async def rotar_credenciales_iniciales(db) -> dict[str, str]:
     nuevas: dict[str, str] = {}
     for usuario in usuarios:
         clave_inicial = CREDENCIALES_POR_DEFECTO.get(usuario.nombre_usuario)
-        if clave_inicial and verify_password(clave_inicial, usuario.contrasena_hash):
+        if clave_inicial and verificar_clave(clave_inicial, usuario.contrasena_hash):
             nueva = generar_password_fuerte()
-            usuario.contrasena_hash = hash_password(nueva)
+            usuario.contrasena_hash = cifrar_clave(nueva)
             nuevas[usuario.nombre_usuario] = nueva
 
     await db.commit()
@@ -69,6 +74,7 @@ async def rotar_credenciales_iniciales(db) -> dict[str, str]:
 
 
 async def _main() -> None:
+    """Ejecuta el cambio de contraseñas iniciales desde la consola y las muestra en pantalla."""
     from app.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:

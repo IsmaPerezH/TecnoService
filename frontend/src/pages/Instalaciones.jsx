@@ -1,3 +1,4 @@
+// Listado de órdenes de instalación e impresión de formatos 2 por hoja.
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Wrench, Search, Plus, Printer, Truck, ChevronDown } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
 import ModalNuevaInstalacion from '../components/instalaciones/ModalNuevaInstalacion';
 import { imprimirHojaServicio, imprimirFormatoOrdenBlanco } from '../utils/impresion';
 
+// Muestra las instalaciones registradas y permite crear nuevas o imprimir formatos.
 export default function Instalaciones() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -45,6 +47,7 @@ export default function Instalaciones() {
     return () => document.removeEventListener('mousedown', cerrarSiFuera);
   }, []);
 
+  // Carga órdenes, vales, stock de técnicos y catálogos para el asistente.
   const cargarDatos = async () => {
     setCargando(true);
     try {
@@ -100,7 +103,8 @@ export default function Instalaciones() {
     };
   }, [location.state, location.pathname, navigate]);
 
-  const handleInstalacionGuardada = (orden) => {
+  // Cierra el asistente tras guardar una instalación y recarga la lista.
+  const instalacionGuardada = (orden) => {
     setModalWizard(false);
     setClientePreseleccionado('');
     setOrigenPreseleccionado('auto');
@@ -538,7 +542,7 @@ export default function Instalaciones() {
             setClientePreseleccionado('');
             setOrigenPreseleccionado('auto');
           }}
-          onGuardado={handleInstalacionGuardada}
+          onGuardado={instalacionGuardada}
         />
       )}
     </div>

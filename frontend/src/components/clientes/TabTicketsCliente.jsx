@@ -1,8 +1,10 @@
+// Historial y creacion de tickets dentro de la ficha de un cliente.
 import React, { useState, useEffect, useCallback } from 'react';
 import { RefreshCw, Plus, MessageSquare, Send } from 'lucide-react';
 import api from '../../services/api';
 import { Modal, AlertBanner, EmptyState, SkeletonTableRows } from '../ui';
 
+// Pestaña de soporte del cliente para consultar, crear, actualizar estado y comentar tickets.
 export default function TabTicketsCliente({ clienteId }) {
   const [ticketsCliente, setTicketsCliente] = useState([]);
   const [cargandoTickets, setCargandoTickets] = useState(false);
@@ -43,7 +45,8 @@ export default function TabTicketsCliente({ clienteId }) {
     };
   }, [cargarTicketsCliente]);
 
-  const handleCrearTicketCliente = async (e) => {
+  // Registra un nuevo ticket de soporte asociado al cliente actual.
+  const crearTicketCliente = async (e) => {
     e.preventDefault();
     setGuardandoTicket(true);
     setErrorTicketModal('');
@@ -70,7 +73,8 @@ export default function TabTicketsCliente({ clienteId }) {
     }
   };
 
-  const handleCambiarEstadoTicket = async (ticketId, nuevoEstado) => {
+  // Actualiza el estado de un ticket directamente desde la tabla.
+  const cambiarEstadoTicket = async (ticketId, nuevoEstado) => {
     try {
       await api.patch(`/tickets/${ticketId}`, { estado: nuevoEstado });
       cargarTicketsCliente();
@@ -82,6 +86,7 @@ export default function TabTicketsCliente({ clienteId }) {
     }
   };
 
+  // Abre el modal del ticket seleccionado y carga sus notas de seguimiento.
   const abrirDetalleTicket = async (t) => {
     setTicketSeleccionado(t);
     try {
@@ -92,7 +97,8 @@ export default function TabTicketsCliente({ clienteId }) {
     }
   };
 
-  const handleEnviarComentario = async (e) => {
+  // Guarda una nueva nota técnica interna en el ticket abierto.
+  const enviarComentario = async (e) => {
     e.preventDefault();
     if (!nuevoComentario.trim() || !ticketSeleccionado) return;
     setEnviandoComentario(true);
@@ -240,7 +246,7 @@ export default function TabTicketsCliente({ clienteId }) {
                       <td className="px-3 py-2.5">
                         <select
                           value={t.estado}
-                          onChange={(e) => handleCambiarEstadoTicket(t.id, e.target.value)}
+                          onChange={(e) => cambiarEstadoTicket(t.id, e.target.value)}
                           className="text-xs py-1 px-2 rounded border border-ink-200 bg-white font-medium text-ink-800 cursor-pointer"
                         >
                           <option value="abierto">Abierto</option>
@@ -298,7 +304,7 @@ export default function TabTicketsCliente({ clienteId }) {
             </div>
           }
         >
-          <form id="form-nuevo-ticket" onSubmit={handleCrearTicketCliente} className="space-y-4 text-xs">
+          <form id="form-nuevo-ticket" onSubmit={crearTicketCliente} className="space-y-4 text-xs">
             {errorTicketModal && <AlertBanner type="error" message={errorTicketModal} />}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -428,7 +434,7 @@ export default function TabTicketsCliente({ clienteId }) {
               </div>
             </div>
 
-            <form onSubmit={handleEnviarComentario} className="pt-2 border-t border-ink-100 flex gap-2">
+            <form onSubmit={enviarComentario} className="pt-2 border-t border-ink-100 flex gap-2">
               <input
                 type="text"
                 value={nuevoComentario}

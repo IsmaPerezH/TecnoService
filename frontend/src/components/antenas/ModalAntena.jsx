@@ -1,3 +1,4 @@
+// Modal para registrar o editar antenas principales, GPS y credenciales.
 import React, { useState } from 'react';
 import api from '../../services/api';
 import {
@@ -16,6 +17,7 @@ import {
   pegarCoordenadasDesdePortapapeles,
 } from '../../utils/gps';
 
+// Formulario modal para crear o editar una antena principal con sus datos de red y GPS.
 export default function ModalAntena({ antena, routers = [], onClose, onGuardado }) {
   const [form, setForm] = useState({
     nombre: antena?.nombre || '',
@@ -51,13 +53,14 @@ export default function ModalAntena({ antena, routers = [], onClose, onGuardado 
       onCoordenadas: (latitud, longitud) => setForm((prev) => ({ ...prev, latitud, longitud })),
     });
 
-  const handleCoordenadasChange = (campo, valor) =>
+  const coordenadasChange = (campo, valor) =>
     manejarCambioCoordenada(campo, valor, setForm, setGpsMensaje);
 
   const pegarCoordenadasPortapapeles = () =>
     pegarCoordenadasDesdePortapapeles(setForm, setGpsMensaje);
 
-  const handleSubmit = async (e) => {
+  // Valida los campos obligatorios y guarda o actualiza la antena en el servidor.
+  const enviarForm = async (e) => {
     e.preventDefault();
     if (!form.nombre.trim()) {
       setError('El nombre de la antena es obligatorio.');
@@ -123,7 +126,7 @@ export default function ModalAntena({ antena, routers = [], onClose, onGuardado 
           </button>
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={enviarForm}
             disabled={guardando}
             className="btn btn-primary text-xs min-w-[140px]"
           >
@@ -145,7 +148,7 @@ export default function ModalAntena({ antena, routers = [], onClose, onGuardado 
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form onSubmit={enviarForm} className="space-y-4 text-xs">
         <div className="p-4 bg-ink-50/60 rounded-xl border border-ink-200/70 space-y-3.5">
           <div className="flex items-center justify-between pb-2 border-b border-ink-200/60">
             <h4 className="font-bold text-ink-900 text-xs tracking-tight">
@@ -264,7 +267,7 @@ export default function ModalAntena({ antena, routers = [], onClose, onGuardado 
                 type="text"
                 placeholder="17.6978000"
                 value={form.latitud}
-                onChange={(e) => handleCoordenadasChange('latitud', e.target.value)}
+                onChange={(e) => coordenadasChange('latitud', e.target.value)}
                 className="input font-mono text-xs bg-white"
               />
             </div>
@@ -274,7 +277,7 @@ export default function ModalAntena({ antena, routers = [], onClose, onGuardado 
                 type="text"
                 placeholder="-97.4691000"
                 value={form.longitud}
-                onChange={(e) => handleCoordenadasChange('longitud', e.target.value)}
+                onChange={(e) => coordenadasChange('longitud', e.target.value)}
                 className="input font-mono text-xs bg-white"
               />
             </div>

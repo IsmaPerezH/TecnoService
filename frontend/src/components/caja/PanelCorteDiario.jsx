@@ -1,3 +1,4 @@
+// Corte de caja por dia, mes o rango con impresion limpia y exportacion a Excel.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, RefreshCw, Printer, AlertCircle, FileSpreadsheet, Loader2 } from 'lucide-react';
 import api from '../../services/api';
@@ -12,6 +13,7 @@ const hoyLocal = () => {
 };
 const mesActualLocal = () => hoyLocal().slice(0, 7);
 
+// Calcula el primer y último día del mes indicado en formato YYYY-MM.
 const rangoDeMes = (mes) => {
   const [y, m] = mes.split('-').map(Number);
   const ultimo = new Date(y, m, 0).getDate();
@@ -34,6 +36,7 @@ const OPCIONES_PERIODO = [
   { id: 'rango', label: 'Rango de fechas...' },
 ];
 
+// Devuelve un texto legible para mostrar el periodo seleccionado en pantalla e impresión.
 const etiquetaPeriodo = (modo, { fecha, mes, anio, desde, hasta }) => {
   if (modo === 'hoy') return fecha;
   if (modo === 'este_mes') {
@@ -51,6 +54,7 @@ const etiquetaPeriodo = (modo, { fecha, mes, anio, desde, hasta }) => {
 
 const fmt = (n) => Number(n || 0).toFixed(2);
 
+// Genera el documento HTML del corte de caja y abre la impresión mediante un iframe oculto.
 const imprimirCorteCaja = (
   corte,
   { tituloDocumento, encabezadoImpresion, columnaPersona = 'Cliente', periodoTexto }
@@ -203,6 +207,7 @@ const imprimirCorteCaja = (
   }, 150);
 };
 
+// Panel que consulta totales y movimientos de caja por día, mes, año o rango de fechas.
 export default function PanelCorteDiario({
   modulo,
   tituloDocumento,
@@ -275,6 +280,7 @@ export default function PanelCorteDiario({
   const periodoTexto = etiquetaPeriodo(modo, { fecha, mes, anio, desde, hasta });
   const multiDia = (corte?.dias || 1) > 1;
 
+  // Descarga el corte de caja actual en un archivo Excel (.xlsx).
   const exportarExcel = async () => {
     if (exportandoExcel || rangoInvalido) return;
     setExportandoExcel(true);

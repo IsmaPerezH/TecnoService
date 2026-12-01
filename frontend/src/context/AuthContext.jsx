@@ -1,11 +1,13 @@
+// Contexto global de sesión: guarda el usuario actual, inicio y cierre de sesión.
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import api, { setSessionToken } from '../services/api';
 
 const AuthContext = createContext();
 
+// Provee el estado de sesión y las acciones de acceso a toda la aplicación.
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     try {
@@ -21,9 +23,10 @@ export const AuthProvider = ({ children }) => {
         setSessionToken(null);
         setUser(null);
       })
-      .finally(() => setLoading(false));
+      .finally(() => setCargando(false));
   }, []);
 
+  // Inicia sesión con usuario y contraseña y carga los datos del perfil.
   const login = async (username, password) => {
     const formData = new URLSearchParams();
     formData.append('username', username);
@@ -40,6 +43,7 @@ export const AuthProvider = ({ children }) => {
     return userRes.data;
   };
 
+  // Cierra la sesión en el servidor y limpia el usuario local.
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -50,6 +54,7 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  // Vuelve a consultar los datos actuales del usuario.
   const refetchUser = async () => {
     try {
       const res = await api.get('/auth/me');
@@ -61,10 +66,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, refetchUser, login, logout, loading, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, setUser, refetchUser, login, logout, cargando, isAuthenticated: !!user }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
+// Hook para leer la sesión actual desde cualquier componente.
 export const useAuth = () => useContext(AuthContext);

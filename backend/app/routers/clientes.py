@@ -1,3 +1,5 @@
+"""CRUD de clientes de internet y compradores, búsqueda rápida y catálogos."""
+
 import asyncio
 import logging
 import math
@@ -22,9 +24,9 @@ from app.schemas.clientes import (
     ClienteRead, ClienteCreate, ClienteUpdate, ClientePaginadoRead, ClienteMapaItem,
     HistorialEstadoClienteRead, NuevoServicioTitularCreate, ServicioVinculadoItem, TitularServiciosResumenRead,
 )
-from app.core.dependencies import CurrentUser, CurrentAdmin, CobranzaUser, RolIdEnum
+from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza, RolIdEnum
 from app.core.ratelimit import rate_limit
-from app.core.security import hash_portal_password
+from app.core.security import cifrar_clave_portal
 from app.core.crypto import cifrar_opcional
 from app.services.router_resolver import (
     aprovisionar_servicio_mikrotik,
@@ -80,6 +82,7 @@ _CAMPOS_RED = {
 
 
 async def _sincronizar_servicio_cliente(cliente: Cliente, db: AsyncSession) -> None:
+    """Sincroniza el plan y acceso del cliente en su router MikroTik si tiene servicio."""
     if not cliente.plan_id:
         return
     try:
@@ -88,10 +91,11 @@ async def _sincronizar_servicio_cliente(cliente: Cliente, db: AsyncSession) -> N
         logger.warning("No se pudo sincronizar cliente %s en RouterOS: %s", cliente.id, e)
 
 
-def _serializar_cliente(cliente: Cliente, current_user: Usuario, es_listado: bool = False) -> ClienteRead:
+def _serializar_cliente(cliente: Cliente, usuario_actual: Usuario, es_listado: bool = False) -> ClienteRead:
+    """Prepara los datos del cliente ocultando contraseñas según el rol y la vista."""
     dto = ClienteRead.model_validate(cliente)
     dto.portal_password = None
-    if es_listado or current_user.rol_id == RolIdEnum.COBRANZA_VENTAS:
+    if es_listado or usuario_actual.rol_id == RolIdEnum.COBRANZA_VENTAS:
         dto.wifi_password = None
         dto.router_pass_default = None
         dto.router_pass_custom = None
@@ -103,7 +107,7 @@ _expresion_semaforo_sql = expresion_semaforo_sql
 
 
 def _aplicar_filtros_clientes(
-    query,
+    consulta,
     *,
     estado: Optional[EstadoClienteEnum] = None,
     incluir_cancelados: bool = False,
@@ -114,26 +118,27 @@ def _aplicar_filtros_clientes(
     semaforo: Optional[str] = None,
     buscar: Optional[str] = None,
 ):
+    """Aplica los filtros de búsqueda, estado, sector y semáforo a la consulta de clientes."""
     if estado:
-        query = query.where(Cliente.estado == estado)
+        consulta = consulta.where(Cliente.estado == estado)
     elif not incluir_cancelados:
-        query = query.where(Cliente.estado != EstadoClienteEnum.cancelado)
+        consulta = consulta.where(Cliente.estado != EstadoClienteEnum.cancelado)
 
     if sector_id:
-        query = query.where(Cliente.sector_id == sector_id)
+        consulta = consulta.where(Cliente.sector_id == sector_id)
     if tipo_cliente_id is not None:
-        query = query.where(Cliente.tipo_cliente_id == tipo_cliente_id)
+        consulta = consulta.where(Cliente.tipo_cliente_id == tipo_cliente_id)
     if solo_internet is True:
-        query = query.where(Cliente.plan_id.isnot(None), Cliente.tipo_cliente_id != 3)
+        consulta = consulta.where(Cliente.plan_id.isnot(None), Cliente.tipo_cliente_id != 3)
     elif solo_compradores is True:
-        query = query.where(Cliente.tipo_cliente_id == 3)
+        consulta = consulta.where(Cliente.tipo_cliente_id == 3)
 
     if semaforo and semaforo != "todos":
         sem_norm = semaforo.strip().lower()
         if sem_norm in ("verde", "ambar", "rojo", "sin_servicio"):
             hoy = date.today()
             ahora_utc = datetime.now(timezone.utc)
-            query = query.where(_expresion_semaforo_sql(hoy, ahora_utc) == sem_norm)
+            consulta = consulta.where(_expresion_semaforo_sql(hoy, ahora_utc) == sem_norm)
 
     if buscar and buscar.strip():
         raw = buscar.strip()
@@ -150,12 +155,13 @@ def _aplicar_filtros_clientes(
                 pass
         else:
             conds.append(cast(Cliente.id, SAString).ilike(termino))
-        query = query.join(Titular, Cliente.titular_id == Titular.id).where(or_(*conds))
+        consulta = consulta.join(Titular, Cliente.titular_id == Titular.id).where(or_(*conds))
 
-    return query
+    return consulta
 
 
 async def _adjuntar_promesas_activas(db: AsyncSession, clientes_lista: list[Cliente]) -> set[int]:
+    """Marca en cada cliente si tiene una promesa de pago vigente."""
     if not clientes_lista:
         return set()
     ahora_utc = datetime.now(timezone.utc)
@@ -174,7 +180,7 @@ async def _adjuntar_promesas_activas(db: AsyncSession, clientes_lista: list[Clie
 
 @router.get("", response_model=List[ClienteRead])
 async def listar_clientes(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     estado: Optional[EstadoClienteEnum] = Query(None),
     incluir_cancelados: bool = Query(False),
@@ -187,9 +193,10 @@ async def listar_clientes(
     limite: int = Query(default=500, ge=1, le=2000),
     offset: int = Query(default=0, ge=0),
 ) -> List[ClienteRead]:
-    query = select(Cliente).order_by(Cliente.id.desc())
-    query = _aplicar_filtros_clientes(
-        query,
+    """Lista clientes aplicando filtros opcionales de estado, sector, semáforo y texto."""
+    consulta = select(Cliente).order_by(Cliente.id.desc())
+    consulta = _aplicar_filtros_clientes(
+        consulta,
         estado=estado,
         incluir_cancelados=incluir_cancelados,
         sector_id=sector_id,
@@ -199,15 +206,15 @@ async def listar_clientes(
         semaforo=semaforo,
         buscar=buscar,
     )
-    result = await db.execute(query.limit(limite).offset(offset))
+    result = await db.execute(consulta.limit(limite).offset(offset))
     clientes_lista = result.scalars().all()
     await _adjuntar_promesas_activas(db, clientes_lista)
-    return [_serializar_cliente(c, current_user, es_listado=True) for c in clientes_lista]
+    return [_serializar_cliente(c, usuario_actual, es_listado=True) for c in clientes_lista]
 
 
 @router.get("/paginado", response_model=ClientePaginadoRead)
 async def listar_clientes_paginado(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     pagina: int = Query(default=1, ge=1),
     por_pagina: int = Query(default=15, ge=1, le=200),
@@ -220,6 +227,7 @@ async def listar_clientes_paginado(
     semaforo: Optional[str] = Query(None),
     buscar: Optional[str] = Query(None),
 ) -> ClientePaginadoRead:
+    """Devuelve clientes paginados con el total de registros y páginas."""
     filtros = dict(
         estado=estado,
         incluir_cancelados=incluir_cancelados,
@@ -237,12 +245,12 @@ async def listar_clientes_paginado(
     pagina_segura = min(pagina, total_paginas)
     offset = (pagina_segura - 1) * por_pagina
 
-    query = _aplicar_filtros_clientes(select(Cliente), **filtros).order_by(Cliente.id.desc())
-    clientes_lista = (await db.execute(query.limit(por_pagina).offset(offset))).scalars().all()
+    consulta = _aplicar_filtros_clientes(select(Cliente), **filtros).order_by(Cliente.id.desc())
+    clientes_lista = (await db.execute(consulta.limit(por_pagina).offset(offset))).scalars().all()
     await _adjuntar_promesas_activas(db, clientes_lista)
 
     return ClientePaginadoRead(
-        items=[_serializar_cliente(c, current_user, es_listado=True) for c in clientes_lista],
+        items=[_serializar_cliente(c, usuario_actual, es_listado=True) for c in clientes_lista],
         total=total,
         pagina=pagina_segura,
         por_pagina=por_pagina,
@@ -252,7 +260,7 @@ async def listar_clientes_paginado(
 
 @router.get("/mapa", response_model=List[ClienteMapaItem])
 async def listar_clientes_mapa(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     estado: Optional[EstadoClienteEnum] = Query(None),
     incluir_cancelados: bool = Query(False),
@@ -264,10 +272,11 @@ async def listar_clientes_mapa(
     buscar: Optional[str] = Query(None),
     limite: int = Query(default=2500, ge=1, le=5000),
 ) -> List[ClienteMapaItem]:
+    """Devuelve clientes con coordenadas GPS válidas para mostrarlos en el mapa."""
     hoy = date.today()
     ahora_utc = datetime.now(timezone.utc)
     semaforo_sql = _expresion_semaforo_sql(hoy, ahora_utc).label("semaforo")
-    query = select(
+    consulta = select(
         Cliente.id,
         Titular.nombre_completo,
         Titular.telefono,
@@ -279,8 +288,8 @@ async def listar_clientes_mapa(
         Cliente.sector_id,
         semaforo_sql,
     ).join(Titular, Cliente.titular_id == Titular.id).where(Cliente.latitud.isnot(None), Cliente.longitud.isnot(None))
-    query = _aplicar_filtros_clientes(
-        query,
+    consulta = _aplicar_filtros_clientes(
+        consulta,
         estado=estado,
         incluir_cancelados=incluir_cancelados,
         sector_id=sector_id,
@@ -291,7 +300,7 @@ async def listar_clientes_mapa(
         buscar=buscar,
     ).order_by(Cliente.id.desc()).limit(limite)
 
-    filas = (await db.execute(query)).all()
+    filas = (await db.execute(consulta)).all()
     return [
         ClienteMapaItem(
             id=f.id,
@@ -311,10 +320,11 @@ async def listar_clientes_mapa(
 
 @router.get("/aux/catalogos")
 async def obtener_catalogos_cliente(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     sector_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Devuelve catálogos de tipos, sectores, planes, precios y la siguiente IP libre."""
     tipos = (await db.execute(select(TipoCliente).order_by(TipoCliente.id))).scalars().all()
     sectores = (await db.execute(select(Sector).where(Sector.activo == True).order_by(Sector.nombre))).scalars().all()
     planes = (await db.execute(select(Plan).where(Plan.activo == True).order_by(Plan.precio))).scalars().all()
@@ -392,6 +402,7 @@ async def _validar_integridad_cliente(
     latitud,
     longitud,
 ) -> None:
+    """Valida que las coordenadas estén completas y que el sector y tipo de precio existan."""
     if (latitud is None) != (longitud is None):
         raise HTTPException(
             status_code=400,
@@ -406,6 +417,7 @@ async def _validar_integridad_cliente(
 async def _validar_ip_disponible(
     db: AsyncSession, ip_raw, excluir_id: Optional[int], detalle: str
 ) -> Optional[str]:
+    """Comprueba que la dirección IP no esté asignada a otro cliente activo."""
     if not ip_raw:
         return None
     ip_str = str(ip_raw).strip()
@@ -420,6 +432,7 @@ async def _validar_ip_disponible(
 async def _validar_pppoe_disponible(
     db: AsyncSession, pppoe_raw: Optional[str], excluir_id: Optional[int], detalle: str
 ) -> Optional[str]:
+    """Comprueba que el usuario PPPoE no esté asignado a otro cliente activo."""
     if not pppoe_raw or not pppoe_raw.strip():
         return None
     user_ppp = pppoe_raw.strip()
@@ -432,6 +445,7 @@ async def _validar_pppoe_disponible(
 
 
 def _mapear_integrity_error_cliente(exc: IntegrityError) -> HTTPException:
+    """Convierte errores de duplicado o restricción de base de datos en mensajes claros."""
     detalle_err = str(getattr(exc, "orig", exc)).lower()
     if "uq_clientes_ip_asignada_activa" in detalle_err or "ip_asignada" in detalle_err:
         return HTTPException(
@@ -454,14 +468,15 @@ def _mapear_integrity_error_cliente(exc: IntegrityError) -> HTTPException:
 @router.post("", response_model=ClienteRead, status_code=status.HTTP_201_CREATED)
 async def crear_cliente(
     data: ClienteCreate,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ) -> ClienteRead:
+    """Da de alta un cliente de internet o comprador y sincroniza su servicio en MikroTik."""
     tipo = await db.get(TipoCliente, data.tipo_cliente_id)
     if not tipo:
         raise HTTPException(status_code=400, detail="El tipo_cliente_id proporcionado no existe.")
 
-    es_admin = current_user.rol_id == RolIdEnum.ADMINISTRADOR
+    es_admin = usuario_actual.rol_id == RolIdEnum.ADMINISTRADOR
     es_internet = tipo.codigo in ("inter01", "inter02")
     if es_internet:
         if not data.plan_id:
@@ -547,7 +562,7 @@ async def crear_cliente(
     titular_id = cliente_dict.pop("titular_id", None)
     raw_portal_pwd = cliente_dict.pop("portal_password", None)
     portal_pwd_hashed = (
-        await asyncio.to_thread(hash_portal_password, raw_portal_pwd)
+        await asyncio.to_thread(cifrar_clave_portal, raw_portal_pwd)
         if raw_portal_pwd and str(raw_portal_pwd).strip()
         else None
     )
@@ -616,7 +631,7 @@ async def crear_cliente(
     await establecer_contexto_historial_cliente(
         db,
         origen="clientes_api",
-        usuario_id=current_user.id,
+        usuario_id=usuario_actual.id,
         motivo=f"Alta de cliente ({tipo.codigo})",
     )
     db.add(cliente)
@@ -636,16 +651,17 @@ async def crear_cliente(
         )
 
     await db.refresh(cliente)
-    return _serializar_cliente(cliente, current_user, es_listado=False)
+    return _serializar_cliente(cliente, usuario_actual, es_listado=False)
 
 
 @router.get("/{cliente_id}", response_model=ClienteRead)
 async def obtener_cliente(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(60, 60, "cliente_detalle")),
 ) -> ClienteRead:
+    """Obtiene la ficha completa de un cliente por su ID."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {cliente_id} no encontrado.")
@@ -660,23 +676,24 @@ async def obtener_cliente(
         .limit(1)
     )
     setattr(cliente, "_tiene_promesa_activa", res_prom.scalar_one_or_none() is not None)
-    return _serializar_cliente(cliente, current_user, es_listado=False)
+    return _serializar_cliente(cliente, usuario_actual, es_listado=False)
 
 
 @router.patch("/{cliente_id}", response_model=ClienteRead)
 async def actualizar_cliente(
     cliente_id: int,
     data: ClienteUpdate,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ClienteRead:
+    """Actualiza datos del cliente respetando permisos por rol y sincroniza MikroTik."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {cliente_id} no encontrado.")
 
     update_data = data.model_dump(exclude_unset=True)
 
-    if current_user.rol_id != RolIdEnum.ADMINISTRADOR:
+    if usuario_actual.rol_id != RolIdEnum.ADMINISTRADOR:
         for campo in list(update_data.keys()):
             if campo in _CAMPOS_COBRANZA:
                 if campo == "portal_password":
@@ -694,7 +711,7 @@ async def actualizar_cliente(
                     )
                 update_data.pop(campo, None)
 
-    if current_user.rol_id == RolIdEnum.COBRANZA_VENTAS:
+    if usuario_actual.rol_id == RolIdEnum.COBRANZA_VENTAS:
         for campo in list(update_data.keys()):
             if campo in _CAMPOS_RED:
                 actual_val = getattr(cliente, campo, None)
@@ -717,7 +734,7 @@ async def actualizar_cliente(
     if "portal_password" in update_data:
         if update_data["portal_password"] and str(update_data["portal_password"]).strip():
             update_data["portal_password"] = await asyncio.to_thread(
-                hash_portal_password,
+                cifrar_clave_portal,
                 update_data["portal_password"],
             )
         else:
@@ -786,7 +803,7 @@ async def actualizar_cliente(
     await establecer_contexto_historial_cliente(
         db,
         origen="clientes_api",
-        usuario_id=current_user.id,
+        usuario_id=usuario_actual.id,
         motivo="Actualización de ficha/condiciones de cliente",
     )
     for field, value in update_data.items():
@@ -841,16 +858,17 @@ async def actualizar_cliente(
             await _reactivar_cliente_mikrotik(cliente, db)
 
     await db.refresh(cliente)
-    return _serializar_cliente(cliente, current_user, es_listado=False)
+    return _serializar_cliente(cliente, usuario_actual, es_listado=False)
 
 
 @router.delete("/{cliente_id}")
 async def dar_baja_cliente(
     cliente_id: int,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
     permanente: bool = Query(default=False),
 ):
+    """Da de baja un cliente o lo elimina permanentemente si no tiene historial."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {cliente_id} no encontrado.")
@@ -881,7 +899,7 @@ async def dar_baja_cliente(
         await establecer_contexto_historial_cliente(
             db,
             origen="clientes_api",
-            usuario_id=current_user.id,
+            usuario_id=usuario_actual.id,
             motivo="Baja administrativa de servicio",
         )
         cliente.estado = EstadoClienteEnum.cancelado
@@ -892,10 +910,11 @@ async def dar_baja_cliente(
 @router.get("/{cliente_id}/historial", response_model=List[HistorialEstadoClienteRead])
 async def listar_historial_estado_cliente(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     limite: int = Query(default=100, ge=1, le=500),
 ) -> List[HistorialEstadoClienteRead]:
+    """Devuelve el historial de altas, cortes, reactivaciones y cambios de plan."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {cliente_id} no encontrado.")
@@ -924,7 +943,7 @@ async def listar_historial_estado_cliente(
 @router.get("/{cliente_id}/servicios-vinculados", response_model=TitularServiciosResumenRead)
 async def obtener_servicios_vinculados_titular(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> TitularServiciosResumenRead:
     """Devuelve todos los contratos/ubicaciones de servicio pertenecientes al mismo titular."""
@@ -995,7 +1014,7 @@ async def obtener_servicios_vinculados_titular(
 async def agregar_servicio_adicional_titular(
     cliente_id: int,
     data: NuevoServicioTitularCreate,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ) -> ClienteRead:
     """Crea un nuevo contrato/domicilio de internet vinculado al mismo Titular sin duplicar su identidad."""
@@ -1041,4 +1060,4 @@ async def agregar_servicio_adicional_titular(
         mes_gratis=data.mes_gratis,
         portal_password=base_cli.portal_password,
     )
-    return await crear_cliente(data=nuevo_payload, current_user=current_user, db=db)
+    return await crear_cliente(data=nuevo_payload, usuario_actual=usuario_actual, db=db)

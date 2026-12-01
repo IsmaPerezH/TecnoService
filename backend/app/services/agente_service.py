@@ -1,3 +1,5 @@
+"""Conecta con Google Gemini para el asistente interno y acciones guiadas."""
+
 import asyncio
 import ipaddress
 import json
@@ -70,6 +72,7 @@ STOPWORDS_RAG = {
 
 
 def _normalizar_texto(texto: str) -> str:
+    """Convierte texto a minúsculas sin acentos para comparar comandos e intenciones."""
     if not texto:
         return ""
     nfkd = unicodedata.normalize("NFKD", texto.strip().lower())
@@ -77,6 +80,7 @@ def _normalizar_texto(texto: str) -> str:
 
 
 def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tarjetas: list = None, **extra) -> dict:
+    """Arma el diccionario estándar de respuesta del asistente con hora y tarjetas."""
     return {
         "intencion": intencion,
         "respuesta": respuesta,
@@ -88,6 +92,7 @@ def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tar
 
 
 def _extraer_horas_prorroga(texto: str) -> int:
+    """Detecta en el mensaje si se pidieron 24, 48 o 72 horas de prórroga (24 por defecto)."""
     norm = _normalizar_texto(texto)
     m_horas = re.search(r"\b(24|48|72)\s*(?:h|hrs|horas)?\b", norm)
     if m_horas:
@@ -102,6 +107,7 @@ def _extraer_horas_prorroga(texto: str) -> int:
 
 
 def clasificar_intencion_local(mensaje: str) -> str:
+    """Detecta la intención del operador con reglas rápidas locales antes de consultar Gemini."""
     raw = mensaje.strip()
     norm = _normalizar_texto(raw)
 
@@ -186,6 +192,7 @@ def clasificar_intencion_local(mensaje: str) -> str:
 
 
 def _obtener_modelos_gemini(cfg: dict) -> list[str]:
+    """Devuelve la lista ordenada de modelos Gemini a intentar, empezando por el configurado."""
     modelo_cfg = cfg.get("gemini_model") or "gemini-3-flash-preview"
     modelos_unicos: list[str] = []
     for m in (modelo_cfg, "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-1.5-flash"):
@@ -205,6 +212,7 @@ async def _invocar_gemini(
     imagen_base64: Optional[str] = None,
     mime_type: str = "image/jpeg",
 ) -> Optional[str]:
+    """Envía una consulta a Gemini rotando entre las claves y modelos disponibles si falla cuota."""
     cfg = obtener_configuracion()
     keys = obtener_gemini_api_keys()
     if not keys:
@@ -257,6 +265,7 @@ async def _invocar_gemini(
 
 
 async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
+    """Usa Gemini para identificar la intención y el cliente mencionado en el mensaje."""
     instruccion = (
         "Eres el clasificador de herramientas del Agente de Red de Tecno Service Eben-Ezer (TSEE).\n"
         "Analiza la instrucción o consulta del operador y responde ÚNICAMENTE un objeto JSON válido con las claves:\n"
@@ -287,6 +296,7 @@ async def sintetizar_respuesta_con_llm(
     contexto_datos: dict,
     respuesta_base: str,
 ) -> str:
+    """Redacta una respuesta natural con Gemini usando únicamente los datos reales consultados."""
     system_instruction = (
         "Eres el asistente inteligente de operaciones y redes de Tecno Service Eben-Ezer (TSEE), un proveedor de internet (ISP) en México.\n"
         "Tu objetivo es dar una respuesta clara, concisa, técnica pero humana al operador.\n\n"
@@ -313,6 +323,7 @@ async def buscar_clientes_rag(
     texto_busqueda: str,
     historial: Optional[list[dict]] = None,
 ) -> list[Cliente]:
+    """Busca clientes activos por IP, ID, teléfono o nombre, revisando también mensajes previos."""
     base_query = (
         select(Cliente)
         .options(selectinload(Cliente.plan), selectinload(Cliente.sector))
@@ -396,6 +407,7 @@ async def buscar_clientes_rag(
 
 
 async def _armar_ficha_cliente(db: AsyncSession, cliente: Cliente) -> dict:
+    """Reúne en un diccionario los datos principales, plan, equipos y último pago del cliente."""
     plan = cliente.plan or (await db.get(Plan, cliente.plan_id) if cliente.plan_id else None)
     sector = cliente.sector or (await db.get(Sector, cliente.sector_id) if cliente.sector_id else None)
 
@@ -444,6 +456,7 @@ async def _armar_ficha_cliente(db: AsyncSession, cliente: Cliente) -> dict:
 
 
 async def tool_resumen_operativo(db: AsyncSession) -> dict:
+    """Consulta totales de clientes, cobranza, tickets, bajo inventario y estado del router."""
     hoy = date.today()
     primer_dia_mes = hoy.replace(day=1)
 
@@ -520,6 +533,7 @@ async def tool_resumen_operativo(db: AsyncSession) -> dict:
 
 
 async def tool_diagnosticar_cliente(db: AsyncSession, cliente: Cliente) -> dict:
+    """Consulta la ficha del cliente y ejecuta el diagnóstico en vivo contra su router MikroTik."""
     ficha = await _armar_ficha_cliente(db, cliente)
     ip_str = ficha["ip_asignada"]
     router_dto = await obtener_router_de_cliente(cliente, db)
@@ -585,6 +599,7 @@ async def tool_diagnosticar_cliente(db: AsyncSession, cliente: Cliente) -> dict:
 
 
 async def tool_consultar_saldo(db: AsyncSession, cliente: Cliente) -> dict:
+    """Obtiene el estado de cuenta, atraso, promesa activa y últimos pagos del cliente."""
     ficha = await _armar_ficha_cliente(db, cliente)
     hoy = date.today()
     venc = cliente.fecha_vencimiento
@@ -654,6 +669,7 @@ async def tool_consultar_saldo(db: AsyncSession, cliente: Cliente) -> dict:
 
 
 async def tool_consultar_planes(db: AsyncSession) -> dict:
+    """Devuelve el catálogo de planes de internet activos ordenados por precio."""
     res = await db.execute(
         select(Plan)
         .where(Plan.activo == True)
@@ -676,6 +692,7 @@ async def tool_consultar_planes(db: AsyncSession) -> dict:
 
 
 async def _respuesta_desambiguacion(db: AsyncSession, candidatos: list[Cliente], accion_label: str, comando_plantilla: str) -> dict:
+    """Construye una tarjeta para que el operador elija entre varios clientes coincidentes."""
     opciones = []
     for c in candidatos[:6]:
         ficha = await _armar_ficha_cliente(db, c)
@@ -704,6 +721,7 @@ async def _resolver_cliente_unico(
     accion_label: str,
     cmd_plantilla: str,
 ) -> tuple[Optional[Cliente], Optional[dict]]:
+    """Resuelve un único cliente o devuelve la respuesta de error o selección múltiple."""
     candidatos = await buscar_clientes_rag(db, texto_rag, historial=historial)
     if not candidatos:
         return None, _respuesta_agente(intencion, msg_vacio)
@@ -720,6 +738,7 @@ def _pedir_confirmacion(
     peligro: bool,
     ficha: Optional[dict] = None,
 ) -> dict:
+    """Genera una respuesta solicitando confirmación antes de ejecutar una acción sensible."""
     tarjeta = {
         "tipo": "confirmacion_requerida",
         "accion_titulo": titulo,
@@ -805,6 +824,7 @@ async def procesar_mensaje_agente(
     historial: Optional[list[dict]] = None,
     confirmado: bool = False,
 ) -> dict:
+    """Interpreta el mensaje del operador, ejecuta la herramienta correspondiente y devuelve la respuesta."""
     intencion = clasificar_intencion_local(mensaje)
     busqueda_override = None
 

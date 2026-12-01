@@ -1,3 +1,5 @@
+"""Concede prórrogas temporales de pago y reactiva el servicio mientras vencen."""
+
 import logging
 from datetime import date, datetime, timedelta, timezone
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +23,7 @@ async def otorgar_promesa_pago(
     otorgado_por_usuario: Usuario | None = None,
     notas: str | None = None,
 ) -> PromesaPago:
+    """Registra una prórroga de 24, 48 o 72 horas y reactiva el servicio en MikroTik."""
     if horas_prorroga not in (24, 48, 72):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -121,6 +124,7 @@ async def otorgar_promesa_pago(
 
 
 async def revertir_promesas_vencidas(db: AsyncSession) -> dict:
+    """Revisa promesas vencidas sin pago y vuelve a suspender el servicio del cliente."""
     ahora = datetime.now(timezone.utc)
     hoy = date.today()
     resumen = {"revisadas": 0, "suspendidas": 0, "errores_mikrotik": 0, "detalles": []}

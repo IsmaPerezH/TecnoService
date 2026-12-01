@@ -1,3 +1,5 @@
+"""Alta, edición, activación y baja de usuarios del personal."""
+
 import asyncio
 from decimal import Decimal
 from typing import List
@@ -15,8 +17,8 @@ from app.models.inventario import (
     EstadoValeEnum,
 )
 from app.services.inventario_service import registrar_movimiento_almacen
-from app.core.security import hash_password
-from app.core.dependencies import CurrentAdmin, DBSession
+from app.core.security import cifrar_clave
+from app.core.dependencies import AdminActual, DBSession
 from app.schemas.usuarios import RolRead, UsuarioConRol, UsuarioCreate, UsuarioUpdate
 
 router = APIRouter(prefix="/usuarios", tags=["Usuarios"])
@@ -24,9 +26,10 @@ router = APIRouter(prefix="/usuarios", tags=["Usuarios"])
 
 @router.get("", response_model=List[UsuarioConRol])
 async def listar_usuarios(
-    _admin: CurrentAdmin,
+    _admin: AdminActual,
     db: DBSession,
 ) -> List[UsuarioConRol]:
+    """Lista todos los usuarios del personal con su rol asignado."""
     result = await db.execute(
         select(Usuario)
         .options(selectinload(Usuario.rol))
@@ -37,9 +40,10 @@ async def listar_usuarios(
 
 @router.get("/roles", response_model=List[RolRead])
 async def listar_roles(
-    _admin: CurrentAdmin,
+    _admin: AdminActual,
     db: DBSession,
 ) -> List[RolRead]:
+    """Lista los roles activos disponibles para asignar a usuarios."""
     result = await db.execute(select(Rol).where(Rol.activo == True).order_by(Rol.id.asc()))
     return result.scalars().all()
 
@@ -47,9 +51,10 @@ async def listar_roles(
 @router.post("", response_model=UsuarioConRol, status_code=status.HTTP_201_CREATED)
 async def crear_usuario(
     datos: UsuarioCreate,
-    _admin: CurrentAdmin,
+    _admin: AdminActual,
     db: DBSession,
 ) -> UsuarioConRol:
+    """Crea una cuenta nueva de personal validando usuario, correo y rol."""
     nombre_user_limpio = datos.nombre_usuario.strip().lower()
     correo_limpio = datos.correo.strip().lower()
 
@@ -79,7 +84,7 @@ async def crear_usuario(
         nombre=datos.nombre.strip(),
         apellido=datos.apellido.strip(),
         correo=correo_limpio,
-        contrasena_hash=await asyncio.to_thread(hash_password, datos.contrasena),
+        contrasena_hash=await asyncio.to_thread(cifrar_clave, datos.contrasena),
         rol_id=datos.rol_id,
         activo=datos.activo,
     )
@@ -96,9 +101,10 @@ async def crear_usuario(
 async def actualizar_usuario(
     usuario_id: int,
     datos: UsuarioUpdate,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: DBSession,
 ) -> UsuarioConRol:
+    """Actualiza datos, rol, estado o contraseña de un usuario del personal."""
     result = await db.execute(
         select(Usuario)
         .options(selectinload(Usuario.rol))
@@ -145,7 +151,7 @@ async def actualizar_usuario(
     if datos.apellido is not None:
         usuario.apellido = datos.apellido.strip()
     if datos.contrasena:
-        usuario.contrasena_hash = await asyncio.to_thread(hash_password, datos.contrasena)
+        usuario.contrasena_hash = await asyncio.to_thread(cifrar_clave, datos.contrasena)
 
     await db.commit()
 
@@ -156,10 +162,11 @@ async def actualizar_usuario(
 @router.delete("/{usuario_id}")
 async def desactivar_usuario(
     usuario_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: DBSession,
     permanente: bool = Query(default=False),
 ):
+    """Desactiva un usuario o lo elimina devolviendo su stock a bodega y reasignando historial."""
     if current_admin.id == usuario_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

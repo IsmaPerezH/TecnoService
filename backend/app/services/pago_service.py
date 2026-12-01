@@ -1,3 +1,5 @@
+"""Registra y cancela pagos de internet actualizando vencimiento y estado en MikroTik."""
+
 import logging
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
@@ -28,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 async def generar_folio_pago(db: AsyncSession) -> str:
+    """Genera el siguiente folio consecutivo para recibos de pago."""
     return await generar_folio_secuencial(db, Pago, "REC", 202602)
 
 
@@ -42,6 +45,7 @@ async def registrar_pago_transaccional(
     meses: int = 1,
     ejecutar_mikrotik: bool = True,
 ) -> Pago:
+    """Registra un pago de internet, calcula el nuevo vencimiento, actualiza el router y encola aviso."""
     hoy = date.today()
 
     res_cliente = await db.execute(select(Cliente).where(Cliente.id == cliente_id).with_for_update())
@@ -218,6 +222,7 @@ async def cancelar_pago_transaccional(
     usuario: Usuario,
     motivo: str | None = None,
 ) -> Pago:
+    """Cancela un pago, recalcula el vencimiento del cliente y suspende el servicio si queda vencido."""
     res_pago = await db.execute(select(Pago).where(Pago.id == pago_id).with_for_update())
     pago = res_pago.scalar_one_or_none()
     if not pago:

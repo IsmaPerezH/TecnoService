@@ -1,6 +1,8 @@
+// Captura errores inesperados de React para evitar pantallas en blanco.
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 
+// Contenedor que atrapa fallos en sus componentes hijos y muestra un botón para recargar la vista.
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);

@@ -1,3 +1,4 @@
+// Bandeja de tickets de soporte técnico con filtros, estados y notas.
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
@@ -45,6 +46,7 @@ const ESTADOS = [
   { valor: 'cerrado', etiqueta: 'Cerrado', color: 'bg-ink-100 text-ink-700 border-ink-300' },
 ];
 
+// Permite crear tickets de falla, filtrar por estado o prioridad y registrar notas.
 export default function Tickets() {
   const [tickets, setTickets] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -80,7 +82,8 @@ export default function Tickets() {
     cargarTickets();
   }, []);
 
-  const handleCrearTicket = async (e) => {
+  // Registra un nuevo ticket de soporte para un cliente.
+  const crearTicket = async (e) => {
     e.preventDefault();
     setGuardando(true);
     setErrorModal('');
@@ -112,6 +115,7 @@ export default function Tickets() {
     }
   };
 
+  // Actualiza el estado del ticket y refleja el cambio en el detalle abierto.
   const cambiarEstadoTicket = async (ticketId, nuevoEstado) => {
     try {
       await api.patch(`/tickets/${ticketId}`, { estado: nuevoEstado });
@@ -124,6 +128,7 @@ export default function Tickets() {
     }
   };
 
+  // Carga el historial de notas técnicas del ticket seleccionado.
   const abrirComentarios = async (ticket) => {
     setTicketSeleccionado(ticket);
     try {
@@ -134,7 +139,8 @@ export default function Tickets() {
     }
   };
 
-  const handleAgregarComentario = async (e) => {
+  // Agrega una nota interna al ticket y actualiza el listado.
+  const agregarComentario = async (e) => {
     e.preventDefault();
     if (!nuevoComentario.trim() || !ticketSeleccionado) return;
 
@@ -398,7 +404,7 @@ export default function Tickets() {
               </button>
               <button
                 type="button"
-                onClick={handleCrearTicket}
+                onClick={crearTicket}
                 disabled={guardando}
                 className="btn btn-primary text-xs min-w-[130px]"
               >
@@ -420,7 +426,7 @@ export default function Tickets() {
             </div>
           )}
 
-          <form onSubmit={handleCrearTicket} className="space-y-4 text-xs">
+          <form onSubmit={crearTicket} className="space-y-4 text-xs">
             <div className="p-4 bg-ink-50/60 rounded-lg border border-ink-200/70 space-y-3.5">
               <div className="flex items-center justify-between pb-2 border-b border-ink-200/60">
                 <h4 className="font-bold text-ink-900 text-xs tracking-tight">
@@ -650,7 +656,7 @@ export default function Tickets() {
               </div>
             </div>
 
-            <form onSubmit={handleAgregarComentario} className="pt-2 border-t border-ink-200/80">
+            <form onSubmit={agregarComentario} className="pt-2 border-t border-ink-200/80">
               <label className="label text-[11px] mb-1.5">Agregar Nota a la Bitácora</label>
               <div className="flex flex-col sm:flex-row gap-2">
                 <input

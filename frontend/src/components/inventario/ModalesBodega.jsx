@@ -1,3 +1,4 @@
+// Modales para alta, edicion, eliminacion y movimientos de productos en bodega.
 import React, { useState } from 'react';
 import { Package, ArrowDownRight, Plus, Trash2, Loader2, Camera, ScanBarcode, CheckCircle2 } from 'lucide-react';
 import { Modal, AlertBanner, ConfirmModal } from '../ui';
@@ -5,6 +6,7 @@ import api from '../../services/api';
 import EscanerCodigoBarras from './EscanerCodigoBarras';
 import CamaraFotoProducto from './CamaraFotoProducto';
 
+// Formulario modal para dar de alta o editar un producto, con apoyo de cámara y lector de barras.
 export function ModalProducto({
   open,
   onClose,
@@ -23,6 +25,7 @@ export function ModalProducto({
 
   if (!open) return null;
 
+  // Envía la foto al servidor para extraer marca, modelo, código y categoría automáticamente.
   const analizarImagenBase64 = async (imagen_base64) => {
     if (!imagen_base64) return;
     setAnalizandoFoto(true);
@@ -327,6 +330,7 @@ export function ModalProducto({
   );
 }
 
+// Modal para registrar entradas de mercancía en bodega seleccionando o escaneando artículos.
 export function ModalEntradaStock({
   open,
   onClose,
@@ -345,7 +349,8 @@ export function ModalEntradaStock({
 
   if (!open) return null;
 
-  const handleCodigoStock = (codigo) => {
+  // Busca el código escaneado en el catálogo y suma una unidad en la lista de entrada.
+  const codigoStock = (codigo) => {
     const term = codigo.trim().toLowerCase();
     const match = productos.find(
       (p) =>
@@ -506,12 +511,13 @@ export function ModalEntradaStock({
         open={escanerStockAbierto}
         onClose={() => setEscanerStockAbierto(false)}
         titulo="Escanear entrada de stock"
-        onDetectado={handleCodigoStock}
+        onDetectado={codigoStock}
       />
     </>
   );
 }
 
+// Diálogo de confirmación para eliminar un producto del catálogo.
 export function ModalEliminarProducto({
   producto,
   onClose,

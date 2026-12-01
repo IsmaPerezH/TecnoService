@@ -1,3 +1,5 @@
+"""Esquemas de validación para alta, edición y consulta de clientes."""
+
 from decimal import Decimal
 from datetime import date, datetime
 from typing import List, Optional, Union
@@ -7,6 +9,7 @@ from app.models.clientes import EstadoClienteEnum
 
 
 def _limpiar_vacio(v):
+    """Convierte valores vacíos o texto nulo de formulario en None."""
     if not v or str(v).strip() in ("", "null", "undefined"):
         return None
     return v
@@ -24,9 +27,12 @@ _REGEX_TIPO_CONEXION = r"^(auto|simple_queue|pppoe|pcq_address_list|queue_tree_c
 
 
 class _ValidadoresServicioMixin(BaseModel):
+    """Reglas compartidas para limpiar y validar los datos de servicio del cliente."""
+
     @field_validator("nombre_completo", mode="before", check_fields=False)
     @classmethod
     def normalizar_nombre_completo(cls, v):
+        """Elimina espacios sobrantes del nombre completo."""
         if isinstance(v, str):
             return v.strip()
         return v
@@ -34,6 +40,7 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("telefono", "telefono_alternativo", mode="before", check_fields=False)
     @classmethod
     def normalizar_telefonos(cls, v: Optional[str]) -> Optional[str]:
+        """Valida al menos 10 dígitos y deja solo números y signo '+'."""
         val = _limpiar_vacio(v)
         if val is None:
             return None
@@ -47,6 +54,7 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("ip_asignada", mode="before", check_fields=False)
     @classmethod
     def normalizar_ip(cls, v):
+        """Verifica que la IP sea IPv4 válida y no sea una dirección reservada."""
         val = _limpiar_vacio(v)
         if val is None:
             return None
@@ -66,11 +74,13 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("fecha_instalacion", "fecha_vencimiento", mode="before", check_fields=False)
     @classmethod
     def normalizar_fechas(cls, v):
+        """Convierte fechas vacías en None antes de validar."""
         return _limpiar_vacio(v)
 
     @field_validator("plan_id", "sector_id", "tipo_precio_pred_id", mode="before", check_fields=False)
     @classmethod
     def normalizar_ids(cls, v):
+        """Convierte identificadores vacíos o en cero a None."""
         if not v or str(v).strip() in ("", "0", "null", "undefined"):
             return None
         try:
@@ -81,6 +91,7 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("modalidad_cobro", check_fields=False)
     @classmethod
     def validar_modalidad(cls, v: Optional[str]) -> Optional[str]:
+        """Acepta únicamente modalidad de cobro 'mensual' o 'diario'."""
         if v is not None and v not in ("mensual", "diario"):
             raise ValueError("La modalidad de cobro debe ser 'mensual' o 'diario'.")
         return v
@@ -88,6 +99,7 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("dias_semana", check_fields=False)
     @classmethod
     def validar_dias_semana(cls, v: Optional[List[int]]) -> Optional[List[int]]:
+        """Valida que los días estén entre 1 (lunes) y 7 (domingo), sin duplicados."""
         if v is None:
             return None
         if any(not 1 <= int(d) <= 7 for d in v):
@@ -97,6 +109,7 @@ class _ValidadoresServicioMixin(BaseModel):
     @field_validator("clasificacion_cliente", mode="before", check_fields=False)
     @classmethod
     def validar_clasificacion_cliente(cls, v) -> Optional[str]:
+        """Valida que la clasificación del cliente sea 'bueno', 'regular' o 'malo'."""
         val = _limpiar_vacio(v)
         if val is None:
             return None
@@ -107,6 +120,8 @@ class _ValidadoresServicioMixin(BaseModel):
 
 
 class ClienteBase(BaseModel):
+    """Datos básicos de contacto y ubicación de un cliente."""
+
     nombre_completo: str = Field(..., min_length=3, max_length=200)
     telefono: str = Field(..., min_length=10, max_length=20)
     telefono_alternativo: Optional[str] = Field(None, max_length=20)
@@ -120,6 +135,7 @@ class ClienteBase(BaseModel):
     @field_validator("direccion", mode="before")
     @classmethod
     def normalizar_direccion(cls, v: Optional[str]) -> str:
+        """Asigna 'Domicilio conocido' cuando la dirección llega vacía o muy corta."""
         s = str(v or "").strip()
         if not s:
             return "Domicilio conocido"
@@ -130,12 +146,14 @@ class ClienteBase(BaseModel):
     @field_validator("correo", mode="before")
     @classmethod
     def normalizar_correo(cls, v: Optional[str]) -> Optional[str]:
+        """Limpia espacios y valores vacíos en el correo electrónico."""
         val = _limpiar_vacio(v)
         return str(val).strip() if val is not None else None
 
     @field_validator("latitud", "longitud", mode="before")
     @classmethod
     def normalizar_coordenadas(cls, v) -> Optional[Decimal]:
+        """Convierte coordenadas a Decimal y descarta valores inválidos o vacíos."""
         if v is None:
             return None
         s = str(v).strip()
@@ -150,6 +168,8 @@ class ClienteBase(BaseModel):
 
 
 class ClienteCreate(ClienteBase, _ValidadoresServicioMixin):
+    """Datos requeridos y opcionales para registrar un nuevo cliente."""
+
     titular_id: Optional[int] = None
     etiqueta_servicio: str = Field(default="Domicilio principal", min_length=2, max_length=80)
     ip_asignada: Optional[Union[IPv4Address, str]] = None
@@ -185,12 +205,15 @@ class ClienteCreate(ClienteBase, _ValidadoresServicioMixin):
     @field_validator("dia_pago")
     @classmethod
     def validar_dia_pago(cls, v: Optional[int]) -> Optional[int]:
+        """Restringe el día de pago entre 1 y 28 para evitar desfaces en febrero."""
         if v is not None and not (1 <= v <= 28):
             raise ValueError("El dia de pago debe estar estrictamente entre el 1 y el 28.")
         return v
 
 
 class ClienteUpdate(_ValidadoresServicioMixin):
+    """Campos editables para actualizar los datos de un cliente existente."""
+
     etiqueta_servicio: Optional[str] = Field(None, min_length=2, max_length=80)
     nombre_completo: Optional[str] = Field(None, min_length=3, max_length=200)
     telefono: Optional[str] = Field(None, min_length=10, max_length=20)
@@ -233,6 +256,8 @@ class ClienteUpdate(_ValidadoresServicioMixin):
 
 
 class ClienteRead(ClienteBase):
+    """Vista completa de un cliente con su estado, equipos y semáforo."""
+
     id: int
     titular_id: Optional[int] = None
     etiqueta_servicio: str = "Domicilio principal"
@@ -275,6 +300,8 @@ class ClienteRead(ClienteBase):
 
 
 class ClientePaginadoRead(BaseModel):
+    """Respuesta paginada del listado de clientes."""
+
     items: List[ClienteRead]
     total: int
     pagina: int
@@ -283,6 +310,8 @@ class ClientePaginadoRead(BaseModel):
 
 
 class ClienteMapaItem(BaseModel):
+    """Datos mínimos de un cliente para ubicarlo en el mapa."""
+
     id: int
     nombre_completo: str
     telefono: Optional[str] = None
@@ -296,6 +325,8 @@ class ClienteMapaItem(BaseModel):
 
 
 class HistorialEstadoClienteRead(BaseModel):
+    """Registro histórico de cambios de estado, plan o precio de un cliente."""
+
     id: int
     cliente_id: int
     estado_anterior: Optional[EstadoClienteEnum] = None
@@ -318,6 +349,8 @@ class HistorialEstadoClienteRead(BaseModel):
 
 
 class NuevoServicioTitularCreate(_ValidadoresServicioMixin):
+    """Datos para agregar un servicio adicional al mismo titular."""
+
     etiqueta_servicio: str = Field(..., min_length=2, max_length=80)
     direccion: str = Field(..., min_length=3, max_length=500)
     latitud: Optional[Decimal] = Field(None, ge=-90, le=90)
@@ -336,6 +369,8 @@ class NuevoServicioTitularCreate(_ValidadoresServicioMixin):
 
 
 class ServicioVinculadoItem(BaseModel):
+    """Resumen de un servicio asociado a un titular."""
+
     id: int
     etiqueta_servicio: str
     direccion: str
@@ -353,6 +388,8 @@ class ServicioVinculadoItem(BaseModel):
 
 
 class TitularServiciosResumenRead(BaseModel):
+    """Resumen consolidado del titular y todos sus servicios vinculados."""
+
     titular_id: int
     nombre_completo: str
     telefono: str

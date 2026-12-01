@@ -1,3 +1,5 @@
+"""Verifica conectividad de clientes y antenas mediante ping ICMP."""
+
 import asyncio
 import ipaddress
 import logging
@@ -25,6 +27,7 @@ _HOSTNAME_PING_REGEX = re.compile(
 
 
 def _ejecutar_ping_sync(cmd: list[str], timeout_seg: float, es_windows: bool) -> tuple[int, bytes]:
+    """Ejecuta el comando ping del sistema sin abrir ventana en Windows."""
     kwargs = {"capture_output": True, "timeout": timeout_seg}
     if es_windows and hasattr(subprocess, "CREATE_NO_WINDOW"):
         kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
@@ -33,6 +36,7 @@ def _ejecutar_ping_sync(cmd: list[str], timeout_seg: float, es_windows: bool) ->
 
 
 async def ping_ip_async(ip: str, timeout: float = 1.0) -> Dict:
+    """Envía un ping a una IP o dominio válido y devuelve si responde y su latencia."""
     if not ip or ip in ("Sin IP", "None", ""):
         return {"ip": ip, "en_linea": False, "latencia_ms": None}
 
@@ -96,6 +100,7 @@ async def ping_ip_async(ip: str, timeout: float = 1.0) -> Dict:
 
 
 async def escanear_salud_sector(sector: Sector, db: AsyncSession) -> Dict:
+    """Verifica antena y muestra de clientes del sector y abre o cierra incidentes automáticamente."""
     filtro_sector = (
         Cliente.sector_id == sector.id,
         Cliente.estado.in_([EstadoClienteEnum.activo, EstadoClienteEnum.pendiente]),
@@ -239,6 +244,7 @@ _NOC_SCAN_LOCK = asyncio.Lock()
 
 
 async def obtener_tablero_completo_noc(db: AsyncSession, forzar_recarga: bool = False) -> Dict:
+    """Devuelve el estado de salud de todos los sectores usando caché de 2 minutos."""
     global _NOC_CACHE_DATA, _NOC_CACHE_TIMESTAMP
     ahora_ts = datetime.now(timezone.utc).timestamp()
 

@@ -1,3 +1,5 @@
+"""Esquemas públicos para el portal de clientes y el aviso de corte."""
+
 from decimal import Decimal
 from datetime import date, datetime
 from typing import Optional, List
@@ -8,17 +10,23 @@ from app.config import settings
 
 
 class PortalConsultaRequest(BaseModel):
+    """Datos que envía el cliente para consultar su cuenta en el portal."""
+
     identificador: str = Field(..., min_length=1, max_length=50)
     password: Optional[str] = Field(None, max_length=100)
 
 
 class PortalCambiarPasswordRequest(BaseModel):
+    """Solicitud para asignar o cambiar la contraseña del portal de clientes."""
+
     cliente_id: int
     password_actual: Optional[str] = Field(None, max_length=100)
     nueva_password: str = Field(..., min_length=4, max_length=100)
 
 
 class PortalPagoItem(BaseModel):
+    """Pago resumido que se muestra en el historial del cliente."""
+
     id: int
     folio: str
     monto: Decimal
@@ -32,6 +40,8 @@ class PortalPagoItem(BaseModel):
 
 
 class PortalTicketItem(BaseModel):
+    """Ticket de soporte resumido visible para el cliente."""
+
     id: int
     asunto: str
     tipo: str
@@ -44,6 +54,8 @@ class PortalTicketItem(BaseModel):
 
 
 class PortalTicketCreate(BaseModel):
+    """Datos para que el cliente levante un reporte desde el portal."""
+
     cliente_id: int
     telefono: Optional[str] = Field(None, max_length=20)
     tipo: TipoTicketEnum = TipoTicketEnum.sin_internet
@@ -53,10 +65,13 @@ class PortalTicketCreate(BaseModel):
     @field_validator("tipo", mode="before")
     @classmethod
     def validar_tipo(cls, v):
+        """Convierte alias del tipo de reporte al valor oficial."""
         return _normalizar_tipo_ticket(v)
 
 
 class PortalDatosBancarios(BaseModel):
+    """Datos bancarios de referencia para pagos por transferencia."""
+
     banco: str = Field(default_factory=lambda: settings.BANCO_NOMBRE)
     titular: str = Field(default_factory=lambda: settings.BANCO_TITULAR)
     clabe: str = Field(default_factory=lambda: settings.BANCO_CLABE)
@@ -66,6 +81,8 @@ class PortalDatosBancarios(BaseModel):
 
 
 class PortalClienteResumen(BaseModel):
+    """Resumen completo de cuenta, pagos y soporte mostrado al cliente."""
+
     id: int
     nombre_completo: str
     telefono: str
@@ -95,6 +112,8 @@ class PortalClienteResumen(BaseModel):
 
 
 class PortalAvisoCorteResumen(BaseModel):
+    """Información mostrada en la página de aviso de corte por falta de pago."""
+
     identificado_por_ip: bool
     cliente_id: Optional[int] = None
     nombre_completo: Optional[str] = None

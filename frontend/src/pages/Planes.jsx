@@ -1,3 +1,4 @@
+// Catálogo de planes de internet, velocidades y tarifas mensuales.
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import {
@@ -39,6 +40,7 @@ const PLAN_INICIAL = {
   activo: true,
 };
 
+// Administra el alta, edición y activación de planes de servicio.
 export default function Planes({ onPlanActualizado = null }) {
   const [planes, setPlanes] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -99,7 +101,8 @@ export default function Planes({ onPlanActualizado = null }) {
     setModalAbierto(true);
   };
 
-  const handleGuardarPlan = async (e) => {
+  // Valida velocidades y guarda un plan nuevo o editado.
+  const guardarPlan = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
     setGuardando(true);
     setErrorModal('');
@@ -159,6 +162,7 @@ export default function Planes({ onPlanActualizado = null }) {
     }
   };
 
+  // Activa o desactiva un plan sin eliminarlo del historial.
   const toggleEstadoPlan = async (plan) => {
     try {
       const nuevoEstado = !plan.activo;
@@ -470,7 +474,7 @@ export default function Planes({ onPlanActualizado = null }) {
             </div>
           )}
 
-          <form id="form-plan-modal" onSubmit={handleGuardarPlan} className="space-y-4 text-xs">
+          <form id="form-plan-modal" onSubmit={guardarPlan} className="space-y-4 text-xs">
             <div className="p-4 bg-white rounded-lg border border-ink-200 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

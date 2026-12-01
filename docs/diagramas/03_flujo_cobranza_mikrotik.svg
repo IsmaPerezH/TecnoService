@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg viewBox="0 0 960 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tsee-seq-pago-title tsee-seq-pago-desc" id="d-03_flujo_cobranza_mikrotik-root">
+        <title id="tsee-seq-pago-title">Flujo de registro de pago y reactivación en MikroTik</title>
+        <desc id="tsee-seq-pago-desc">Diagrama de secuencia UML en blanco y negro desde el cobro en caja hasta la transacción en PostgreSQL, reactivación en MikroTik y notificación por WhatsApp.</desc>
+        <defs>
+      <style>#d-03_flujo_cobranza_mikrotik-root { font-family: Arial, Helvetica, sans-serif; color: #111111; }
+      #d-03_flujo_cobranza_mikrotik-root .diagram-container { width: 100%; overflow-x: auto; }
+      @media print {
+#d-03_flujo_cobranza_mikrotik-root .diagram-container { overflow-x: visible; }
+}</style>
+          <marker id="d-03_flujo_cobranza_mikrotik-arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#111111"/></marker>
+          <marker id="d-03_flujo_cobranza_mikrotik-arrow-open" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polyline points="0 0, 8 3.5, 0 7" fill="none" stroke="#111111" stroke-width="1.2"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#ffffff"/>
+
+        <!-- Líneas de vida -->
+        <line x1="104" y1="88" x2="104" y2="496" stroke="#555555" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="292" y1="88" x2="292" y2="496" stroke="#555555" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="480" y1="88" x2="480" y2="496" stroke="#555555" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="668" y1="88" x2="668" y2="496" stroke="#555555" stroke-width="1" stroke-dasharray="4,3"/>
+        <line x1="856" y1="88" x2="856" y2="496" stroke="#555555" stroke-width="1" stroke-dasharray="4,3"/>
+
+        <!-- Fragmento ALT clásico UML -->
+        <rect x="240" y="256" width="452" height="140" rx="0" fill="#fafafa" stroke="#111111" stroke-width="1.1"/>
+        <rect x="240" y="256" width="40" height="16" rx="0" fill="#efefef" stroke="#111111" stroke-width="1.1"/>
+        <text x="260" y="267" fill="#111111" font-size="8.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">alt</text>
+        <text x="308" y="268" fill="#111111" font-size="8.5" font-family="Consolas, monospace">[router accesible por API 8728]</text>
+        <line x1="240" y1="336" x2="692" y2="336" stroke="#444444" stroke-width="1" stroke-dasharray="4,3"/>
+        <text x="308" y="352" fill="#111111" font-size="8.5" font-family="Consolas, monospace">[router sin respuesta: pago guardado + aviso en log]</text>
+
+        <!-- Barras de activación -->
+        <rect x="288" y="128" width="8" height="332" fill="#e5e5e5" stroke="#111111" stroke-width="1"/>
+        <rect x="476" y="160" width="8" height="72" fill="#e5e5e5" stroke="#111111" stroke-width="1"/>
+        <rect x="664" y="284" width="8" height="36" fill="#e5e5e5" stroke="#111111" stroke-width="1"/>
+
+        <!-- Mensajes -->
+        <line x1="104" y1="132" x2="286" y2="132" stroke="#111111" stroke-width="1.4" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="132" y="114" width="128" height="14" fill="#ffffff"/>
+        <text x="196" y="124" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">POST /pagos (JWT)</text>
+
+        <line x1="296" y1="168" x2="474" y2="168" stroke="#111111" stroke-width="1.2" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="316" y="150" width="140" height="14" fill="#ffffff"/>
+        <text x="386" y="160" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">FOR UPDATE + INSERT</text>
+
+        <line x1="474" y1="224" x2="298" y2="224" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="320" y="206" width="132" height="14" fill="#ffffff"/>
+        <text x="386" y="216" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">FOLIO REC + COMMIT</text>
+
+        <line x1="296" y1="292" x2="662" y2="292" stroke="#111111" stroke-width="1.2" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="396" y="274" width="168" height="14" fill="#fafafa"/>
+        <text x="480" y="284" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">REACTIVAR QUEUE / PPPOE</text>
+
+        <line x1="662" y1="316" x2="298" y2="316" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="424" y="300" width="112" height="12" fill="#fafafa"/>
+        <text x="480" y="309" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">SERVICIO ACTIVO</text>
+
+        <line x1="296" y1="376" x2="474" y2="376" stroke="#111111" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="328" y="358" width="116" height="14" fill="#fafafa"/>
+        <text x="386" y="368" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">REGISTRAR LOG</text>
+
+        <line x1="296" y1="424" x2="854" y2="424" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow-open)"/>
+        <rect x="504" y="406" width="144" height="14" fill="#ffffff"/>
+        <text x="576" y="416" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">ENCOLAR RECIBO WA</text>
+
+        <line x1="286" y1="456" x2="106" y2="456" stroke="#111111" stroke-width="1.4" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <rect x="128" y="438" width="136" height="14" fill="#ffffff"/>
+        <text x="196" y="448" fill="#111111" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">201 OK + RECIBO PDF</text>
+
+        <!-- Actores -->
+        <g>
+          <rect x="32" y="32" width="144" height="56" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <text x="104" y="55" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">Caja (React)</text>
+          <text x="104" y="72" fill="#444444" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">Cobranza.jsx</text>
+        </g>
+
+        <g>
+          <rect x="220" y="32" width="144" height="56" rx="0" fill="#efefef" stroke="#111111" stroke-width="1.8"/>
+          <text x="292" y="55" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">API FastAPI</text>
+          <text x="292" y="72" fill="#333333" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">pago_service.py</text>
+        </g>
+
+        <g>
+          <rect x="408" y="32" width="144" height="56" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <text x="480" y="55" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">PostgreSQL 16</text>
+          <text x="480" y="72" fill="#444444" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">pagos / clientes</text>
+        </g>
+
+        <g>
+          <rect x="596" y="32" width="144" height="56" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <text x="668" y="55" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">MikroTik</text>
+          <text x="668" y="72" fill="#444444" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">librouteros</text>
+        </g>
+
+        <g>
+          <rect x="784" y="32" width="144" height="56" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <text x="856" y="55" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">WhatsApp</text>
+          <text x="856" y="72" fill="#444444" font-size="8.5" font-family="Consolas, monospace" text-anchor="middle">index.mjs :8080</text>
+        </g>
+
+        <!-- Leyenda -->
+        <line x1="32" y1="516" x2="928" y2="516" stroke="#888888" stroke-width="1"/>
+        <line x1="32" y1="538" x2="68" y2="538" stroke="#111111" stroke-width="1.4" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <text x="76" y="542" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Llamada síncrona</text>
+        <line x1="216" y1="538" x2="252" y2="538" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow)"/>
+        <text x="260" y="542" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Respuesta / retorno</text>
+        <line x1="428" y1="538" x2="464" y2="538" stroke="#111111" stroke-width="1.2" stroke-dasharray="4,3" marker-end="url(#d-03_flujo_cobranza_mikrotik-arrow-open)"/>
+        <text x="472" y="542" fill="#111111" font-size="9" font-family="Arial, Helvetica, sans-serif">Notificación asíncrona (no bloquea caja)</text>
+      </svg>

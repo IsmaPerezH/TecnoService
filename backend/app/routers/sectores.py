@@ -1,3 +1,5 @@
+"""Administración de antenas principales, repetidores y enlaces PtP."""
+
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,7 +7,7 @@ from sqlalchemy import select, func
 from sqlalchemy.orm import selectinload
 
 from app.database import get_db
-from app.core.dependencies import CurrentUser, CurrentAdmin, RolIdEnum
+from app.core.dependencies import UsuarioActual, AdminActual, RolIdEnum
 from app.core.crypto import cifrar_opcional, descifrar_opcional
 from app.models.clientes import Sector, Cliente, EstadoClienteEnum
 from app.models.routers import Router
@@ -23,6 +25,7 @@ def _mapear_sector_response(
     incluir_secretos: bool = True,
     total_clientes: Optional[int] = None,
 ) -> SectorResponse:
+    """Convierte un sector a su respuesta, descifrando credenciales solo para administradores."""
     r_obj = s.__dict__.get("router")
     r_nombre = router_nombre if router_nombre is not None else (r_obj.nombre if r_obj else None)
     if total_clientes is not None:
@@ -58,9 +61,10 @@ def _mapear_sector_response(
 
 @router.get("", response_model=List[SectorResponse])
 async def listar_sectores(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> List[SectorResponse]:
+    """Lista los sectores y antenas con su conteo de clientes activos."""
     res = await db.execute(
         select(Sector)
         .options(selectinload(Sector.router))
@@ -72,7 +76,7 @@ async def listar_sectores(
         .group_by(Cliente.sector_id)
     )
     conteos = {int(sid): int(cnt) for sid, cnt in res_conteos.all() if sid is not None}
-    es_admin = current_user.rol_id == RolIdEnum.ADMINISTRADOR
+    es_admin = usuario_actual.rol_id == RolIdEnum.ADMINISTRADOR
     return [
         _mapear_sector_response(s, incluir_secretos=es_admin, total_clientes=conteos.get(s.id, 0))
         for s in res.scalars().all()
@@ -83,10 +87,12 @@ _CAMPOS_STR_SECTOR = ("usuario", "mac", "ssid", "canal", "frecuencia", "ubicacio
 
 
 def _strip_opt(val: Optional[str]) -> Optional[str]:
+    """Limpia espacios de un texto opcional o devuelve None si queda vacío."""
     return val.strip() if val and val.strip() else None
 
 
 async def _validar_router_sector(db: AsyncSession, router_id: int) -> Router:
+    """Comprueba que el router asignado al sector exista en la base de datos."""
     router_obj = (await db.execute(select(Router).where(Router.id == router_id))).scalar_one_or_none()
     if not router_obj:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"El router con ID {router_id} no existe.")
@@ -96,9 +102,10 @@ async def _validar_router_sector(db: AsyncSession, router_id: int) -> Router:
 @router.post("", response_model=SectorResponse, status_code=status.HTTP_201_CREATED)
 async def crear_sector(
     data: SectorCreate,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> SectorResponse:
+    """Crea un nuevo sector o antena cifrando sus credenciales de acceso."""
     nombre_limpio = data.nombre.strip()
     if (await db.execute(select(Sector).where(func.lower(Sector.nombre) == nombre_limpio.lower()))).scalar_one_or_none():
         raise HTTPException(
@@ -133,9 +140,10 @@ async def crear_sector(
 async def actualizar_sector(
     sector_id: int,
     data: SectorUpdate,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> SectorResponse:
+    """Actualiza los datos, router asignado y credenciales de un sector."""
     query = (
         select(Sector)
         .options(selectinload(Sector.router), selectinload(Sector.clientes))
@@ -194,9 +202,10 @@ async def actualizar_sector(
 @router.delete("/{sector_id}")
 async def eliminar_sector(
     sector_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina un sector siempre que no tenga clientes vinculados."""
     sector = (
         await db.execute(select(Sector).options(selectinload(Sector.clientes)).where(Sector.id == sector_id))
     ).scalar_one_or_none()

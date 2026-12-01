@@ -1,14 +1,17 @@
+// Modal de confirmacion y registro de baja de servicio de un cliente.
 import React, { useState } from 'react';
 import { AlertTriangle, Loader2, Trash2, UserMinus } from 'lucide-react';
 import api from '../../services/api';
 import { Modal, AlertBanner } from '../ui';
 
+// Modal que permite elegir entre baja lógica (cancelado) o borrado definitivo de un cliente.
 export default function ModalBajaCliente({ cliente, onClose, onProcesado }) {
   const [procesando, setProcesando] = useState(false);
   const [error, setError] = useState('');
 
   if (!cliente) return null;
 
+  // Envía al servidor la solicitud de baja lógica o eliminación permanente del cliente.
   const ejecutarBaja = async (permanente) => {
     setProcesando(true);
     setError('');

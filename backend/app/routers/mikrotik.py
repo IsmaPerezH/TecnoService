@@ -1,3 +1,5 @@
+"""Lectura en vivo de colas, árboles, firewall, diagnóstico e importación WinBox."""
+
 import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -6,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.core.dependencies import CurrentUser, CurrentAdmin, CobranzaUser
+from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza
 from app.models.clientes import Cliente, Plan, EstadoClienteEnum
 from app.models.usuarios import LogAuditoria
 from app.services import mikrotik_service, monitor_service
@@ -24,6 +26,8 @@ router = APIRouter(prefix="/mikrotik", tags=["MikroTik RouterOS"])
 
 
 class QueueConfigRequest(BaseModel):
+    """Datos para crear o actualizar una cola simple en el router."""
+
     nombre_cliente: str = Field(..., min_length=2)
     ip_cliente: str
     bajada_mbps: int = Field(..., gt=0)
@@ -32,12 +36,16 @@ class QueueConfigRequest(BaseModel):
 
 
 class AccionIpRequest(BaseModel):
+    """Datos para suspender o reactivar una dirección IP en el router."""
+
     ip: str
     motivo: str = "Gestion manual administrativa"
     router_id: Optional[int] = None
 
 
 class AddressListAddRequest(BaseModel):
+    """Datos para agregar una IP a una lista del firewall MikroTik."""
+
     ip: str
     lista: str = Field(..., min_length=1)
     comentario: str = ""
@@ -45,6 +53,8 @@ class AddressListAddRequest(BaseModel):
 
 
 class AddressListDeleteRequest(BaseModel):
+    """Datos para quitar una entrada de una lista del firewall MikroTik."""
+
     entry_id: Optional[str] = None
     ip: Optional[str] = None
     lista: Optional[str] = None
@@ -52,15 +62,20 @@ class AddressListDeleteRequest(BaseModel):
 
 
 class AmarreMacRequest(BaseModel):
+    """Datos para vincular de forma fija una MAC con la IP del cliente."""
+
     mac: str = Field(..., min_length=11, max_length=20)
     interfaz: Optional[str] = "all"
 
 
 class TraficoLoteRequest(BaseModel):
+    """Lista de IDs de clientes para consultar tráfico en tiempo real."""
+
     cliente_ids: list[int] = Field(..., min_length=1, max_length=10)
 
 
 async def _ejecutar_router_opt(router_id: Optional[int], db: AsyncSession, vacio, fn, *args, **kwargs):
+    """Ejecuta una consulta en el router o devuelve un valor vacío si no hay router configurado."""
     router_dto = await obtener_router_activo_o_primero(router_id, db)
     if not router_dto:
         return vacio
@@ -71,6 +86,7 @@ async def _ejecutar_router_opt(router_id: Optional[int], db: AsyncSession, vacio
 
 
 async def _ejecutar_router_req(router_id: Optional[int], db: AsyncSession, fn, *args, **kwargs):
+    """Ejecuta una operación en el router exigiendo que exista un router activo."""
     router_dto = await obtener_router_activo_o_primero(router_id, db)
     if not router_dto:
         raise HTTPException(status_code=400, detail="No hay ningún router MikroTik registrado en el sistema.")
@@ -87,6 +103,7 @@ async def _cliente_y_router_req(
     for_update: bool = False,
     msg_sin_router: str = "No hay ningún router MikroTik activo.",
 ):
+    """Obtiene el cliente y su router asignado, lanzando error si falta alguno."""
     if for_update:
         cliente = (await db.execute(select(Cliente).where(Cliente.id == cliente_id).with_for_update())).scalar_one_or_none()
     else:
@@ -101,10 +118,11 @@ async def _cliente_y_router_req(
 
 @router.get("/estado")
 async def verificar_estado_router(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Consulta si el router MikroTik responde y devuelve sus recursos básicos."""
     router_dto = await obtener_router_activo_o_primero(router_id, db)
     if not router_dto:
         return {"estado": "sin_routers", "host": None, "recursos": {}}
@@ -117,28 +135,31 @@ async def verificar_estado_router(
 
 @router.get("/morosos")
 async def listar_morosos_firewall(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las IPs actualmente suspendidas en la lista de morosos del router."""
     return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_clientes_suspendidos_mikrotik)
 
 
 @router.get("/queues")
 async def listar_simple_queues_mikrotik(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las colas simples configuradas en el router."""
     return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_simple_queues)
 
 
 @router.post("/suspender")
 async def suspender_cliente(
     data: AccionIpRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Suspende una dirección IP directamente en el firewall del router."""
     return await _ejecutar_router_req(
         data.router_id, db, mikrotik_service.suspender_cliente_en_red, data.ip, data.motivo
     )
@@ -147,18 +168,20 @@ async def suspender_cliente(
 @router.post("/reactivar")
 async def reactivar_cliente(
     data: AccionIpRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reactiva una dirección IP eliminándola de la lista de morosos del router."""
     return await _ejecutar_router_req(data.router_id, db, mikrotik_service.reactivar_cliente_en_red, data.ip)
 
 
 @router.post("/configurar-queue")
 async def configurar_queue_cliente(
     data: QueueConfigRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Crea o ajusta la cola simple de velocidad para una IP en el router."""
     return await _ejecutar_router_req(
         data.router_id,
         db,
@@ -172,20 +195,22 @@ async def configurar_queue_cliente(
 
 @router.get("/arbol-colas")
 async def obtener_arbol_colas(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las colas del árbol de tráfico (Queue Tree) del router."""
     return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_arbol_colas)
 
 
 @router.get("/address-lists")
 async def obtener_address_lists(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     lista: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las entradas de listas de direcciones del firewall del router."""
     vacio = {"total_entradas": 0, "listas": [], "entradas": []}
     return await _ejecutar_router_opt(router_id, db, vacio, mikrotik_service.listar_address_lists, nombre_lista=lista)
 
@@ -193,9 +218,10 @@ async def obtener_address_lists(
 @router.post("/address-lists")
 async def agregar_a_address_list(
     data: AddressListAddRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Agrega una IP a una lista de direcciones del firewall del router."""
     return await _ejecutar_router_req(
         data.router_id,
         db,
@@ -209,9 +235,10 @@ async def agregar_a_address_list(
 @router.post("/address-lists/eliminar")
 async def eliminar_de_address_list(
     data: AddressListDeleteRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina una entrada de una lista de direcciones del firewall del router."""
     return await _ejecutar_router_req(
         data.router_id,
         db,
@@ -224,19 +251,21 @@ async def eliminar_de_address_list(
 
 @router.get("/wireless")
 async def obtener_interfaces_wireless(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     router_id: Optional[int] = Query(None),
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista las interfaces inalámbricas configuradas en el router."""
     return await _ejecutar_router_opt(router_id, db, [], mikrotik_service.listar_interfaces_wireless)
 
 
 @router.get("/clientes/{cliente_id}/diagnostico")
 async def diagnosticar_cliente(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Realiza ping y consulta en el router el estado, velocidad y corte de un cliente."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
@@ -297,9 +326,10 @@ async def diagnosticar_cliente(
 @router.get("/clientes/{cliente_id}/trafico")
 async def trafico_cliente(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Consulta el consumo de subida y bajada en tiempo real de un cliente."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
@@ -331,9 +361,10 @@ async def trafico_cliente(
 @router.post("/trafico-lote")
 async def trafico_lote_clientes(
     data: TraficoLoteRequest,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Consulta el tráfico actual de hasta 5 clientes en una sola llamada."""
     ids = data.cliente_ids[:5]
     if not ids:
         return {"status": "ok", "monitoreados": 0, "trafico": {}}
@@ -394,9 +425,10 @@ async def trafico_lote_clientes(
 async def amarre_mac_cliente(
     cliente_id: int,
     data: AmarreMacRequest,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Fija la dirección MAC del equipo del cliente a su IP en la tabla ARP del router."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado")
@@ -427,6 +459,7 @@ async def _cambiar_estado_cliente_directo(
     suspender: bool,
     usuario_id: Optional[int] = None,
 ):
+    """Aplica corte o reactivación en el router y actualiza el estado del cliente en BD."""
     cliente, router_dto = await _cliente_y_router_req(cliente_id, db, for_update=True)
     modo_efectivo = resolver_modo_control(cliente, router_dto)
     if not ((modo_efectivo == "pppoe" and cliente.pppoe_usuario) or cliente.ip_asignada):
@@ -472,27 +505,30 @@ async def _cambiar_estado_cliente_directo(
 @router.post("/clientes/{cliente_id}/suspender")
 async def suspender_cliente_directo(
     cliente_id: int,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ):
+    """Suspende el servicio de internet de un cliente en MikroTik y en base de datos."""
     return await _cambiar_estado_cliente_directo(cliente_id, db, suspender=True)
 
 
 @router.post("/clientes/{cliente_id}/reactivar")
 async def reactivar_cliente_directo(
     cliente_id: int,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
-    return await _cambiar_estado_cliente_directo(cliente_id, db, suspender=False, usuario_id=current_user.id)
+    """Reactiva el servicio de internet de un cliente y deja registro en auditoría."""
+    return await _cambiar_estado_cliente_directo(cliente_id, db, suspender=False, usuario_id=usuario_actual.id)
 
 
 @router.post("/clientes/{cliente_id}/reiniciar-sesion")
 async def reiniciar_sesion_cliente_directo(
     cliente_id: int,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Reinicia la conexión activa del cliente en el router para forzar reconexión."""
     cliente, router_dto = await _cliente_y_router_req(cliente_id, db)
     try:
         return await asyncio.to_thread(
@@ -508,9 +544,10 @@ async def reiniciar_sesion_cliente_directo(
 @router.post("/clientes/{cliente_id}/sincronizar-cola")
 async def sincronizar_cola_cliente_directo(
     cliente_id: int,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Vuelve a aplicar el plan y control de velocidad del cliente en su router."""
     cliente, router_dto = await _cliente_y_router_req(cliente_id, db)
     plan = await db.get(Plan, cliente.plan_id) if cliente.plan_id else None
     max_limit = f"{plan.velocidad_subida_mbps}M/{plan.velocidad_bajada_mbps}M" if plan else "3M/7M"

@@ -1,7 +1,9 @@
+// Modales para crear colas simples y agregar IPs a Address Lists en MikroTik.
 import React from 'react';
 import { Sliders, Download, Upload, AlertOctagon } from 'lucide-react';
 import { Modal } from '../ui';
 
+// Modal para crear o editar una cola simple con límites de bajada y subida en el router.
 export function ModalColaSimple({
   open,
   onClose,
@@ -98,6 +100,7 @@ export function ModalColaSimple({
   );
 }
 
+// Modal para agregar una dirección IP a una lista del firewall en RouterOS.
 export function ModalAddressList({
   open,
   onClose,

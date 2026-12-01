@@ -1,7 +1,9 @@
+// Pantalla mostrada cuando una ruta no existe.
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, LayoutDashboard, FileQuestion } from 'lucide-react';
 
+// Página de error 404 con botones para regresar o ir al inicio.
 export default function NotFound() {
   const navigate = useNavigate();
 

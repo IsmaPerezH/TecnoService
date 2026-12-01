@@ -1,3 +1,4 @@
+// Formulario multipestaña para alta y edicion de clientes y datos de red.
 import React, { useState, useEffect } from 'react';
 import {
   User,
@@ -37,6 +38,7 @@ import {
   resolverModoEfectivoCliente,
 } from '../../utils/modosRouter';
 
+// Prepara los valores iniciales del formulario según si se registra un cliente nuevo o se edita uno existente.
 function construirEstadoInicial(cliente, catalogos, tipoInicialComprador) {
   const hoyISO = fechaLocalISO();
   const diaHoy = new Date().getDate();
@@ -139,6 +141,7 @@ function construirEstadoInicial(cliente, catalogos, tipoInicialComprador) {
   };
 }
 
+// Traduce los errores de validación del servidor en mensajes claros para el operador.
 function extraerMensajeError(err) {
   const detail = err.response?.data?.detail;
   if (typeof detail === 'string') return detail;
@@ -160,6 +163,7 @@ function extraerMensajeError(err) {
   return err.message || 'Error al guardar los datos del cliente.';
 }
 
+// Modal multipestaña para capturar datos personales, plan, cobranza, red y equipos de un cliente.
 export default function ModalClienteForm({
   open,
   onClose,
@@ -237,6 +241,7 @@ export default function ModalClienteForm({
   const tarifaDiariaPlan = (parseFloat(formData.precio_contratado) || 0) / 30;
   const montoProporcionalDias = tarifaDiariaPlan * diasContratadosCalculados;
 
+  // Genera una contraseña aleatoria de 8 caracteres para el portal de cliente.
   const generarClavePortal = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let res = '';
@@ -246,7 +251,8 @@ export default function ModalClienteForm({
     setFormData((prev) => ({ ...prev, portal_password: res }));
   };
 
-  const handleSubmit = async (e) => {
+  // Arma los datos según el tipo de cliente y guarda o actualiza el registro en el servidor.
+  const enviarForm = async (e) => {
     e.preventDefault();
     setGuardando(true);
     setErrorForm('');
@@ -472,7 +478,7 @@ export default function ModalClienteForm({
         </div>
       )}
 
-      <form id="form-cliente-modal" onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="form-cliente-modal" onSubmit={enviarForm} className="space-y-4 text-xs">
         {(tabModal === 'titular' || !esClienteInternet) && (
           <div className="space-y-3.5">
             <div className="p-3.5 bg-ink-50/60 rounded-lg border border-ink-200/70 space-y-2">

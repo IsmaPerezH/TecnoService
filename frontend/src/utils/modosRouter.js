@@ -1,3 +1,4 @@
+// Etiquetas y resolución del modo de control (colas/PPPoE) y corte de cada router.
 export const MODOS_CONTROL_ROUTER = [
   {
     value: 'simple_queue',
@@ -61,18 +62,21 @@ export const MODOS_CONEXION_CLIENTE = [
 const _MAP_CONTROL = Object.fromEntries(MODOS_CONTROL_ROUTER.map((m) => [m.value, m]));
 const _MAP_CORTE = Object.fromEntries(MODOS_CORTE_ROUTER.map((m) => [m.value, m]));
 
+// Devuelve el nombre legible del modo de control de velocidad del router.
 export function etiquetaModoControl(valor, corto = false) {
   const item = _MAP_CONTROL[valor];
   if (!item) return valor || 'Colas Simples';
   return corto ? item.corto : item.label;
 }
 
+// Devuelve el nombre legible del método de corte configurado en el router.
 export function etiquetaModoCorte(valor, corto = false) {
   const item = _MAP_CORTE[valor];
   if (!item) return valor || 'Address List';
   return corto ? item.corto : item.label;
 }
 
+// Devuelve la etiqueta del tipo de conexión asignado a un cliente.
 export function etiquetaTipoConexion(valor, corto = false) {
   if (!valor || valor === 'auto') {
     return corto ? 'Según router' : 'Según configuración del router';
@@ -80,6 +84,7 @@ export function etiquetaTipoConexion(valor, corto = false) {
   return etiquetaModoControl(valor, corto);
 }
 
+// Resuelve qué modo aplica a un cliente si hereda la configuración de su router.
 export function resolverModoEfectivoCliente(tipoConexion, router) {
   if (!tipoConexion || tipoConexion === 'auto') {
     return router?.modo_control || 'simple_queue';

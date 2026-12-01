@@ -1,13 +1,16 @@
+// Alertas y confirmaciones con SweetAlert2 usando la paleta y tiempos del sistema.
 import Swal from 'sweetalert2';
 
 const ICONOS_VALIDOS = new Set(['success', 'error', 'warning', 'info', 'question']);
 const COLOR_SISTEMA = '#2f4f9e';
 const COLOR_ALERTA = '#dc2626';
 
+// Devuelve un ícono válido o usa el respaldo si no coincide.
 export function normalizarIcono(type, fallback = 'info') {
   return ICONOS_VALIDOS.has(type) ? type : fallback;
 }
 
+// Muestra una notificación rápida con cierre automático.
 export function alertaToast({
   type = 'success',
   title,
@@ -31,6 +34,7 @@ export function alertaToast({
   });
 }
 
+// Abre un cuadro de confirmación antes de ejecutar una acción importante.
 export function alertaConfirmar({
   title = 'Confirmar acción',
   message,
@@ -52,6 +56,7 @@ export function alertaConfirmar({
   });
 }
 
+// Muestra un aviso que permanece visible hasta que el usuario lo cierre.
 export function alertaMensaje({ type = 'info', title, message, confirmLabel = 'Entendido' }) {
   const icon = normalizarIcono(type, 'info');
   return Swal.fire({

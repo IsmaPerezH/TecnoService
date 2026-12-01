@@ -1,3 +1,5 @@
+"""Tablas para el historial de fallas y caídas detectadas en sectores de red."""
+
 from datetime import datetime
 from typing import Optional, TYPE_CHECKING
 from decimal import Decimal
@@ -10,6 +12,8 @@ if TYPE_CHECKING:
 
 
 class SectorIncidente(Base):
+    """Registro de una caída o afectación masiva detectada en un sector."""
+
     __tablename__ = "sector_incidentes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

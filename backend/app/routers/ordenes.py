@@ -1,3 +1,5 @@
+"""Creación, consulta y seguimiento de órdenes de servicio e instalación."""
+
 from decimal import Decimal
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, status, Query
@@ -8,7 +10,7 @@ from app.database import get_db
 from app.models.ordenes import OrdenServicio, EquipoCliente, EstadoOrdenEnum
 from app.models.clientes import Cliente
 from app.schemas.ordenes import OrdenServicioRead, OrdenServicioCreate, InstalacionWizardCreate, EquipoClienteRead
-from app.core.dependencies import CurrentUser, TecnicoUser
+from app.core.dependencies import UsuarioActual, TecnicoUser
 from app.services.orden_service import (
     crear_orden_servicio_transaccional,
     ejecutar_aprovisionamiento_pos_instalacion,
@@ -25,6 +27,7 @@ _ORDEN_LOAD_OPTIONS = (
 
 
 def serializar_orden_con_relaciones(orden: OrdenServicio) -> OrdenServicioRead:
+    """Construye la respuesta de una orden con datos del cliente, técnico y costo de materiales."""
     dto = OrdenServicioRead.model_validate(orden)
     dto.costo_materiales_snapshot = sum(
         (
@@ -56,17 +59,18 @@ def serializar_orden_con_relaciones(orden: OrdenServicio) -> OrdenServicioRead:
 @router.post("/instalacion", response_model=OrdenServicioRead, status_code=status.HTTP_201_CREATED)
 async def registrar_instalacion_wizard(
     data: InstalacionWizardCreate,
-    current_user: TecnicoUser,
+    usuario_actual: TecnicoUser,
     db: AsyncSession = Depends(get_db),
 ) -> OrdenServicioRead:
+    """Registra una instalación completa, descuenta materiales y configura el router."""
     orden = await procesar_instalacion_wizard(
         db=db,
         data=data,
-        usuario=current_user,
+        usuario=usuario_actual,
         ejecutar_mikrotik=False,
     )
     accion_mk = getattr(orden, "_accion_mikrotik_pendiente", None)
-    # Liberar bloqueos FOR UPDATE sobre Cliente, Producto, StockTecnico y Vales antes de I/O de red hacia MikroTik.
+    # Guarda cambios y libera bloqueos en base de datos antes de hablar con el router MikroTik
     await db.commit()
     if accion_mk:
         await ejecutar_aprovisionamiento_pos_instalacion(db, accion_mk)
@@ -77,17 +81,18 @@ async def registrar_instalacion_wizard(
 @router.post("", response_model=OrdenServicioRead, status_code=status.HTTP_201_CREATED)
 async def crear_orden(
     data: OrdenServicioCreate,
-    current_user: TecnicoUser,
+    usuario_actual: TecnicoUser,
     db: AsyncSession = Depends(get_db),
 ) -> OrdenServicioRead:
-    orden = await crear_orden_servicio_transaccional(db=db, data=data, usuario=current_user)
+    """Crea una orden de servicio y descuenta los materiales utilizados."""
+    orden = await crear_orden_servicio_transaccional(db=db, data=data, usuario=usuario_actual)
     res = await db.execute(select(OrdenServicio).where(OrdenServicio.id == orden.id).options(*_ORDEN_LOAD_OPTIONS))
     return serializar_orden_con_relaciones(res.scalar_one())
 
 
 @router.get("", response_model=List[OrdenServicioRead])
 async def listar_ordenes(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     cliente_id: Optional[int] = Query(None),
     tecnico_id: Optional[int] = Query(None),
@@ -95,25 +100,27 @@ async def listar_ordenes(
     limite: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ) -> List[OrdenServicioRead]:
-    query = select(OrdenServicio).options(*_ORDEN_LOAD_OPTIONS).order_by(OrdenServicio.id.desc())
+    """Lista las órdenes de servicio filtrando opcionalmente por cliente, técnico o estado."""
+    consulta = select(OrdenServicio).options(*_ORDEN_LOAD_OPTIONS).order_by(OrdenServicio.id.desc())
 
     if cliente_id:
-        query = query.where(OrdenServicio.cliente_id == cliente_id)
+        consulta = consulta.where(OrdenServicio.cliente_id == cliente_id)
     if tecnico_id:
-        query = query.where(OrdenServicio.tecnico_id == tecnico_id)
+        consulta = consulta.where(OrdenServicio.tecnico_id == tecnico_id)
     if estado:
-        query = query.where(OrdenServicio.estado == estado)
+        consulta = consulta.where(OrdenServicio.estado == estado)
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     return [serializar_orden_con_relaciones(o) for o in res.scalars().all()]
 
 
 @router.get("/{orden_id}", response_model=OrdenServicioRead)
 async def obtener_orden(
     orden_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> OrdenServicioRead:
+    """Obtiene el detalle completo de una orden de servicio por su ID."""
     res = await db.execute(select(OrdenServicio).where(OrdenServicio.id == orden_id).options(*_ORDEN_LOAD_OPTIONS))
     orden = res.scalar_one_or_none()
     if not orden:
@@ -124,9 +131,10 @@ async def obtener_orden(
 @router.get("/equipos-cliente/{cliente_id}", response_model=List[EquipoClienteRead])
 async def listar_equipos_cliente(
     cliente_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> List[EquipoClienteRead]:
+    """Lista los equipos instalados o asignados a un cliente."""
     res = await db.execute(
         select(EquipoCliente)
         .options(selectinload(EquipoCliente.producto))

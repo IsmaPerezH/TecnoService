@@ -1,7 +1,9 @@
+// Buscador de clientes dentro del sector activo o en toda la red.
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, X } from 'lucide-react';
 import { Skeleton } from '../ui';
 
+// Buscador desplegable con navegación por teclado para ubicar clientes en el diagrama de red.
 export default function BuscadorTopologia({
   refBuscador,
   inputBusquedaRef,
@@ -31,7 +33,8 @@ export default function BuscadorTopologia({
     }
   }, [indiceActivo]);
 
-  const handleKeyDown = (e) => {
+  // Permite recorrer los resultados con flechas, elegir con Enter o cerrar con Escape.
+  const alTecla = (e) => {
     if (e.key === 'Escape') {
       if (dropdownAbierto) {
         e.preventDefault();
@@ -84,7 +87,7 @@ export default function BuscadorTopologia({
             setIndiceActivo(0);
             setDropdownAbierto(true);
           }}
-          onKeyDown={handleKeyDown}
+          onKeyDown={alTecla}
           placeholder="Buscar cliente o IP..."
           className="input pl-8 pr-7 py-1.5 text-xs w-full sm:w-64 h-9 bg-white"
         />

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="Electron" modified="2026-12-01T16:25:00.000Z" agent="Draw.io" version="24.7.5" type="device">
+  <diagram id="tsee_seq_03" name="03_flujo_cobranza_mikrotik">
+    <mxGraphModel dx="960" dy="560" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="960" pageHeight="560" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="2" value="Diagrama de Secuencia — Registro de Pago, Reactivación MikroTik y Aviso WhatsApp" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;whiteSpace=nowrap;fontSize=13;fontStyle=1;fontColor=#111111;fontFamily=Segoe UI;" vertex="1" parent="1"><mxGeometry x="150" y="10" width="660" height="20" as="geometry"/></mxCell>
+
+        <mxCell id="10" value="&lt;b&gt;Caja (React)&lt;/b&gt;&lt;br/&gt;Cobranza.jsx" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#111111;strokeWidth=1.3;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="30" y="45" width="140" height="45" as="geometry"/></mxCell>
+        <mxCell id="11" value="&lt;b&gt;API FastAPI&lt;/b&gt;&lt;br/&gt;pago_service.py" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#efefef;strokeColor=#111111;strokeWidth=1.7;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="220" y="45" width="140" height="45" as="geometry"/></mxCell>
+        <mxCell id="12" value="&lt;b&gt;PostgreSQL 16&lt;/b&gt;&lt;br/&gt;pagos / clientes" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#111111;strokeWidth=1.3;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="410" y="45" width="140" height="45" as="geometry"/></mxCell>
+        <mxCell id="13" value="&lt;b&gt;MikroTik&lt;/b&gt;&lt;br/&gt;librouteros" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#111111;strokeWidth=1.3;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="600" y="45" width="140" height="45" as="geometry"/></mxCell>
+        <mxCell id="14" value="&lt;b&gt;WhatsApp&lt;/b&gt;&lt;br/&gt;index.mjs :8080" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#111111;strokeWidth=1.3;fontFamily=Segoe UI;fontSize=10;" vertex="1" parent="1"><mxGeometry x="790" y="45" width="140" height="45" as="geometry"/></mxCell>
+
+        <mxCell id="20" value="" style="endArrow=none;dashed=1;strokeColor=#555555;strokeWidth=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="100" y="90" as="sourcePoint"/><mxPoint x="100" y="510" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="21" value="" style="endArrow=none;dashed=1;strokeColor=#555555;strokeWidth=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="90" as="sourcePoint"/><mxPoint x="290" y="510" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="22" value="" style="endArrow=none;dashed=1;strokeColor=#555555;strokeWidth=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="480" y="90" as="sourcePoint"/><mxPoint x="480" y="510" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="23" value="" style="endArrow=none;dashed=1;strokeColor=#555555;strokeWidth=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="670" y="90" as="sourcePoint"/><mxPoint x="670" y="510" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="24" value="" style="endArrow=none;dashed=1;strokeColor=#555555;strokeWidth=1;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="860" y="90" as="sourcePoint"/><mxPoint x="860" y="510" as="targetPoint"/></mxGeometry></mxCell>
+
+        <mxCell id="30" value="POST /api/v1/pagos (JWT)" style="endArrow=block;endFill=1;strokeColor=#111111;strokeWidth=1.3;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="100" y="135" as="sourcePoint"/><mxPoint x="290" y="135" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="31" value="SELECT FOR UPDATE + INSERT pago" style="endArrow=block;endFill=1;strokeColor=#111111;strokeWidth=1.2;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="180" as="sourcePoint"/><mxPoint x="480" y="180" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="32" value="Folio REC + COMMIT" style="endArrow=block;endFill=1;dashed=1;strokeColor=#111111;strokeWidth=1.2;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="480" y="225" as="sourcePoint"/><mxPoint x="290" y="225" as="targetPoint"/></mxGeometry></mxCell>
+
+        <mxCell id="33" value="alt  [router accesible por API 8728]" style="shape=umlFrame;whiteSpace=wrap;html=1;fillColor=#fafafa;strokeColor=#111111;strokeWidth=1.1;width=220;height=20;fontFamily=Consolas;fontSize=9;align=left;verticalAlign=top;" vertex="1" parent="1"><mxGeometry x="250" y="255" width="450" height="145" as="geometry"/></mxCell>
+        <mxCell id="34" value="Reactivar Queue / PPPoE" style="endArrow=block;endFill=1;strokeColor=#111111;strokeWidth=1.2;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="295" as="sourcePoint"/><mxPoint x="670" y="295" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="35" value="Servicio activo" style="endArrow=block;endFill=1;dashed=1;strokeColor=#111111;strokeWidth=1.2;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="670" y="325" as="sourcePoint"/><mxPoint x="290" y="325" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="36" value="[else: sin respuesta] Registrar aviso en log" style="endArrow=block;endFill=1;dashed=1;strokeColor=#111111;strokeWidth=1.1;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="375" as="sourcePoint"/><mxPoint x="480" y="375" as="targetPoint"/></mxGeometry></mxCell>
+
+        <mxCell id="37" value="Encolar recibo WhatsApp (asíncrono)" style="endArrow=open;endFill=0;dashed=1;strokeColor=#111111;strokeWidth=1.2;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="435" as="sourcePoint"/><mxPoint x="860" y="435" as="targetPoint"/></mxGeometry></mxCell>
+        <mxCell id="38" value="201 OK + Recibo imprimible" style="endArrow=block;endFill=1;strokeColor=#111111;strokeWidth=1.3;fontFamily=Consolas;fontSize=9;" edge="1" parent="1"><mxGeometry relative="1" as="geometry"><mxPoint x="290" y="475" as="sourcePoint"/><mxPoint x="100" y="475" as="targetPoint"/></mxGeometry></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

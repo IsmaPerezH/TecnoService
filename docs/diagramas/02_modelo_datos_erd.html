@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Modelo de Datos Principal — TSEE</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: #ffffff;
+      color: #111111;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+    }
+    .frame { max-width: 1120px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="tsee-erd-title tsee-erd-desc">
+        <title id="tsee-erd-title">Entidades principales de la base de datos TSEE</title>
+        <desc id="tsee-erd-desc">Diagrama entidad-relación en blanco y negro de TSEE centrado en clientes y sus relaciones con planes, routers, pagos, promesas de pago, tickets, órdenes de servicio, inventario y usuarios.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto"><polygon points="0 0, 9 3.5, 0 7" fill="#111111"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#ffffff"/>
+
+        <!-- Relaciones ortogonales tipo Dia -->
+        <path d="M 244,96 H 324 V 248 H 360" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="256" y="88" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="344" y="240" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <line x1="244" y1="288" x2="360" y2="288" stroke="#111111" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="256" y="280" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="344" y="280" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <path d="M 244,412 H 316 V 396 H 660 V 344 H 696" fill="none" stroke="#111111" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="256" y="404" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="680" y="336" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <path d="M 600,248 H 652 V 96 H 696" fill="none" stroke="#111111" stroke-width="1.4" marker-end="url(#arrow)"/>
+        <text x="612" y="240" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="680" y="88" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <line x1="600" y1="276" x2="696" y2="276" stroke="#111111" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="612" y="268" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="680" y="268" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <path d="M 600,320 H 640 V 456 H 696" fill="none" stroke="#111111" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="612" y="312" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="680" y="448" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <line x1="480" y1="376" x2="480" y2="416" stroke="#111111" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="488" y="392" fill="#111111" font-size="8.5" font-family="Consolas, monospace">1</text>
+        <text x="488" y="410" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <path d="M 480,148 V 184" fill="none" stroke="#111111" stroke-width="1.1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="488" y="166" fill="#111111" font-size="8.5" font-family="Consolas, monospace">N</text>
+
+        <!-- COLUMNA IZQUIERDA -->
+        <g>
+          <rect x="28" y="32" width="216" height="120" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="28" y="32" width="216" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="40" y="51" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">planes</text>
+          <text x="232" y="51" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">CATÁLOGO</text>
+          <text x="40" y="84" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK)</text>
+          <text x="40" y="102" fill="#333333" font-size="9" font-family="Consolas, monospace">nombre · precio</text>
+          <text x="40" y="118" fill="#333333" font-size="9" font-family="Consolas, monospace">velocidad_mbps</text>
+          <text x="40" y="134" fill="#333333" font-size="9" font-family="Consolas, monospace">perfil_mikrotik</text>
+        </g>
+
+        <g>
+          <rect x="28" y="216" width="216" height="136" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="28" y="216" width="216" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="40" y="235" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">routers</text>
+          <text x="232" y="235" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">RED</text>
+          <text x="40" y="268" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK)</text>
+          <text x="40" y="286" fill="#333333" font-size="9" font-family="Consolas, monospace">nombre · ip_host · puerto</text>
+          <text x="40" y="302" fill="#333333" font-size="9" font-family="Consolas, monospace">password_cifrada (Fernet)</text>
+          <text x="40" y="318" fill="#333333" font-size="9" font-family="Consolas, monospace">modo (Queue / PPPoE)</text>
+          <text x="40" y="334" fill="#333333" font-size="9" font-family="Consolas, monospace">activo · es_principal</text>
+        </g>
+
+        <g>
+          <rect x="28" y="400" width="216" height="120" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="28" y="400" width="216" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="40" y="419" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">usuarios</text>
+          <text x="232" y="419" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">ACCESO</text>
+          <text x="40" y="452" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK)</text>
+          <text x="40" y="470" fill="#333333" font-size="9" font-family="Consolas, monospace">→ rol_id (Admin/Caja/Téc)</text>
+          <text x="40" y="486" fill="#333333" font-size="9" font-family="Consolas, monospace">correo · password_hash</text>
+          <text x="40" y="502" fill="#333333" font-size="9" font-family="Consolas, monospace">activo · logs_auditoria</text>
+        </g>
+
+        <!-- COLUMNA CENTRAL -->
+        <g>
+          <rect x="360" y="32" width="240" height="116" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="360" y="32" width="240" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="372" y="51" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">inventario y kardex</text>
+          <text x="588" y="51" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">ALMACÉN</text>
+          <text x="372" y="84" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK) · sku · stock</text>
+          <text x="372" y="102" fill="#333333" font-size="9" font-family="Consolas, monospace">movimientos_inventario (Kardex)</text>
+          <text x="372" y="118" fill="#333333" font-size="9" font-family="Consolas, monospace">vales_salida_campo · stock_tec</text>
+          <text x="372" y="134" fill="#333333" font-size="9" font-family="Consolas, monospace">equipos_cliente · ventas</text>
+        </g>
+
+        <g>
+          <rect x="360" y="184" width="240" height="192" rx="0" fill="#ffffff" stroke="#111111" stroke-width="2"/>
+          <rect x="360" y="184" width="240" height="32" fill="#e2e2e2" stroke="#111111" stroke-width="1.8"/>
+          <text x="372" y="204" fill="#111111" font-size="12" font-weight="700" font-family="Arial, Helvetica, sans-serif">clientes</text>
+          <text x="588" y="204" fill="#111111" font-size="7.5" font-weight="700" font-family="Consolas, monospace" text-anchor="end">ENTIDAD CENTRAL</text>
+          <text x="372" y="238" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK)</text>
+          <text x="372" y="256" fill="#333333" font-size="9" font-family="Consolas, monospace">→ plan_id · → router_id</text>
+          <text x="372" y="272" fill="#333333" font-size="9" font-family="Consolas, monospace">nombre · telefono · direccion</text>
+          <text x="372" y="288" fill="#333333" font-size="9" font-family="Consolas, monospace">ip_asignada · usuario_pppoe</text>
+          <text x="372" y="304" fill="#333333" font-size="9" font-family="Consolas, monospace">estado (activo/gracia/cortado)</text>
+          <text x="372" y="320" fill="#333333" font-size="9" font-family="Consolas, monospace">fecha_vencimiento · dia_pago</text>
+          <text x="372" y="336" fill="#333333" font-size="9" font-family="Consolas, monospace">latitud · longitud · sector_id</text>
+          <text x="372" y="352" fill="#333333" font-size="9" font-family="Consolas, monospace">clave_portal_hash</text>
+        </g>
+
+        <g>
+          <rect x="360" y="416" width="240" height="104" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="360" y="416" width="240" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="372" y="435" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">ordenes_servicio</text>
+          <text x="588" y="435" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">CAMPO</text>
+          <text x="372" y="468" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK) · folio</text>
+          <text x="372" y="486" fill="#333333" font-size="9" font-family="Consolas, monospace">→ cliente_id · → tecnico_id</text>
+          <text x="372" y="502" fill="#333333" font-size="9" font-family="Consolas, monospace">estado · firma_digital</text>
+        </g>
+
+        <!-- COLUMNA DERECHA -->
+        <g>
+          <rect x="696" y="32" width="236" height="140" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.6"/>
+          <rect x="696" y="32" width="236" height="30" fill="#e2e2e2" stroke="#111111" stroke-width="1.6"/>
+          <text x="708" y="51" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">pagos</text>
+          <text x="920" y="51" fill="#111111" font-size="7.5" font-weight="700" font-family="Consolas, monospace" text-anchor="end">COBRANZA</text>
+          <text x="708" y="84" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK) · folio (REC-...)</text>
+          <text x="708" y="102" fill="#333333" font-size="9" font-family="Consolas, monospace">→ cliente_id · → usuario_id</text>
+          <text x="708" y="118" fill="#333333" font-size="9" font-family="Consolas, monospace">monto · metodo_pago · estado</text>
+          <text x="708" y="134" fill="#333333" font-size="9" font-family="Consolas, monospace">periodo_inicio · periodo_fin</text>
+          <text x="708" y="150" fill="#333333" font-size="9" font-family="Consolas, monospace">creado_en · referencia</text>
+        </g>
+
+        <g>
+          <rect x="696" y="216" width="236" height="148" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="696" y="216" width="236" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="708" y="235" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">promesas_pago</text>
+          <text x="920" y="235" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">PRÓRROGA</text>
+          <text x="708" y="268" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK)</text>
+          <text x="708" y="286" fill="#333333" font-size="9" font-family="Consolas, monospace">→ cliente_id · → usuario_id</text>
+          <text x="708" y="302" fill="#333333" font-size="9" font-family="Consolas, monospace">horas_gracia (24h / 48h)</text>
+          <text x="708" y="318" fill="#333333" font-size="9" font-family="Consolas, monospace">fecha_limite</text>
+          <text x="708" y="334" fill="#333333" font-size="9" font-family="Consolas, monospace">estado (activa/cumplida/venc.)</text>
+        </g>
+
+        <g>
+          <rect x="696" y="400" width="236" height="120" rx="0" fill="#ffffff" stroke="#111111" stroke-width="1.3"/>
+          <rect x="696" y="400" width="236" height="30" fill="#efefef" stroke="#111111" stroke-width="1.3"/>
+          <text x="708" y="419" fill="#111111" font-size="11.5" font-weight="700" font-family="Arial, Helvetica, sans-serif">tickets</text>
+          <text x="920" y="419" fill="#444444" font-size="7.5" font-family="Consolas, monospace" text-anchor="end">SOPORTE</text>
+          <text x="708" y="452" fill="#111111" font-size="9" font-weight="700" font-family="Consolas, monospace"># id (PK) · folio</text>
+          <text x="708" y="470" fill="#333333" font-size="9" font-family="Consolas, monospace">→ cliente_id · → asignado_a</text>
+          <text x="708" y="486" fill="#333333" font-size="9" font-family="Consolas, monospace">prioridad · estado · asunto</text>
+          <text x="708" y="502" fill="#333333" font-size="9" font-family="Consolas, monospace">solucion · cerrado_en</text>
+        </g>
+
+        <!-- Leyenda inferior -->
+        <line x1="28" y1="548" x2="932" y2="548" stroke="#888888" stroke-width="1"/>
+        <text x="28" y="572" fill="#111111" font-size="9" font-family="Consolas, monospace"># PK = Llave primaria   ·   → FK = Llave foránea   ·   Total real en db.sql: 31 tablas del sistema + alembic_version (32)</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

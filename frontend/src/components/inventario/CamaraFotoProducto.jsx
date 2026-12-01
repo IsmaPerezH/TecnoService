@@ -1,7 +1,9 @@
+// Captura de foto de producto desde camara o galeria con compresion.
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Image as ImageIcon, Loader2 } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
 
+// Redimensiona y comprime una imagen seleccionada a JPEG en base64 para enviarla al servidor.
 function comprimirImagenArchivo(file, maxDim = 1280, quality = 0.82) {
   return new Promise((resolve, reject) => {
     const objectUrl = URL.createObjectURL(file);
@@ -39,6 +41,7 @@ function comprimirImagenArchivo(file, maxDim = 1280, quality = 0.82) {
   });
 }
 
+// Modal para tomar una foto en vivo con la cámara o elegirla desde la galería y analizar el producto.
 export default function CamaraFotoProducto({ open, onClose, onFotoCapturada, analizando }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
@@ -130,6 +133,7 @@ export default function CamaraFotoProducto({ open, onClose, onFotoCapturada, ana
     };
   }, [open]);
 
+  // Captura el cuadro actual del video, lo comprime y devuelve la imagen en base64.
   const capturarFrame = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth || !video.videoHeight) return;
@@ -156,6 +160,7 @@ export default function CamaraFotoProducto({ open, onClose, onFotoCapturada, ana
     onClose?.();
   };
 
+  // Procesa una imagen elegida desde el dispositivo y la envía al formulario.
   const handleArchivo = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';

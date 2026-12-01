@@ -1,3 +1,5 @@
+"""Tablas de titulares, clientes, planes, sectores, pagos y avisos de internet."""
+
 import enum
 from datetime import datetime, date, timezone
 from decimal import Decimal
@@ -22,11 +24,15 @@ if TYPE_CHECKING:
 
 
 class TecnologiaEnum(str, enum.Enum):
+    """Tipo de enlace de internet ofrecido por un plan."""
+
     inalambrico = "inalambrico"
     fibra_optica = "fibra_optica"
 
 
 class EstadoClienteEnum(str, enum.Enum):
+    """Estados posibles del servicio de internet de un cliente."""
+
     activo = "activo"
     suspendido = "suspendido"
     pendiente = "pendiente"
@@ -34,6 +40,8 @@ class EstadoClienteEnum(str, enum.Enum):
 
 
 class MetodoPagoEnum(str, enum.Enum):
+    """Formas de pago aceptadas en cobranza y mostrador."""
+
     efectivo = "efectivo"
     transferencia = "transferencia"
     deposito = "deposito"
@@ -41,11 +49,15 @@ class MetodoPagoEnum(str, enum.Enum):
 
 
 class EstadoPagoEnum(str, enum.Enum):
+    """Indica si un pago sigue vigente o fue cancelado."""
+
     activo = "activo"
     cancelado = "cancelado"
 
 
 class TipoNotifEnum(str, enum.Enum):
+    """Tipos de avisos automáticos enviados al cliente."""
+
     recordatorio_7d = "recordatorio_7d"
     recordatorio_3d = "recordatorio_3d"
     recordatorio_1d = "recordatorio_1d"
@@ -56,18 +68,24 @@ class TipoNotifEnum(str, enum.Enum):
 
 
 class CanalNotifEnum(str, enum.Enum):
+    """Medios por los que se puede enviar un aviso."""
+
     whatsapp = "whatsapp"
     sms = "sms"
     email = "email"
 
 
 class EstadoNotifEnum(str, enum.Enum):
+    """Estado de envío de una notificación."""
+
     pendiente = "pendiente"
     enviada = "enviada"
     fallida = "fallida"
 
 
 class TipoCliente(Base):
+    """Categoría de cliente (residencial, negocio, etc.) y sus campos obligatorios."""
+
     __tablename__ = "tipos_cliente"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -81,6 +99,8 @@ class TipoCliente(Base):
 
 
 class Sector(Base):
+    """Antena, torre o zona de cobertura a la que se conectan los clientes."""
+
     __tablename__ = "sectores"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -112,6 +132,8 @@ class Sector(Base):
 
 
 class Plan(Base):
+    """Plan de internet con velocidades, ráfagas, prioridad y precio mensual."""
+
     __tablename__ = "planes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -149,6 +171,8 @@ class Plan(Base):
 
 
 class TipoPrecio(Base):
+    """Lista de precios disponible para ventas en mostrador (público, mayoreo, etc.)."""
+
     __tablename__ = "tipos_precio"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -215,6 +239,8 @@ class InstalacionEquipoRed(Base):
 
 
 class Cliente(Base):
+    """Servicio de internet contratado en un domicilio específico de un titular."""
+
     __tablename__ = "clientes"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -272,12 +298,14 @@ class Cliente(Base):
     )
 
     def _asegurar_equipo_red(self) -> "InstalacionEquipoRed":
+        """Crea el registro de equipo de red si el cliente aún no tiene uno asociado."""
         eq = self.equipo_red
         if eq is None:
             eq = InstalacionEquipoRed()
             self.equipo_red = eq
         return eq
 
+    # Atajos para leer y editar datos del titular directamente desde Cliente
     @property
     def nombre_completo(self) -> str:
         return self.titular.nombre_completo if self.titular else ""
@@ -343,6 +371,7 @@ class Cliente(Base):
 
     @property
     def dia_pago(self) -> Optional[int]:
+        """Devuelve el día de pago mensual limitado a 28, o None si el cobro es diario."""
         if (self.modalidad_cobro or "mensual") != "mensual" or self.dia_ancla is None:
             return None
         return min(int(self.dia_ancla), 28)
@@ -352,6 +381,7 @@ class Cliente(Base):
         if val is not None and self.dia_ancla is None:
             self.dia_ancla = int(val)
 
+    # Atajos para leer y editar datos del equipo de red desde Cliente
     @property
     def router_modelo(self) -> Optional[str]:
         return self.equipo_red.router_modelo if self.equipo_red else None
@@ -450,6 +480,7 @@ class Cliente(Base):
 
     @property
     def semaforo(self) -> str:
+        """Calcula el estado visual de pago (verde, ambar, rojo o sin_servicio) según vencimiento y promesas."""
         from app.config import settings
         hoy = date.today()
         if self.estado in (EstadoClienteEnum.cancelado, EstadoClienteEnum.pendiente):
@@ -485,6 +516,8 @@ class Cliente(Base):
 
 
 class Pago(Base):
+    """Pago de servicio de internet registrado para un cliente y periodo cubierto."""
+
     __tablename__ = "pagos"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -517,6 +550,8 @@ class Pago(Base):
 
 
 class Notificacion(Base):
+    """Aviso programado o enviado a un cliente por WhatsApp, SMS o correo."""
+
     __tablename__ = "notificaciones"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -534,6 +569,8 @@ class Notificacion(Base):
 
 
 class HistorialEstadoCliente(Base):
+    """Registro histórico de altas, suspensiones, reactivaciones y cambios de plan o tarifa."""
+
     __tablename__ = "historial_estado_cliente"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

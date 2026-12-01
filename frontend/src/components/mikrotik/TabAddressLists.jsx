@@ -1,7 +1,9 @@
+// Tabla y filtros de listas de firewall y cortes activos en MikroTik.
 import React from 'react';
 import { Search, X, Plus, CheckCircle2, Copy, Check } from 'lucide-react';
 import { EmptyState } from '../ui';
 
+// Tabla filtrable de direcciones IP en las listas de firewall del router con opción para retirar o reactivar.
 export default function TabAddressLists({
   busquedaMorosos,
   onBusquedaChange,

@@ -1,9 +1,13 @@
+"""Esquemas para antenas principales, repetidores y enlaces punto a punto."""
+
 from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 
 class SectorBase(BaseModel):
+    """Campos comunes de una antena, sector o repetidor de red."""
+
     nombre: str = Field(..., max_length=100)
     tipo_antena: Optional[str] = "repetidor"
     usuario: Optional[str] = Field(None, max_length=100)
@@ -26,10 +30,14 @@ class SectorBase(BaseModel):
 
 
 class SectorCreate(SectorBase):
+    """Datos requeridos para registrar un nuevo sector."""
+
     pass
 
 
 class SectorUpdate(BaseModel):
+    """Campos opcionales para actualizar un sector existente."""
+
     nombre: Optional[str] = Field(None, max_length=100)
     tipo_antena: Optional[str] = None
     usuario: Optional[str] = None
@@ -52,6 +60,8 @@ class SectorUpdate(BaseModel):
 
 
 class SectorResponse(BaseModel):
+    """Vista de lectura de un sector con router asociado y conteo de clientes."""
+
     id: int
     nombre: str
     tipo_antena: Optional[str] = "repetidor"

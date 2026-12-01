@@ -1,10 +1,9 @@
+// Generación e impresión directa de órdenes de servicio, notas de venta y recibos.
 import api from '../services/api';
 import { formatearFechaHora } from './fechas';
 import { escapeHtml } from './html';
 
-/**
- * Inyecta un documento HTML en un iframe oculto y dispara la ventana de impresión.
- */
+// Carga un documento HTML en un marco oculto y abre la ventana de impresión.
 export function imprimirHtmlEnIframe(html, iframeId = 'iframe-impresion-directa', delayMs = 150) {
   let iframe = document.getElementById(iframeId);
   if (iframe) iframe.remove();
@@ -30,9 +29,7 @@ export function imprimirHtmlEnIframe(html, iframeId = 'iframe-impresion-directa'
   }, delayMs);
 }
 
-/**
- * Obtiene el HTML del recibo de pago desde la API y lo imprime directamente.
- */
+// Obtiene el recibo de pago desde el servidor y lo manda a imprimir.
 export async function imprimirReciboPago(pagoId, copias = 1) {
   try {
     const res = await api.get(
@@ -54,9 +51,7 @@ export async function imprimirReciboPago(pagoId, copias = 1) {
   }
 }
 
-/**
- * Imprime directamente un vale de salida de material a campo.
- */
+// Imprime un vale de salida de material para técnicos en campo.
 export async function imprimirValeMaterial(valeId) {
   try {
     const res = await api.get(`/inventario/vales/${valeId}/imprimir`, {
@@ -75,6 +70,7 @@ const MESES_ES = [
   'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre',
 ];
 
+// Identifica si la orden corresponde a fibra, inalámbrico o servicio general.
 function detectarVarianteOrden(orden) {
   if (!orden) return 'general';
   const tec = String(orden.tecnologia_plan || '').toLowerCase();
@@ -102,6 +98,7 @@ function detectarVarianteOrden(orden) {
   return 'general';
 }
 
+// Separa los equipos y materiales principales de los conceptos extra de una orden.
 function extraerEquiposOrden(orden) {
   const detalles = orden?.detalles || [];
   const buscar = (regex) =>
@@ -152,6 +149,7 @@ function extraerEquiposOrden(orden) {
   };
 }
 
+// Formatea una cantidad numérica sin decimales innecesarios.
 function formatearNumeroCantidad(val) {
   if (val === null || val === undefined || val === '') return '';
   const n = parseFloat(val);
@@ -159,6 +157,7 @@ function formatearNumeroCantidad(val) {
   return Number.isInteger(n) ? String(n) : n.toFixed(1);
 }
 
+// Arma la sección de observaciones y lista de materiales según la variante de la orden.
 function construirBloqueObservaciones(variante, orden) {
   const esBlanco = !orden;
   const eq = extraerEquiposOrden(orden);
@@ -255,6 +254,7 @@ function construirBloqueObservaciones(variante, orden) {
   `;
 }
 
+// Arma el HTML de una copia media carta de la orden de servicio.
 function construirCopiaOrdenHtml(orden, variante, logoUrl) {
   const folio = orden?.folio || '';
   const nombreCliente = orden?.nombre_cliente || '';
@@ -405,10 +405,7 @@ function construirCopiaOrdenHtml(orden, variante, logoUrl) {
   `;
 }
 
-/**
- * Genera e imprime la Orden de Servicio oficial de TSEE (2 copias media carta por hoja Carta).
- * Soporta variantes: 'general' | 'inalambrico' | 'fibra' (se detecta automáticamente si no se indica).
- */
+// Genera e imprime la orden de servicio en 2 copias media carta por hoja.
 export function imprimirHojaServicio(orden, opciones = {}) {
   const variante = opciones.variante || detectarVarianteOrden(orden);
   const logoUrl = `${window.location.origin}/logo-tsee.png`;
@@ -688,18 +685,13 @@ export function imprimirHojaServicio(orden, opciones = {}) {
   imprimirHtmlEnIframe(html, 'iframe-hoja-servicio', 220);
 }
 
-/**
- * Imprime un formato oficial de Orden de Servicio en blanco (2 copias por hoja Carta)
- * para llenado manual en campo: 'general' | 'inalambrico' | 'fibra'.
- */
+// Imprime una orden de servicio en blanco para llenado manual en campo.
 export function imprimirFormatoOrdenBlanco(variante = 'general') {
   imprimirHojaServicio(null, { variante });
 }
 
 
-/**
- * Genera e imprime una nota / ticket de venta en mostrador con identidad oficial TSEE.
- */
+// Genera e imprime una nota de venta en mostrador.
 export function imprimirTicketVenta(venta) {
   if (!venta) return;
 

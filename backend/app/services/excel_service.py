@@ -56,22 +56,24 @@ _FONT_TOTAL = Font(name="Calibri", size=10.5, bold=True, color=_NAVY)
 _FMT_MONEDA = '"$"#,##0.00'
 
 
-def _estilizar_rango(ws, cell_range: str, *, fill=None, border=None, font=None, alignment=None) -> None:
-    for row in ws[cell_range]:
-        for cell in row:
+def _estilizar_rango(ws, rango: str, *, fill=None, border=None, font=None, alignment=None) -> None:
+    """Aplica relleno, borde, fuente y alineación a todas las celdas de un rango."""
+    for fila in ws[rango]:
+        for celda in fila:
             if fill is not None:
-                cell.fill = fill
+                celda.fill = fill
             if border is not None:
-                cell.border = border
+                celda.border = border
             if font is not None:
-                cell.font = font
+                celda.font = font
             if alignment is not None:
-                cell.alignment = alignment
+                celda.alignment = alignment
 
 
-def _configurar_hoja_impresion(ws, landscape: bool = False, title_rows: str | None = None) -> None:
+def _configurar_impresion(ws, horizontal: bool = False, filas_titulo: str | None = None) -> None:
+    """Configura orientación, márgenes y ajuste a una página de ancho para impresión."""
     ws.sheet_properties.pageSetUpPr.fitToPage = True
-    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE if landscape else ws.ORIENTATION_PORTRAIT
+    ws.page_setup.orientation = ws.ORIENTATION_LANDSCAPE if horizontal else ws.ORIENTATION_PORTRAIT
     ws.page_setup.paperSize = ws.PAPERSIZE_LETTER
     ws.page_setup.fitToWidth = 1
     ws.page_setup.fitToHeight = 0
@@ -79,25 +81,23 @@ def _configurar_hoja_impresion(ws, landscape: bool = False, title_rows: str | No
     ws.page_margins.right = 0.45
     ws.page_margins.top = 0.5
     ws.page_margins.bottom = 0.5
-    if title_rows:
-        ws.print_title_rows = title_rows
+    if filas_titulo:
+        ws.print_title_rows = filas_titulo
 
 
-def _autoajustar_columnas(ws, min_widths: dict[int, int] | None = None, max_width: int = 44) -> None:
-    min_widths = min_widths or {}
-    for col_idx in range(1, ws.max_column + 1):
-        col_letter = get_column_letter(col_idx)
-        max_len = 0
-        for row_idx in range(1, ws.max_row + 1):
-            # Ignorar encabezados combinados de banner superior
-            if row_idx <= 4:
-                continue
-            val = ws.cell(row=row_idx, column=col_idx).value
+def _ajustar_columnas(ws, anchos_min: dict[int, int] | None = None, ancho_max: int = 44) -> None:
+    """Calcula el ancho de cada columna según el texto más largo respetando mínimos y máximos."""
+    anchos_min = anchos_min or {}
+    for col in range(1, ws.max_column + 1):
+        letra = get_column_letter(col)
+        largo = 0
+        for fila in range(5, ws.max_row + 1):
+            val = ws.cell(row=fila, column=col).value
             if val is None or (isinstance(val, str) and val.startswith("=")):
                 continue
-            max_len = max(max_len, len(str(val)))
-        ancho_min = min_widths.get(col_idx, 12)
-        ws.column_dimensions[col_letter].width = max(ancho_min, min(max_width, max_len + 4))
+            largo = max(largo, len(str(val)))
+        minimo = anchos_min.get(col, 12)
+        ws.column_dimensions[letra].width = max(minimo, min(ancho_max, largo + 4))
 
 
 def generar_excel_corte(
@@ -119,7 +119,7 @@ def generar_excel_corte(
     movimientos = corte.get("movimientos") or []
     total_ops = int(corte.get("total_operaciones") or 0)
 
-    # ── Encabezado institucional limpio sobre fondo blanco (filas 1-2) ──────
+    # Encabezado institucional limpio sobre fondo blanco (filas 1-2)
     ws.merge_cells("A1:D1")
     ws.merge_cells("E1:F1")
     ws.merge_cells("A2:F2")
@@ -142,7 +142,7 @@ def generar_excel_corte(
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 8
 
-    # ── Metadatos del periodo (fila 4) ───────────────────────────────────────
+    # Metadatos del periodo (fila 4)
     ws.merge_cells("A4:D4")
     ws.merge_cells("E4:F4")
     ws["A4"] = f"Periodo: {periodo}   ·   Operaciones: {total_ops}"
@@ -155,7 +155,7 @@ def generar_excel_corte(
     ws.row_dimensions[4].height = 20
     ws.row_dimensions[5].height = 6
 
-    # ── Resumen de totales de borde a borde A6:F7 ────────────────────────────
+    # Resumen de totales de borde a borde A6:F7
     tarjetas = [
         ("A6:B6", "A7:B7", "A6", "A7", "Efectivo", float(totales.get("efectivo_total") or 0), False),
         ("C6:C6", "C7:C7", "C6", "C7", "Transferencias SPEI", float(totales.get("spei_total") or 0), False),
@@ -192,7 +192,7 @@ def generar_excel_corte(
 
     ws.row_dimensions[8].height = 12
 
-    # ── Tabla de movimientos (sin freeze_panes para scroll libre) ────────────
+    # Tabla de movimientos (sin freeze_panes para scroll libre)
     ws.merge_cells("A9:F9")
     ws["A9"] = "Detalle de movimientos"
     ws["A9"].font = _FONT_SECCION
@@ -280,14 +280,14 @@ def generar_excel_corte(
         celda_vacio.font = _FONT_META_SUB
         celda_vacio.alignment = Alignment(horizontal="center", vertical="center")
 
-    _autoajustar_columnas(
+    _ajustar_columnas(
         ws,
-        min_widths={1: 18, 2: 16, 3: 26, 4: 32, 5: 14, 6: 17},
-        max_width=46,
+        anchos_min={1: 18, 2: 16, 3: 26, 4: 32, 5: 14, 6: 17},
+        ancho_max=46,
     )
-    _configurar_hoja_impresion(ws, landscape=False, title_rows=f"{fila_header}:{fila_header}")
+    _configurar_impresion(ws, horizontal=False, filas_titulo=f"{fila_header}:{fila_header}")
 
-    # ── Hoja 2: Totales por Día (solo cuando el corte abarca varios días) ────
+    # Hoja 2: Totales por Día (solo cuando el corte abarca varios días)
     totales_dia = corte.get("totales_por_dia") or []
     if multi_dia and totales_dia:
         ws_dias = wb.create_sheet(title="Totales por Día")
@@ -347,9 +347,9 @@ def generar_excel_corte(
         c_tot.alignment = Alignment(horizontal="right", vertical="center")
         c_tot.number_format = _FMT_MONEDA
 
-        _autoajustar_columnas(ws_dias, min_widths={1: 18, 2: 16, 3: 18}, max_width=28)
-        _configurar_hoja_impresion(ws_dias, landscape=False, title_rows="4:4")
+        _ajustar_columnas(ws_dias, anchos_min={1: 18, 2: 16, 3: 18}, ancho_max=28)
+        _configurar_impresion(ws_dias, horizontal=False, filas_titulo="4:4")
 
-    buffer = BytesIO()
-    wb.save(buffer)
-    return buffer.getvalue()
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()

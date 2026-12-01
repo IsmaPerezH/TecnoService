@@ -1,3 +1,5 @@
+"""Ejecuta el barrido diario de vencimientos, promesas expiradas y suspensiones."""
+
 import logging
 from datetime import date, datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +31,7 @@ logger = logging.getLogger(__name__)
 async def _programar_aviso_unico(
     db: AsyncSession, cliente_id: int, tipo: TipoNotifEnum, mensaje: str
 ) -> bool:
+    """Encola un aviso por WhatsApp solo si no se programó uno igual hoy para el cliente."""
     if await verificar_notificacion_duplicada_hoy(db, cliente_id, tipo):
         return False
     db.add(Notificacion(
@@ -43,6 +46,7 @@ async def _programar_aviso_unico(
 
 
 async def _resolver_usuario_sistema_id(db: AsyncSession) -> int:
+    """Busca el ID del usuario 'sistema' para registrar auditorías automáticas."""
     try:
         res = await db.execute(select(Usuario.id).where(Usuario.nombre_usuario == "sistema").limit(1))
         uid = res.scalar_one_or_none()
@@ -57,6 +61,7 @@ async def ejecutar_barrido_nocturno_tolerancia(
     db: AsyncSession | None = None,
     despachar_ahora: bool | None = None,
 ) -> dict:
+    """Revisa vencimientos, genera avisos preventivos y suspende clientes fuera de gracia."""
     hoy = date.today()
     sesion_propia = db is None
     if sesion_propia:
@@ -303,6 +308,7 @@ async def ejecutar_barrido_nocturno_tolerancia(
 
 
 async def aplicar_horarios_servicio(db: AsyncSession | None = None) -> dict:
+    """Activa o pausa clientes con días de servicio restringidos y revierte promesas vencidas."""
     hoy = date.today()
     sesion_propia = db is None
     if sesion_propia:

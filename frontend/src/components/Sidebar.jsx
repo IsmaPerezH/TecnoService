@@ -1,3 +1,4 @@
+// Menu lateral de navegacion colapsable en escritorio y deslizable en movil.
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, Link, useLocation } from 'react-router-dom';
@@ -81,6 +82,7 @@ const gruposNav = [
   },
 ];
 
+// Menú lateral fijo con módulos filtrados por rol, modo compacto y acceso al perfil.
 export default function Sidebar({
   mobileOpen,
   onClose,
@@ -100,11 +102,12 @@ export default function Sidebar({
     };
   }, [mobileOpen]);
 
-  const handleNavClick = () => {
+  const navClick = () => {
     setTooltip(null);
     if (onClose) onClose();
   };
 
+  // Determina si un enlace del menú corresponde a la ruta actual, incluyendo pestañas de caja.
   const esItemActivo = (item) => {
     const pathname = location.pathname;
     if (item.path === '/') return pathname === '/';
@@ -159,7 +162,7 @@ export default function Sidebar({
         >
           <Link
             to="/"
-            onClick={handleNavClick}
+            onClick={navClick}
             onMouseEnter={(e) => mostrarTooltip(e, 'Tecno Service Eben-Ezer')}
             onMouseLeave={() => setTooltip(null)}
             className="flex items-center gap-2.5 min-w-0 select-none py-1 group"
@@ -225,7 +228,7 @@ export default function Sidebar({
                       key={item.name}
                       to={item.path}
                       end={item.path === '/'}
-                      onClick={handleNavClick}
+                      onClick={navClick}
                       onMouseEnter={(e) => mostrarTooltip(e, item.name)}
                       onMouseLeave={() => setTooltip(null)}
                       onFocus={(e) => mostrarTooltip(e, item.name)}
@@ -262,7 +265,7 @@ export default function Sidebar({
           >
             <Link
               to="/perfil"
-              onClick={handleNavClick}
+              onClick={navClick}
               onMouseEnter={(e) => mostrarTooltip(e, `${nombreUsuario} · ${rolTexto}`)}
               onMouseLeave={() => setTooltip(null)}
               className={`flex items-center gap-2.5 min-w-0 rounded-lg p-1.5 hover:bg-white/[0.06] transition-colors ${

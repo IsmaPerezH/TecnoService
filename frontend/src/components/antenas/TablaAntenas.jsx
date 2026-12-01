@@ -1,3 +1,4 @@
+// Listado responsivo de antenas con copia rapida de IP, MAC y contraseñas.
 import React, { useState, useMemo } from 'react';
 import {
   Radio,
@@ -14,6 +15,7 @@ import { EmptyState, ToastNotification, ConfirmModal, SearchInput, FilterPills, 
 import ModalAntena from './ModalAntena';
 import api from '../../services/api';
 
+// Tabla y tarjetas de antenas con búsqueda, filtro por tipo y acciones de edición o borrado.
 export default function TablaAntenas({
   antenas = [],
   routers = [],
@@ -53,6 +55,7 @@ export default function TablaAntenas({
     setAntenaAEliminar(antena);
   };
 
+  // Elimina la antena seleccionada en el servidor y recarga el listado.
   const confirmarEliminarAntena = async () => {
     if (!antenaAEliminar) return;
     setEliminandoId(antenaAEliminar.id);

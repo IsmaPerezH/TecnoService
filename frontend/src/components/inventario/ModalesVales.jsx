@@ -1,7 +1,9 @@
+// Modales para crear vales de salida de material y registrar devoluciones.
 import React from 'react';
 import { Truck, CheckCircle2, Trash2, Loader2 } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
 
+// Modal para generar un vale de salida con los artículos que se entregan a un técnico.
 export function ModalNuevoVale({
   open,
   onClose,
@@ -161,6 +163,7 @@ export function ModalNuevoVale({
   );
 }
 
+// Modal para cerrar un vale indicando cuánto se instaló, cuánto se devolvió y si hubo faltante.
 export function ModalLiquidarVale({
   open,
   vale,

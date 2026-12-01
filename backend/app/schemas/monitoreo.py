@@ -1,3 +1,5 @@
+"""Esquemas para estado de sectores, conectividad e incidentes de red."""
+
 from datetime import datetime
 from typing import Optional, List
 from decimal import Decimal
@@ -5,6 +7,8 @@ from pydantic import BaseModel, ConfigDict
 
 
 class SectorSaludItem(BaseModel):
+    """Resumen de conectividad y estado operativo de un sector."""
+
     sector_id: int
     sector_nombre: str
     ubicacion: Optional[str] = None
@@ -20,6 +24,8 @@ class SectorSaludItem(BaseModel):
 
 
 class TableroNOCRespuesta(BaseModel):
+    """Resumen general de salud de todos los sectores monitoreados."""
+
     total_sectores: int
     sectores_operativos: int
     sectores_degradados: int
@@ -30,6 +36,8 @@ class TableroNOCRespuesta(BaseModel):
 
 
 class IncidenteRead(BaseModel):
+    """Detalle de un incidente de falla registrado en un sector."""
+
     id: int
     sector_id: int
     sector_nombre: Optional[str] = None

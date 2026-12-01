@@ -1,3 +1,4 @@
+// Portal público para que los clientes consulten su estado de cuenta y recibos.
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api, { getBackendOrigin } from '../services/api';
@@ -28,6 +29,7 @@ const BACKEND_ORIGIN = getBackendOrigin();
 const STORAGE_TOKEN_KEY = 'tsee_portal_token';
 const STORAGE_CLIENTE_ID_KEY = 'tsee_portal_cliente_id';
 
+// Permite al cliente iniciar sesión, ver pagos, descargar recibos y reportar fallas.
 export default function PortalCliente() {
   const navigate = useNavigate();
 
@@ -40,7 +42,7 @@ export default function PortalCliente() {
   const [cliente, setCliente] = useState(null);
 
   // Estados de carga e interfaz
-  const [loading, setLoading] = useState(false);
+  const [cargando, setCargando] = useState(false);
   const [verificandoSesion, setVerificandoSesion] = useState(true);
   const [error, setError] = useState('');
   const [alertaMsg, setAlertaMsg] = useState(null);
@@ -104,7 +106,7 @@ export default function PortalCliente() {
     return () => window.removeEventListener('focus', alEnfocarVentana);
   }, []);
 
-  // 2. Iniciar sesión
+  // Inicia sesión en el portal con teléfono o ID y contraseña opcional.
   const iniciarSesion = async (e) => {
     if (e) e.preventDefault();
     const query = identificador.trim();
@@ -113,7 +115,7 @@ export default function PortalCliente() {
       return;
     }
 
-    setLoading(true);
+    setCargando(true);
     setError('');
     setTicketEnviado(null);
 
@@ -152,11 +154,11 @@ export default function PortalCliente() {
       setCliente(null);
       setPortalToken(null);
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
-  // 3. Cerrar sesión
+  // Cierra la sesión del portal y limpia el almacenamiento local.
   const cerrarSesion = () => {
     localStorage.removeItem(STORAGE_TOKEN_KEY);
     localStorage.removeItem(STORAGE_CLIENTE_ID_KEY);
@@ -182,7 +184,7 @@ export default function PortalCliente() {
     setTimeout(() => setCopiadoConcepto(false), 2000);
   };
 
-  // 5. Enviar ticket
+  // Envía un reporte de falla desde el portal y actualiza el resumen del cliente.
   const enviarTicket = async (e) => {
     e.preventDefault();
     if (!cliente || !asuntoFalla.trim() || !descFalla.trim()) return;
@@ -219,7 +221,7 @@ export default function PortalCliente() {
     }
   };
 
-  // 6. Cambiar contraseña
+  // Actualiza o crea la contraseña personal del cliente en el portal.
   const guardarNuevoPassword = async (e) => {
     e.preventDefault();
     if (!cliente || !pwdNueva.trim()) return;
@@ -408,10 +410,10 @@ export default function PortalCliente() {
             <div className="pt-1">
               <button
                 type="submit"
-                disabled={loading || !identificador.trim()}
+                disabled={cargando || !identificador.trim()}
                 className="w-full rounded-lg bg-brand-600 hover:bg-brand-500 text-white text-sm font-semibold py-2.5 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-sm"
               >
-                {loading ? (
+                {cargando ? (
                   <>
                     <RefreshCw className="h-4 w-4 animate-spin" />
                     <span>Ingresando…</span>

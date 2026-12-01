@@ -1,3 +1,4 @@
+// Ventana flotante del asistente IA para consultas y acciones operativas.
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 
+// Convierte el texto con negritas, código, subtítulos y listas del asistente en elementos visuales.
 function FormateadorMarkdown({ texto }) {
   if (!texto) return null;
 
@@ -108,6 +110,7 @@ function FormateadorMarkdown({ texto }) {
   return <div className="space-y-1.5">{elementos}</div>;
 }
 
+// Panel flotante de chat para consultar datos y ejecutar acciones asistidas en el sistema.
 export default function ChatFlotanteIA({ abierto = false, onClose }) {
   const navigate = useNavigate();
 
@@ -142,6 +145,7 @@ export default function ChatFlotanteIA({ abierto = false, onClose }) {
 
   const msgIdRef = useRef(1);
 
+  // Envía la instrucción del operador junto con el historial reciente y agrega la respuesta al chat.
   const enviarInstruccion = async (instruccionManual = null, confirmado = false) => {
     const texto = (instruccionManual || inputMensaje).trim();
     if (!texto || enviando) return;
@@ -214,6 +218,7 @@ export default function ChatFlotanteIA({ abierto = false, onClose }) {
     ]);
   };
 
+  // Dibuja tarjetas interactivas devueltas por el asistente (confirmaciones, clientes, diagnósticos y planes).
   const renderTarjeta = (t, idx) => {
     if (t.tipo === 'confirmacion_requerida') {
       return (

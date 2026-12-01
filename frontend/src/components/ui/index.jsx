@@ -1,3 +1,4 @@
+// Libreria base de componentes UI (encabezados, pestañas, modales, badges y skeletons).
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 
+// Encabezado principal de página con título, ícono opcional y botones de acción.
 export function PageHeader({ title, actions, badge, icon: Icon }) {
   return (
     <div className="flex flex-col gap-4 border-b border-ink-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
@@ -25,6 +27,7 @@ export function PageHeader({ title, actions, badge, icon: Icon }) {
   );
 }
 
+// Barra de pestañas horizontal con contador opcional por pestaña.
 export function PageTabs({ tabs = [], activeTab, onTabChange, className = '' }) {
   if (!tabs.length) return null;
   return (
@@ -61,6 +64,7 @@ export function PageTabs({ tabs = [], activeTab, onTabChange, className = '' }) 
   );
 }
 
+// Botón o enlace con variantes visuales consistentes e ícono opcional.
 export function ActionButton({
   variant = 'primary',
   icon: Icon,
@@ -108,6 +112,7 @@ export function ActionButton({
   );
 }
 
+// Campo de búsqueda con lupa y botón rápido para limpiar el texto.
 export function SearchInput({
   value,
   onChange,
@@ -140,6 +145,7 @@ export function SearchInput({
   );
 }
 
+// Selector compacto de filtros en formato de pestañas segmentadas.
 export function FilterPills({ options = [], value, onChange, className = '' }) {
   if (!options.length) return null;
   return (
@@ -170,6 +176,7 @@ export function FilterPills({ options = [], value, onChange, className = '' }) {
   );
 }
 
+// Grupo de botones de filtro tipo etiqueta con estado activo resaltado.
 export function FilterChips({ options = [], value, onChange, className = '' }) {
   if (!options.length) return null;
   return (
@@ -206,6 +213,7 @@ export function FilterChips({ options = [], value, onChange, className = '' }) {
   );
 }
 
+// Encabezado interno para tarjetas o paneles con enlace o acciones a la derecha.
 export function PanelHeader({
   title,
   icon: Icon,
@@ -242,6 +250,7 @@ export function PanelHeader({
   );
 }
 
+// Indicador compacto de variación porcentual positiva o negativa.
 export function TrendBadge({ value, label = '', decimals = 1 }) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) return null;
   const sube = Number(value) >= 0;
@@ -257,6 +266,7 @@ export function TrendBadge({ value, label = '', decimals = 1 }) {
   );
 }
 
+// Celda de encabezado de tabla con tipografía y alineación estandarizadas.
 export function Th({ children, align = 'left', className = '' }) {
   return (
     <th
@@ -270,6 +280,7 @@ export function Th({ children, align = 'left', className = '' }) {
   );
 }
 
+// Tarjeta de métrica con valor principal, tendencia y barra de progreso opcional.
 export function StatCard({
   label,
   title,
@@ -344,6 +355,7 @@ export function StatCard({
   );
 }
 
+// Barra medidora de porcentaje que cambia de color según el nivel de carga.
 export function MetricGauge({ label, value, percent, unit = '%', icon: Icon, dark = false }) {
   const numericPercent = typeof percent === 'number' ? percent : parseFloat(value) || 0;
 
@@ -382,6 +394,7 @@ export function MetricGauge({ label, value, percent, unit = '%', icon: Icon, dar
   );
 }
 
+// Etiqueta breve de texto coloreada según el estado o tono indicado.
 export function Badge({ children, tone = 'ink', className = '' }) {
   const tones = {
     ok: 'text-emerald-700',
@@ -398,6 +411,7 @@ export function Badge({ children, tone = 'ink', className = '' }) {
   );
 }
 
+// Etiqueta de semáforo de pago del cliente (al corriente, en gracia o suspendido).
 export function SemaforoBadge({ semaforo, label, className = '' }) {
   const map = {
     verde: {
@@ -437,6 +451,7 @@ export function SemaforoBadge({ semaforo, label, className = '' }) {
   );
 }
 
+// Etiqueta que muestra la clasificación de pago del cliente (Bueno, Regular o Malo).
 export function ClasificacionBadge({ clasificacion }) {
   if (!clasificacion) return null;
   const map = {
@@ -468,6 +483,7 @@ export function ClasificacionBadge({ clasificacion }) {
   );
 }
 
+// Contenedor de tabla con cabecera, buscador, pestañas de filtro y estados de carga o vacío.
 export function DataTableContainer({
   title,
   subtitle,
@@ -553,10 +569,12 @@ export function DataTableContainer({
   );
 }
 
+// Bloque animado de carga que reserva espacio mientras llegan los datos.
 export function Skeleton({ className = '' }) {
   return <div aria-hidden="true" className={`skeleton rounded-md ${className}`} />;
 }
 
+// Tarjeta de carga que imita el aspecto de una tarjeta de métrica.
 export function SkeletonCard({ className = '' }) {
   return (
     <div
@@ -579,6 +597,7 @@ export function SkeletonCard({ className = '' }) {
 
 const SKELETON_COL_WIDTHS = ['w-36', 'w-24', 'w-28', 'w-20', 'w-24', 'w-16', 'w-20'];
 
+// Filas de carga configurables por tipo de columna para mostrar dentro de una tabla.
 export function SkeletonTableRows({ rows = 6, columns = [] }) {
   const rowList = Array.from({ length: rows });
 
@@ -682,6 +701,7 @@ export function SkeletonTableRows({ rows = 6, columns = [] }) {
   );
 }
 
+// Tabla completa de carga con soporte opcional para tarjetas en pantallas móviles.
 export function SkeletonTable({
   rows = 6,
   cols = 5,
@@ -759,6 +779,7 @@ export function SkeletonTable({
   );
 }
 
+// Vista centrada para informar cuando una lista o consulta no tiene registros.
 export function EmptyState({ icon: Icon, title, description, action }) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
@@ -776,19 +797,20 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   );
 }
 
+// Ventana modal renderizada sobre el documento con cierre por tecla Escape y pie opcional.
 export function Modal({ open, onClose, title, subtitle, icon: Icon, children, footer, size = 'md' }) {
   const titleId = useId();
 
   useEffect(() => {
-    const handleKeyDown = (e) => {
+    const alTecla = (e) => {
       if (e.key === 'Escape' && open) onClose?.();
     };
     if (open) {
-      window.addEventListener('keydown', handleKeyDown);
+      window.addEventListener('keydown', alTecla);
       document.body.style.overflow = 'hidden';
     }
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', alTecla);
       document.body.style.overflow = '';
     };
   }, [open, onClose]);
@@ -850,6 +872,7 @@ export function Modal({ open, onClose, title, subtitle, icon: Icon, children, fo
   );
 }
 
+// Convierte textos, arreglos u objetos de error del servidor en un mensaje legible.
 function normalizarMensajeAlerta(message) {
   if (typeof message === 'string') return message;
   if (Array.isArray(message)) {
@@ -890,6 +913,7 @@ const ALERT_STYLES = {
   },
 };
 
+// Aviso en línea de éxito, error, advertencia o información con botón opcional para cerrar.
 export function AlertBanner({
   type = 'info',
   title,
@@ -941,6 +965,7 @@ export function AlertBanner({
   );
 }
 
+// Dispara una notificación breve emergente mediante SweetAlert2 y avisa al cerrarse.
 export function ToastNotification({
   type = 'success',
   title,
@@ -978,6 +1003,7 @@ export function ToastNotification({
   return null;
 }
 
+// Abre un cuadro de confirmación con SweetAlert2 y ejecuta la acción elegida.
 export function ConfirmModal({
   open,
   title = 'Confirmar acción',

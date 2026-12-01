@@ -1,3 +1,5 @@
+"""Punto de entrada de la API de TSEE: configura rutas, seguridad y tareas al iniciar."""
+
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 import logging
@@ -20,7 +22,10 @@ logger = logging.getLogger(__name__)
 
 
 class _FiltroRutasRuidosas(logging.Filter):
+    """Oculta peticiones repetitivas de escaneo para mantener limpios los registros."""
+
     def filter(self, record: logging.LogRecord) -> bool:
+        """Devuelve False si el mensaje corresponde a la ruta ignorada."""
         return "/v1/models" not in record.getMessage()
 
 
@@ -29,6 +34,7 @@ logging.getLogger("uvicorn.access").addFilter(_FiltroRutasRuidosas())
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    """Prepara la base de datos y tareas programadas al arrancar, y libera recursos al apagar."""
     try:
         async with AsyncSessionLocal() as session:
             await verificar_y_sincronizar_esquema(session)
@@ -86,6 +92,7 @@ app.add_middleware(
 
 @app.middleware("http")
 async def cabeceras_seguridad(request: Request, call_next):
+    """Agrega cabeceras de seguridad a cada respuesta y evita que el navegador guarde datos de la API."""
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
@@ -110,6 +117,7 @@ async def cabeceras_seguridad(request: Request, call_next):
 
 @app.exception_handler(Exception)
 async def manejador_excepciones_global(request: Request, exc: Exception):
+    """Captura errores inesperados, los registra y responde con un mensaje genérico."""
     logger.exception("Error interno en %s %s: %s", request.method, request.url.path, exc)
     return JSONResponse(
         status_code=500,
@@ -128,6 +136,7 @@ for mod in (
 
 @app.get("/", include_in_schema=False)
 async def root(request: Request):
+    """Redirige navegadores al aviso de corte del portal o responde con un mensaje de estado."""
     accept = (request.headers.get("accept") or "").lower()
     if "text/html" in accept:
         from fastapi.responses import RedirectResponse
@@ -140,6 +149,7 @@ async def root(request: Request):
 
 @app.get("/health", tags=["Sistema"], summary="Estado del sistema")
 async def health_check():
+    """Comprueba si la API y la base de datos responden correctamente."""
     db_ok = True
     try:
         async with AsyncSessionLocal() as session:

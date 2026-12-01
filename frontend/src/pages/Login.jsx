@@ -1,3 +1,4 @@
+// Pantalla de acceso al sistema con usuario y contraseña.
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -9,27 +10,29 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 
+// Formulario de inicio de sesión con aviso de mayúsculas activas.
 export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const [cargando, setCargando] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockActivo, setCapsLockActivo] = useState(false);
 
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const handleKeyUp = (e) => {
+  const keyUp = (e) => {
     if (e.getModifierState) {
       setCapsLockActivo(e.getModifierState('CapsLock'));
     }
   };
 
-  const handleSubmit = async (e) => {
+  // Valida credenciales y redirige al inicio si el acceso es correcto.
+  const enviarForm = async (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
+    setCargando(true);
 
     try {
       await login(username, password);
@@ -41,7 +44,7 @@ export default function Login() {
         setError(err.response.data?.detail || 'Usuario o contraseña incorrectos.');
       }
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
@@ -77,7 +80,7 @@ export default function Login() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={enviarForm} className="space-y-5">
           <div>
             <label htmlFor="login-username" className="block text-xs font-semibold text-white mb-1">
               Usuario
@@ -106,8 +109,8 @@ export default function Login() {
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                onKeyUp={handleKeyUp}
-                onKeyDown={handleKeyUp}
+                onKeyUp={keyUp}
+                onKeyDown={keyUp}
                 placeholder="Ingresa tu contraseña"
                 autoComplete="current-password"
                 className="login-input w-full bg-transparent border-0 border-b border-white/50 focus:border-signal-400 focus-visible:ring-2 focus-visible:ring-signal-400/30 focus-visible:rounded-sm px-1 -mx-1 py-2 pr-8 text-sm font-sans text-white placeholder:text-side-300/80 placeholder:font-sans focus:outline-none transition-colors"
@@ -136,10 +139,10 @@ export default function Login() {
           <div className="pt-2">
             <button
               type="submit"
-              disabled={loading || !username.trim() || !password}
+              disabled={cargando || !username.trim() || !password}
               className="w-full rounded-lg bg-brand-600 hover:bg-brand-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-signal-400 focus-visible:ring-offset-2 focus-visible:ring-offset-side-950 text-white text-sm font-semibold py-2.5 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer shadow-sm"
             >
-              {loading ? (
+              {cargando ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
                   <span>Ingresando…</span>

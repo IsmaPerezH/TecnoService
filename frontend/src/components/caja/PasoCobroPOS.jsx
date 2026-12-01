@@ -1,3 +1,4 @@
+// Carrito y cobro final de articulos en Caja Mostrador.
 import React from 'react';
 import {
   ArrowLeft,
@@ -13,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 
+// Muestra el resumen del carrito, selección de comprador, método de pago y confirmación de venta.
 export default function PasoCobroPOS({
   carrito,
   ultimaVenta,

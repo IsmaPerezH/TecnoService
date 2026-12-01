@@ -1,3 +1,5 @@
+"""Consulta filtrada de la bitácora de eventos y auditoría del sistema."""
+
 from datetime import date, datetime, time
 from typing import Optional
 
@@ -5,7 +7,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.orm import selectinload
 
-from app.core.dependencies import CurrentAdmin, DBSession
+from app.core.dependencies import AdminActual, DBSession
 from app.models.usuarios import LogAuditoria, Usuario
 from app.schemas.logs import LogAuditoriaRead, LogsPaginadosResponse
 
@@ -14,7 +16,7 @@ router = APIRouter(prefix="/logs", tags=["Logs"])
 
 @router.get("", response_model=LogsPaginadosResponse)
 async def listar_logs_auditoria(
-    _admin: CurrentAdmin,
+    _admin: AdminActual,
     db: DBSession,
     buscar: Optional[str] = Query(None, max_length=120),
     modulo: Optional[str] = Query(None, max_length=50),

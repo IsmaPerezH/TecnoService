@@ -1,3 +1,4 @@
+// Historial, despacho manual y envio de avisos por WhatsApp.
 import React from 'react';
 import {
   MessageSquare,
@@ -27,6 +28,7 @@ const ETIQUETAS_TIPO_NOTIF = {
   reactivacion: 'Aviso de reactivación',
 };
 
+// Construye el enlace wa.me con lada de México y el texto prellenado.
 function normalizarWaLink(telefono, texto = '') {
   const limpio = String(telefono || '').replace(/\D/g, '');
   if (!limpio) return null;
@@ -34,6 +36,7 @@ function normalizarWaLink(telefono, texto = '') {
   return `https://wa.me/${num}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
 }
 
+// Muestra el historial de avisos de WhatsApp, filtros y el modal de envío manual.
 export default function TabNotificacionesWhatsApp({
   notificacionesFiltradas,
   cargandoNotif,

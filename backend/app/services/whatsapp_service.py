@@ -1,3 +1,5 @@
+"""Encola y envía notificaciones por WhatsApp usando Evolution API."""
+
 import asyncio
 import json
 import logging
@@ -41,10 +43,12 @@ DEFAULT_CONFIG = {
 
 
 def _solo_digitos(telefono: str | None) -> str:
+    """Extrae únicamente los dígitos de un número telefónico."""
     return "".join(filter(str.isdigit, str(telefono or "")))
 
 
 def formatear_telefono_legible(telefono: str | None) -> str:
+    """Formatea un número de 10 dígitos en grupos legibles (ej. 953 128 1949)."""
     limpio = _solo_digitos(telefono)
     if len(limpio) == 10:
         return f"{limpio[:3]} {limpio[3:6]} {limpio[6:]}"
@@ -52,6 +56,7 @@ def formatear_telefono_legible(telefono: str | None) -> str:
 
 
 def obtener_telefono_soporte() -> str:
+    """Devuelve el teléfono de soporte configurado en formato legible."""
     cfg = obtener_configuracion()
     return formatear_telefono_legible(cfg.get("whatsapp_soporte") or settings.WHATSAPP_SOPORTE or "9531281949")
 
@@ -62,6 +67,7 @@ _HTTP_CLIENT: Optional[httpx.AsyncClient] = None
 
 
 def _obtener_http_client() -> httpx.AsyncClient:
+    """Devuelve el cliente HTTP compartido para comunicarse con Evolution API."""
     global _HTTP_CLIENT
     if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
         _HTTP_CLIENT = httpx.AsyncClient(
@@ -73,6 +79,7 @@ def _obtener_http_client() -> httpx.AsyncClient:
 
 
 async def cerrar_http_client() -> None:
+    """Cierra el cliente HTTP compartido al apagar la aplicación."""
     global _HTTP_CLIENT
     if _HTTP_CLIENT is not None and not _HTTP_CLIENT.is_closed:
         await _HTTP_CLIENT.aclose()
@@ -80,6 +87,7 @@ async def cerrar_http_client() -> None:
 
 
 def _sanitizar_instancia(valor: str | None) -> str:
+    """Valida que el nombre de la instancia solo tenga letras, números, guion y guion bajo."""
     limpio = (valor or "tsee_instance").strip()
     if not _INSTANCE_RE.fullmatch(limpio):
         raise ValueError("evolution_instance solo puede contener letras, números, '-' y '_' (máx. 64 caracteres).")
@@ -87,6 +95,7 @@ def _sanitizar_instancia(valor: str | None) -> str:
 
 
 def obtener_configuracion() -> dict:
+    """Lee y cachea la configuración de WhatsApp e IA con las claves descifradas."""
     global _CFG_CACHE
     mtime_ns = -1
     if os.path.exists(CONFIG_PATH):
@@ -136,12 +145,14 @@ def obtener_configuracion() -> dict:
 
 
 def obtener_gemini_api_keys() -> list[str]:
+    """Devuelve la lista de claves de Gemini configuradas separadas por coma o salto de línea."""
     cfg = obtener_configuracion()
     raw = cfg.get("gemini_api_key") or ""
     return [k.strip() for k in re.split(r"[\n,]+", raw) if k.strip()]
 
 
 def obtener_configuracion_publica() -> dict:
+    """Devuelve la configuración actual ocultando las claves secretas."""
     cfg = obtener_configuracion()
     keys = obtener_gemini_api_keys()
     return {
@@ -159,6 +170,7 @@ def obtener_configuracion_publica() -> dict:
 
 
 def guardar_configuracion(nuevos_datos: dict) -> dict:
+    """Actualiza y guarda en disco la configuración cifrando las claves sensibles."""
     global _CFG_CACHE
     actual = obtener_configuracion()
 
@@ -204,7 +216,7 @@ def guardar_configuracion(nuevos_datos: dict) -> dict:
 
 
 def normalizar_clave_telefono(telefono: str | None) -> str:
-    """Normaliza teléfonos MX (52/521 + 10 dígitos) a su clave comparable de 10 dígitos."""
+    """Reduce un teléfono mexicano (52 o 521 + 10 dígitos) a su clave de 10 dígitos."""
     digitos = _solo_digitos(telefono)
     if len(digitos) == 13 and digitos.startswith("521"):
         return digitos[3:]
@@ -214,6 +226,7 @@ def normalizar_clave_telefono(telefono: str | None) -> str:
 
 
 def obtener_numeros_admin_whatsapp() -> list[str]:
+    """Obtiene la lista única de teléfonos de administradores autorizados por WhatsApp."""
     cfg = obtener_configuracion()
     raw = cfg.get("whatsapp_admin_numeros") or ""
     claves = []
@@ -225,6 +238,7 @@ def obtener_numeros_admin_whatsapp() -> list[str]:
 
 
 def es_numero_admin_whatsapp(telefono: str | None) -> bool:
+    """Indica si el número telefónico pertenece a un administrador autorizado."""
     clave = normalizar_clave_telefono(telefono)
     if len(clave) < 10:
         return False
@@ -232,11 +246,13 @@ def es_numero_admin_whatsapp(telefono: str | None) -> bool:
 
 
 def normalizar_numero_whatsapp(telefono: str) -> str:
+    """Agrega la lada 52 a teléfonos mexicanos de 10 dígitos para envío por WhatsApp."""
     limpio = _solo_digitos(telefono)
     return f"52{limpio}" if len(limpio) == 10 else limpio
 
 
 async def consultar_estado_conector_whatsapp() -> dict:
+    """Consulta si la instancia de Evolution API está conectada y lista para enviar."""
     cfg = obtener_configuracion()
     if not cfg["evolution_api_key"] or cfg["evolution_api_key"] == "test_key":
         return {
@@ -290,6 +306,7 @@ async def consultar_estado_conector_whatsapp() -> dict:
 
 
 async def obtener_qr_evolution(forzar: bool = False) -> dict:
+    """Solicita el código QR de vinculación a Evolution API o crea la instancia si no existe."""
     cfg = obtener_configuracion()
     if not cfg["evolution_api_key"] or cfg["evolution_api_key"] == "test_key":
         return {
@@ -382,6 +399,7 @@ async def obtener_qr_evolution(forzar: bool = False) -> dict:
 
 
 async def enviar_mensaje_whatsapp(telefono: str, mensaje: str) -> dict:
+    """Envía un mensaje de texto por WhatsApp a través de Evolution API."""
     cfg = obtener_configuracion()
     numero = normalizar_numero_whatsapp(telefono)
 
@@ -427,6 +445,7 @@ async def enviar_mensaje_whatsapp(telefono: str, mensaje: str) -> dict:
 
 
 def _aplicar_resultado_envio(notif: Notificacion, res: dict) -> str:
+    """Actualiza intentos, estado y error de una notificación tras intentar enviarla."""
     if res.get("status") == "enviado":
         notif.intentos = (notif.intentos or 0) + 1
         notif.estado = EstadoNotifEnum.enviada
@@ -444,6 +463,7 @@ async def verificar_notificacion_duplicada_hoy(
     cliente_id: int,
     tipo: TipoNotifEnum,
 ) -> bool:
+    """Verifica si ya se programó hoy una notificación del mismo tipo para el cliente."""
     hoy = date.today()
     inicio = datetime.combine(hoy, datetime.min.time(), tzinfo=timezone.utc)
     fin = datetime.combine(hoy, datetime.max.time(), tzinfo=timezone.utc)
@@ -466,6 +486,7 @@ async def encolar_notificacion(
     tipo: TipoNotifEnum,
     mensaje: str,
 ) -> Notificacion:
+    """Guarda una notificación de WhatsApp como pendiente en la base de datos."""
     notif = Notificacion(
         cliente_id=cliente_id,
         tipo=tipo,
@@ -481,6 +502,7 @@ async def encolar_notificacion(
 
 
 async def despachar_notificacion_por_id_background(notificacion_id: int) -> None:
+    """Envía en segundo plano una notificación ya registrada usando su propia sesión."""
     try:
         async with AsyncSessionLocal() as db:
             notif = await db.get(Notificacion, notificacion_id)
@@ -504,6 +526,7 @@ async def registrar_y_enviar_notificacion(
     tipo: TipoNotifEnum,
     mensaje: str,
 ) -> Notificacion:
+    """Crea la notificación en base de datos y la envía inmediatamente por WhatsApp."""
     notif = await encolar_notificacion(db, cliente.id, tipo, mensaje)
     _aplicar_resultado_envio(notif, await enviar_mensaje_whatsapp(cliente.telefono, mensaje))
     await db.flush()
@@ -518,6 +541,7 @@ async def despachar_notificaciones_pendientes(
     limite: int = 200,
     pausa_entre_envios_seg: float = 0.0,
 ) -> dict:
+    """Procesa y envía el lote de notificaciones pendientes o fallidas con reintentos disponibles."""
     condiciones = [Notificacion.estado == EstadoNotifEnum.pendiente]
     if reintentar_fallidas:
         condiciones.append(

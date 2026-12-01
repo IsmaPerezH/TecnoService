@@ -1,7 +1,9 @@
+// Listado de vales de salida de bodega con impresion y cierre.
 import React, { useMemo } from 'react';
 import { Truck, Printer } from 'lucide-react';
 import { EmptyState, FilterPills, Skeleton, SkeletonTableRows } from '../ui';
 
+// Muestra los vales de salida pendientes y liquidados con búsqueda, impresión y cierre.
 export default function TabValesSalida({
   vales = [],
   cargando = false,

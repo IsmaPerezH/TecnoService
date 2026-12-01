@@ -1,3 +1,5 @@
+"""Catálogo de routers MikroTik, pruebas de conexión y topología de red."""
+
 import asyncio
 import ipaddress
 import re
@@ -12,7 +14,7 @@ from sqlalchemy.orm import selectinload
 from sqlalchemy.dialects.postgresql import INET
 
 from app.database import get_db
-from app.core.dependencies import CurrentUser, CurrentAdmin
+from app.core.dependencies import UsuarioActual, AdminActual
 from app.core.crypto import encrypt_secret
 from app.models.routers import Router
 from app.models.clientes import Cliente, Plan, EstadoClienteEnum, TipoCliente, Sector
@@ -25,6 +27,8 @@ router = APIRouter(prefix="/routers", tags=["Routers MikroTik"])
 
 
 class ImportarClienteItem(BaseModel):
+    """Datos de un cliente detectado en el router para importar al sistema."""
+
     tipo: str = Field(..., description="auto, simple_queue, pppoe, pcq_address_list, queue_tree_cliente, solo_corte o address_list")
     nombre: str = Field(..., min_length=2)
     ip: Optional[str] = None
@@ -36,6 +40,8 @@ class ImportarClienteItem(BaseModel):
 
 
 class ImportarClientesRequest(BaseModel):
+    """Lista de clientes seleccionados para importar desde un router."""
+
     elementos: List[ImportarClienteItem]
 
 
@@ -75,6 +81,7 @@ def _validar_ip_router(host_raw: str) -> str:
 
 
 def _marcar_item_importacion(item: dict, cliente_existente: Optional[Cliente], plan_sugerido: Optional[dict]) -> dict:
+    """Agrega si un elemento del router ya existe en base de datos y sugiere un plan."""
     return {
         **item,
         "ya_importado": cliente_existente is not None,
@@ -87,9 +94,10 @@ def _marcar_item_importacion(item: dict, cliente_existente: Optional[Cliente], p
 
 @router.get("", response_model=List[RouterRead])
 async def listar_routers(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> List[RouterRead]:
+    """Lista todos los routers MikroTik registrados."""
     res = await db.execute(select(Router).order_by(Router.id))
     return res.scalars().all()
 
@@ -97,9 +105,10 @@ async def listar_routers(
 @router.post("", response_model=RouterRead, status_code=status.HTTP_201_CREATED)
 async def crear_router(
     data: RouterCreate,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> RouterRead:
+    """Registra un router MikroTik nuevo validando su host y cifrando su contraseña."""
     host_ip = _validar_ip_router(data.host)
 
     res_dup = await db.execute(
@@ -143,15 +152,11 @@ async def crear_router(
 
 @router.get("/topologia")
 async def consultar_topologia_red(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     escanear_ping: bool = False,
 ):
-    """
-    Retorna el árbol jerárquico de topología de la red ISP:
-    WAN / Gateway -> Routers MikroTik -> Sectores / Antenas -> Suscriptores CPE.
-    Soporta verificación concurrente ICMP (ping) en tiempo real mediante escanear_ping=True.
-    """
+    """Devuelve el mapa jerárquico de routers, sectores y clientes con ping opcional en vivo."""
     res_r = await db.execute(select(Router).order_by(Router.id))
     routers = res_r.scalars().all()
 
@@ -331,16 +336,11 @@ _CACHE_TTL_SECTOR: float = 3.5  # Caché de 3.5s para no saturar la CPU de Mikro
 @router.get("/topologia/sector/{sector_id}/en-vivo")
 async def consultar_sector_en_vivo(
     sector_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     forzar: bool = False,
 ):
-    """
-    Verifica en tiempo real la conectividad de los suscriptores de un sector específico:
-    1. Consulta tabla ARP, DHCP leases y sesiones activas PPPoE en RouterOS MikroTik (lectura rápida).
-    2. Ejecuta pings controlados con concurrencia acotada para proteger la CPU del router.
-    3. Aplica debounce/caché de 3.5s para evitar saturación ante clics repetidos.
-    """
+    """Consulta en vivo qué clientes de un sector están conectados usando el router y ping limitado."""
     ahora_ts = time.time()
     if not forzar and sector_id in _CACHE_SECTORES_EN_VIVO:
         cached_ts, cached_data = _CACHE_SECTORES_EN_VIVO[sector_id]
@@ -499,9 +499,10 @@ async def consultar_sector_en_vivo(
 async def actualizar_router(
     router_id: int,
     data: RouterUpdate,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> RouterRead:
+    """Actualiza datos de conexión, modo de control o contraseña de un router."""
     db_router = await db.get(Router, router_id)
     if not db_router:
         raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
@@ -543,9 +544,10 @@ async def actualizar_router(
 @router.delete("/{router_id}")
 async def desactivar_router(
     router_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina un router y desvincula los sectores que apuntaban a él."""
     db_router = await db.get(Router, router_id)
     if not db_router:
         raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
@@ -560,9 +562,10 @@ async def desactivar_router(
 @router.get("/{router_id}/estado", response_model=RouterEstado)
 async def estado_router(
     router_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> RouterEstado:
+    """Prueba la conexión al router y devuelve su estado y recursos actuales."""
     db_router = await db.get(Router, router_id)
     if not db_router:
         raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
@@ -602,6 +605,7 @@ async def estado_router(
 async def _obtener_router_activo_req(
     router_id: int, db: AsyncSession, msg_inactivo: str = "El router está inactivo en el sistema."
 ):
+    """Obtiene el router y sus credenciales descifradas exigiendo que esté activo."""
     db_router = await db.get(Router, router_id)
     if not db_router:
         raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")
@@ -614,9 +618,10 @@ async def _obtener_router_activo_req(
 @router.get("/{router_id}/morosos")
 async def morosos_de_router(
     router_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista los clientes suspendidos actualmente en el firewall de un router."""
     _, router_dto = await _obtener_router_activo_req(router_id, db, "El router está desactivado en el sistema.")
     try:
         return await asyncio.to_thread(mikrotik_service.listar_clientes_suspendidos_mikrotik, router=router_dto)
@@ -628,10 +633,11 @@ async def morosos_de_router(
 async def aprovisionar_walled_garden_router(
     router_id: int,
     ip_servidor_aviso: str,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     puerto_servidor_aviso: int = 8000,
     db: AsyncSession = Depends(get_db),
 ):
+    """Configura en el router las reglas para mostrar la pantalla de aviso de corte a morosos."""
     db_router, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         resultado = await asyncio.to_thread(
@@ -657,7 +663,7 @@ async def aprovisionar_walled_garden_router(
 @router.get("/{router_id}/vecinos")
 async def escanear_vecinos_router(
     router_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
     """Escanea vecinos físicos en Capa 2 (MNDP / CDP / LLDP) mediante /ip/neighbor en RouterOS."""
@@ -704,7 +710,7 @@ async def escanear_vecinos_router(
 @router.get("/{router_id}/detectar-configuracion")
 async def detectar_configuracion_de_router(
     router_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
     """Inspecciona un router MikroTik existente y sugiere su configuración de control, cortes y Queue Tree."""
@@ -721,9 +727,10 @@ async def detectar_configuracion_de_router(
 @router.get("/{router_id}/escanear-importacion")
 async def escanear_importacion_router(
     router_id: int,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Lee colas, secretos PPPoE y listas del router para previsualizar clientes importables."""
     db_router, router_dto = await _obtener_router_activo_req(router_id, db)
     try:
         escaneo = await asyncio.to_thread(mikrotik_service.escanear_clientes_en_router, router=router_dto)
@@ -797,9 +804,10 @@ async def escanear_importacion_router(
 async def importar_clientes_desde_router(
     router_id: int,
     data: ImportarClientesRequest,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Importa al catálogo de clientes los registros seleccionados desde el router omitiendo duplicados."""
     db_router = await db.get(Router, router_id)
     if not db_router:
         raise HTTPException(status_code=404, detail=f"Router con ID {router_id} no encontrado.")

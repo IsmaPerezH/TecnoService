@@ -1,3 +1,5 @@
+"""Tabla del historial de respaldos de la base de datos PostgreSQL."""
+
 from datetime import datetime
 from typing import Optional
 from sqlalchemy import String, Integer, BigInteger, Text, ForeignKey, DateTime, func
@@ -6,6 +8,8 @@ from app.database import Base
 
 
 class RespaldoBaseDatos(Base):
+    """Registro de cada respaldo local y en la nube generado para la base de datos."""
+
     __tablename__ = "respaldos_bd"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

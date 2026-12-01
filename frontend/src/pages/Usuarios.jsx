@@ -1,3 +1,4 @@
+// Administración del personal del sistema y asignación de roles.
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { PageHeader, Modal, ConfirmModal, AlertBanner, ToastNotification, FilterPills, SkeletonTableRows } from '../components/ui';
 
+// Permite crear, editar, activar o eliminar cuentas de usuarios del sistema.
 export default function Usuarios() {
   const { user: currentUser } = useAuth();
 
@@ -116,7 +118,8 @@ export default function Usuarios() {
     });
   }, [usuarios, busqueda, filtroRol, filtroEstado]);
 
-  const handleCrearUsuario = async (e) => {
+  // Valida los datos del formulario y registra una cuenta nueva.
+  const crearUsuario = async (e) => {
     e.preventDefault();
     setErrorNuevo('');
 
@@ -192,7 +195,8 @@ export default function Usuarios() {
     setModalEditarAbierto(true);
   };
 
-  const handleGuardarEdicion = async (e) => {
+  // Guarda los cambios de perfil, rol o contraseña de un usuario.
+  const guardarEdicion = async (e) => {
     e.preventDefault();
     if (!usuarioSeleccionado) return;
     setErrorEditar('');
@@ -241,6 +245,7 @@ export default function Usuarios() {
     }
   };
 
+  // Activa o desactiva el acceso de la cuenta seleccionada.
   const confirmarToggleActivo = async () => {
     if (!usuarioAToggle) return;
     const nuevoEstado = !usuarioAToggle.activo;
@@ -267,7 +272,7 @@ export default function Usuarios() {
     }
   };
 
-  const handleToggleClick = (u) => {
+  const alternarClick = (u) => {
     if (currentUser?.id === u.id) {
       setAlerta({
         type: 'warning',
@@ -279,6 +284,7 @@ export default function Usuarios() {
     setUsuarioAToggle(u);
   };
 
+  // Elimina definitivamente la cuenta seleccionada.
   const confirmarEliminarUsuario = async () => {
     if (!usuarioAEliminar) return;
     setProcesandoEliminar(true);
@@ -465,7 +471,7 @@ export default function Usuarios() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleToggleClick(u)}
+                        onClick={() => alternarClick(u)}
                         disabled={esActual}
                         className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium ${
                           esActual
@@ -579,7 +585,7 @@ export default function Usuarios() {
                           </button>
 
                           <button
-                            onClick={() => handleToggleClick(u)}
+                            onClick={() => alternarClick(u)}
                             disabled={esActual}
                             title={
                               esActual
@@ -662,7 +668,7 @@ export default function Usuarios() {
           </div>
         )}
 
-        <form id="form-nuevo-usuario" onSubmit={handleCrearUsuario} className="space-y-4 text-xs">
+        <form id="form-nuevo-usuario" onSubmit={crearUsuario} className="space-y-4 text-xs">
           <div>
             <label className="label">
               Nombre de usuario <span className="text-red-500">*</span>
@@ -843,7 +849,7 @@ export default function Usuarios() {
             </div>
           )}
 
-          <form id="form-editar-usuario" onSubmit={handleGuardarEdicion} className="space-y-4 text-xs">
+          <form id="form-editar-usuario" onSubmit={guardarEdicion} className="space-y-4 text-xs">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label className="label">

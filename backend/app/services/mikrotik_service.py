@@ -1,3 +1,5 @@
+"""Cliente para operar routers MikroTik (colas, PPPoE, address-list y diagnóstico)."""
+
 from collections import Counter
 import ipaddress
 import re
@@ -13,6 +15,7 @@ _MIKROTIK_SEMAFOROS: dict[tuple[str, int], threading.BoundedSemaphore] = {}
 
 
 def _obtener_semaforo_router(host: str, puerto: int) -> threading.BoundedSemaphore:
+    """Devuelve el semáforo que limita las conexiones simultáneas a un mismo router."""
     clave = (str(host).strip().lower(), int(puerto or 8728))
     with _MIKROTIK_SEMAFOROS_LOCK:
         sem = _MIKROTIK_SEMAFOROS.get(clave)
@@ -23,7 +26,7 @@ def _obtener_semaforo_router(host: str, puerto: int) -> threading.BoundedSemapho
 
 
 class _ConexionMikrotikControlada:
-    """Envuelve la sesión librouteros y libera el semáforo por router de forma idempotente al cerrar."""
+    """Envuelve la sesión del router para liberar su cupo de conexión una sola vez al cerrar."""
 
     def __init__(self, api, semaforo: threading.BoundedSemaphore):
         self._api = api
@@ -38,6 +41,7 @@ class _ConexionMikrotikControlada:
         return getattr(self._api, name)
 
     def close(self) -> None:
+        """Cierra la conexión con RouterOS y libera el cupo del semáforo de forma segura."""
         with self._lock:
             if self._closed:
                 return
@@ -59,6 +63,7 @@ class _ConexionMikrotikControlada:
 
 
 def _limpiar_ascii(texto: str | None) -> str:
+    """Quita acentos y caracteres no ASCII para nombres compatibles con RouterOS."""
     if not texto:
         return ""
     normalizado = unicodedata.normalize("NFKD", str(texto))
@@ -66,16 +71,19 @@ def _limpiar_ascii(texto: str | None) -> str:
 
 
 def _limpiar_tag_ros(texto: str | None, fallback: str = "TSEE") -> str:
+    """Genera un identificador corto solo con letras, números, guion y guion bajo."""
     ascii_txt = _limpiar_ascii(texto).strip()
     limpio = re.sub(r"[^A-Za-z0-9_-]+", "_", ascii_txt).strip("_")
     return limpio or fallback
 
 
-def _clean_ip(ip: str | None) -> str:
+def _limpiar_ip(ip: str | None) -> str:
+    """Extrae la IP sin máscara CIDR ni espacios."""
     return (str(ip) if ip is not None else "").split("/")[0].strip()
 
 
 def _lista_morosos(router: RouterConexionDTO | None = None, lista: str | None = None) -> str:
+    """Obtiene el nombre de la lista de corte configurada en el router o 'morosos'."""
     explicit = (lista or "").strip()
     if explicit:
         return explicit
@@ -84,11 +92,13 @@ def _lista_morosos(router: RouterConexionDTO | None = None, lista: str | None = 
 
 
 def _es_disabled_ros(val) -> bool:
+    """Interpreta los valores booleanos de RouterOS para saber si un elemento está deshabilitado."""
     return val in (True, "true", "yes")
 
 
 def _es_ipv4_host(addr: str | None) -> bool:
-    clean = _clean_ip(addr)
+    """Verifica si una dirección representa un host IPv4 individual (sin subred)."""
+    clean = _limpiar_ip(addr)
     if not clean or "/" in (addr or "") and not str(addr).strip().endswith("/32"):
         return False
     try:
@@ -134,6 +144,7 @@ def _consultar_path_filtrado(path_obj, keys: tuple[str, ...] | None = None, **wh
 
 
 def _queue_types_disponibles(api) -> set[str]:
+    """Obtiene los nombres de tipos de cola configurados en el router."""
     try:
         return {
             str(item.get("name")).strip()
@@ -187,6 +198,7 @@ def _asegurar_padres_queue_tree(
 
 
 def obtener_conexion_mikrotik(router: RouterConexionDTO | None = None, timeout: float = 2.0):
+    """Abre una conexión controlada a la API de RouterOS respetando el límite por router."""
     if router is None:
         raise ConnectionError(
             "No hay ningún router MikroTik registrado o activo en la base de datos. "
@@ -224,6 +236,7 @@ def obtener_conexion_mikrotik(router: RouterConexionDTO | None = None, timeout: 
 
 
 def obtener_recursos_router(router: RouterConexionDTO | None = None, timeout: float = 2.0) -> dict:
+    """Consulta versión, tiempo activo, uso de CPU, memoria y modelo del router."""
     api = obtener_conexion_mikrotik(router, timeout=timeout)
     try:
         for row in api(cmd="/system/resource/print"):
@@ -248,7 +261,8 @@ def suspender_cliente_en_red(
     router: RouterConexionDTO | None = None,
     lista: str | None = None,
 ) -> dict:
-    clean_ip = _clean_ip(ip)
+    """Agrega la IP del cliente a la lista de corte del firewall si aún no está en ella."""
+    clean_ip = _limpiar_ip(ip)
     lista_obj = _lista_morosos(router, lista)
     api = obtener_conexion_mikrotik(router)
     try:
@@ -260,7 +274,7 @@ def suspender_cliente_en_red(
         )
         existentes = [
             item for item in filas_lista
-            if item.get("list") == lista_obj and _clean_ip(item.get("address")) == clean_ip
+            if item.get("list") == lista_obj and _limpiar_ip(item.get("address")) == clean_ip
         ]
         if existentes:
             return {
@@ -314,13 +328,13 @@ def suspender_lote_en_red(
             list=lista_obj,
         )
         ips_existentes = {
-            _clean_ip(item.get("address"))
+            _limpiar_ip(item.get("address"))
             for item in filas_lista
-            if item.get("list") == lista_obj and _clean_ip(item.get("address"))
+            if item.get("list") == lista_obj and _limpiar_ip(item.get("address"))
         }
 
         for ip_raw, comentario in entradas:
-            clean_ip = _clean_ip(ip_raw)
+            clean_ip = _limpiar_ip(ip_raw)
             if not clean_ip:
                 continue
             if clean_ip in ips_existentes:
@@ -351,7 +365,8 @@ def reactivar_cliente_en_red(
     router: RouterConexionDTO | None = None,
     lista: str | None = None,
 ) -> dict:
-    clean_ip = _clean_ip(ip)
+    """Elimina la IP del cliente de la lista de corte para restaurar su tráfico."""
+    clean_ip = _limpiar_ip(ip)
     lista_obj = _lista_morosos(router, lista)
     api = obtener_conexion_mikrotik(router)
     try:
@@ -363,7 +378,7 @@ def reactivar_cliente_en_red(
         )
         morosos = [
             item for item in filas_lista
-            if item.get("list") == lista_obj and _clean_ip(item.get("address")) == clean_ip
+            if item.get("list") == lista_obj and _limpiar_ip(item.get("address")) == clean_ip
         ]
         if not morosos:
             return {
@@ -395,6 +410,7 @@ def reactivar_cliente_en_red(
 def listar_clientes_suspendidos_mikrotik(
     router: RouterConexionDTO | None = None,
 ) -> list:
+    """Lista todas las IPs actualmente presentes en la lista de morosos del router."""
     lista_obj = _lista_morosos(router)
     api = obtener_conexion_mikrotik(router)
     try:
@@ -419,6 +435,7 @@ def listar_address_lists(
     router: RouterConexionDTO | None = None,
     nombre_lista: str | None = None,
 ) -> dict:
+    """Devuelve el resumen y entradas de las listas de direcciones del firewall."""
     api = obtener_conexion_mikrotik(router)
     try:
         todos = list(api.path("ip", "firewall", "address-list"))
@@ -455,6 +472,7 @@ def agregar_entrada_address_list(
     comentario: str = "",
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Agrega una IP a una lista de direcciones o actualiza su comentario si ya existe."""
     clean_ip = ip.strip()
     clean_list = lista.strip()
 
@@ -493,6 +511,7 @@ def eliminar_entrada_address_list(
     lista: str | None = None,
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Elimina una entrada de lista de direcciones por su ID interno o por IP y nombre."""
     api = obtener_conexion_mikrotik(router)
     try:
         address_list = api.path("ip", "firewall", "address-list")
@@ -539,7 +558,8 @@ def configurar_simple_queue(
     queue_type_up: str | None = None,
     queue_type_down: str | None = None,
 ) -> dict:
-    clean_ip = _clean_ip(ip)
+    """Crea o actualiza la cola simple de velocidad para la IP de un cliente."""
+    clean_ip = _limpiar_ip(ip)
     max_limit = f"{subida_mbps}M/{bajada_mbps}M"
     cliente_limpio = _limpiar_ascii(nombre_cliente).replace(" ", "_")
     nombre_queue = f"TSEE_{clean_ip.replace('.', '_')}_{cliente_limpio}"
@@ -602,6 +622,7 @@ def configurar_simple_queue(
 
 
 def listar_simple_queues(router: RouterConexionDTO | None = None) -> list:
+    """Obtiene todas las colas simples configuradas en el router."""
     api = obtener_conexion_mikrotik(router)
     try:
         return [
@@ -621,6 +642,7 @@ def listar_simple_queues(router: RouterConexionDTO | None = None) -> list:
 
 
 def listar_arbol_colas(router: RouterConexionDTO | None = None) -> list:
+    """Obtiene todas las reglas del árbol de colas del router."""
     api = obtener_conexion_mikrotik(router)
     try:
         return [
@@ -644,6 +666,7 @@ def listar_arbol_colas(router: RouterConexionDTO | None = None) -> list:
 
 
 def listar_interfaces_wireless(router: RouterConexionDTO | None = None) -> list:
+    """Lista las interfaces inalámbricas del router si cuenta con radio integrado."""
     api = obtener_conexion_mikrotik(router)
     try:
         return [
@@ -669,6 +692,7 @@ def aprovisionar_walled_garden(
     puerto_servidor_aviso: int = 5174,
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Configura el proxy, NAT y firewall para redirigir a clientes morosos al aviso de corte."""
     lista_m = _lista_morosos(router)
     api = obtener_conexion_mikrotik(router)
     resultados = {"reglas_creadas": 0, "reglas_existentes": 0, "detalles": []}
@@ -780,6 +804,7 @@ def sincronizar_pppoe_profile(
     subida_mbps: int,
     router: RouterConexionDTO | None = None,
 ) -> str:
+    """Crea o actualiza el perfil PPPoE con la velocidad contratada del plan."""
     plan_limpio = _limpiar_ascii(nombre_plan).replace(" ", "_")
     profile_nombre = f"TSEE_{plan_limpio}_{bajada_mbps}M_{subida_mbps}M"
     rate_limit = f"{subida_mbps}M/{bajada_mbps}M"
@@ -814,6 +839,7 @@ def crear_o_actualizar_pppoe_secret(
     comentario: str = "Suscriptor FTTH TSEE",
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Crea o actualiza las credenciales y el perfil de un usuario PPPoE en el router."""
     api = obtener_conexion_mikrotik(router)
     try:
         secrets_path = api.path("ppp", "secret")
@@ -847,6 +873,7 @@ def suspender_pppoe_secret(
     usar_address_list: bool = False,
     remote_ip: str | None = None,
 ) -> dict:
+    """Suspende un usuario PPPoE deshabilitándolo o moviéndolo al perfil de aviso de corte."""
     api = obtener_conexion_mikrotik(router)
     try:
         secrets_path = api.path("ppp", "secret")
@@ -899,11 +926,11 @@ def suspender_pppoe_secret(
                 or (secrets[0].get("remote-address") if secrets else None)
                 or remote_ip
             )
-            clean_ip_ppp = _clean_ip(ip_activa)
+            clean_ip_ppp = _limpiar_ip(ip_activa)
             if clean_ip_ppp:
                 addr_path = api.path("ip", "firewall", "address-list")
                 ya_en_lista = any(
-                    item.get("list") == lista and _clean_ip(item.get("address")) == clean_ip_ppp
+                    item.get("list") == lista and _limpiar_ip(item.get("address")) == clean_ip_ppp
                     for item in list(addr_path)
                 )
                 if not ya_en_lista:
@@ -972,6 +999,7 @@ def reactivar_pppoe_secret(
     limpiar_address_list: bool = False,
     remote_ip: str | None = None,
 ) -> dict:
+    """Reactiva un usuario PPPoE restaurando su perfil y limpiando bloqueos previos."""
     api = obtener_conexion_mikrotik(router)
     try:
         secrets_path = api.path("ppp", "secret")
@@ -1003,12 +1031,12 @@ def reactivar_pppoe_secret(
             active_path = api.path("ppp", "active")
             activas = [a for a in list(active_path) if a.get("name") == usuario]
             ips_objetivo = {
-                _clean_ip(ip_val)
+                _limpiar_ip(ip_val)
                 for ip_val in (
                     [remote_ip, secrets[0].get("remote-address")]
                     + [a.get("address") for a in activas]
                 )
-                if _clean_ip(ip_val)
+                if _limpiar_ip(ip_val)
             }
             if ips_objetivo or usuario:
                 addr_path = api.path("ip", "firewall", "address-list")
@@ -1016,7 +1044,7 @@ def reactivar_pppoe_secret(
                 for item in list(addr_path):
                     if item.get("list") != lista:
                         continue
-                    c_ip = _clean_ip(item.get("address"))
+                    c_ip = _limpiar_ip(item.get("address"))
                     c_com = (item.get("comment") or "").strip()
                     if (c_ip and c_ip in ips_objetivo) or c_com == tag_comment:
                         addr_path.remove(item[".id"])
@@ -1040,6 +1068,7 @@ def _slug_plan_pcq(
     bajada_mbps: int,
     subida_mbps: int,
 ) -> tuple[str, str]:
+    """Genera el prefijo limpio y el nombre único de lista/cola PCQ para un plan."""
     prefijo_raw = (prefijo or "TSEE_PLAN_").strip()
     prefijo_limpio = re.sub(r"[^A-Za-z0-9_-]+", "_", _limpiar_ascii(prefijo_raw)) or "TSEE_PLAN_"
     sufijo_plan = f"_P{plan_id}" if plan_id is not None else ""
@@ -1054,6 +1083,7 @@ def _formatear_limites_unidireccional(
     burst_time_segundos: int | None = None,
     prioridad: int = 8,
 ) -> dict:
+    """Construye los parámetros de límite, ráfaga y prioridad para una cola de subida o bajada."""
     datos: dict[str, str] = {"max-limit": f"{rate_mbps}M"}
     if limit_at_mbps and limit_at_mbps > 0:
         datos["limit-at"] = f"{limit_at_mbps}M"
@@ -1072,7 +1102,7 @@ def _formatear_limites_unidireccional(
 
 def _buscar_packet_marks_por_ip(mangles: list[dict], ip: str) -> dict:
     """Inspecciona /ip/firewall/mangle soportando mark-connection+mark-packet y mark-packet directo."""
-    clean = _clean_ip(ip)
+    clean = _limpiar_ip(ip)
     if not clean:
         return {"down": None, "up": None, "shared": None, "comment": "", "disabled": False}
 
@@ -1084,8 +1114,8 @@ def _buscar_packet_marks_por_ip(mangles: list[dict], ip: str) -> dict:
         action = str(m.get("action") or "").strip().lower()
         dis = _es_disabled_ros(m.get("disabled"))
         comment = (m.get("comment") or "").strip()
-        src = _clean_ip(m.get("src-address"))
-        dst = _clean_ip(m.get("dst-address"))
+        src = _limpiar_ip(m.get("src-address"))
+        dst = _limpiar_ip(m.get("dst-address"))
 
         if action == "mark-connection" and (src == clean or dst == clean):
             cmark = m.get("new-connection-mark")
@@ -1145,6 +1175,7 @@ def _encontrar_colas_tree_por_marcas(
     parent_down: str | None = None,
     parent_up: str | None = None,
 ) -> tuple[dict | None, dict | None]:
+    """Encuentra las colas de bajada y subida del árbol que corresponden a las marcas de paquetes."""
     p_down_l = (parent_down or "").strip().lower()
     p_up_l = (parent_up or "").strip().lower()
 
@@ -1202,6 +1233,7 @@ def _upsert_pcq_queue_type(
     burst_threshold_mbps: int | None = None,
     burst_time_segundos: int | None = None,
 ) -> None:
+    """Crea o actualiza un tipo de cola PCQ en RouterOS con la velocidad del plan."""
     payload: dict[str, str] = {
         "kind": "pcq",
         "pcq-classifier": classifier,
@@ -1235,6 +1267,7 @@ def _upsert_queue_tree_entry(
     queue_type: str | None = None,
     comment: str = "",
 ) -> str:
+    """Crea o actualiza una entrada en el árbol de colas para una marca de paquetes."""
     match = next(
         (
             q for q in existentes
@@ -1281,7 +1314,8 @@ def configurar_pcq_address_list_cliente(
     prioridad: int = 8,
     cliente_id: int | None = None,
 ) -> dict:
-    clean_ip = _clean_ip(ip)
+    """Asigna al cliente a la lista de direcciones PCQ de su plan y crea las reglas si faltan."""
+    clean_ip = _limpiar_ip(ip)
     prefijo_raw = getattr(router, "prefijo_address_list", None) or "TSEE_PLAN_"
     prefijo_limpio, slug = _slug_plan_pcq(prefijo_raw, plan_id, bajada_mbps, subida_mbps)
     parent_down = (getattr(router, "queue_parent_down", None) or "Download").strip()
@@ -1382,7 +1416,7 @@ def configurar_pcq_address_list_cliente(
         addr_path = api.path("ip", "firewall", "address-list")
         actual_en_slug = None
         for item in list(addr_path):
-            if _clean_ip(item.get("address")) != clean_ip:
+            if _limpiar_ip(item.get("address")) != clean_ip:
                 continue
             lname = str(item.get("list") or "")
             if lname == slug:
@@ -1430,7 +1464,8 @@ def configurar_queue_tree_cliente(
     prioridad: int = 8,
     cliente_id: int | None = None,
 ) -> dict:
-    clean_ip = _clean_ip(ip)
+    """Configura reglas Mangle y colas de bajada/subida en Queue Tree para un cliente."""
+    clean_ip = _limpiar_ip(ip)
     parent_down = (getattr(router, "queue_parent_down", None) or "Download").strip()
     parent_up = (getattr(router, "queue_parent_up", None) or "Upload").strip()
     interfaz_lan = getattr(router, "interfaz_lan", None)
@@ -1575,6 +1610,7 @@ def configurar_queue_tree_cliente(
 
 
 def _parsear_bps_unico(valor) -> int:
+    """Convierte a entero un valor de velocidad o bytes entregado por RouterOS."""
     s = str(valor or "0").strip()
     if "/" in s:
         s = s.split("/")[0].strip()
@@ -1591,6 +1627,7 @@ def _extraer_trafico_queue_tree(
     parent_down: str | None = None,
     parent_up: str | None = None,
 ) -> dict | None:
+    """Obtiene el consumo actual y límites de un cliente controlado por Queue Tree."""
     marcas = _buscar_packet_marks_por_ip(mangles, clean_ip)
     if not marcas["down"] and not marcas["up"]:
         return None
@@ -1626,6 +1663,7 @@ def diagnosticar_conexion_cliente(
     pppoe_usuario: str | None = None,
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Verifica en RouterOS estado de morosidad, ARP, ping, PPPoE y cola activa del cliente."""
     resultado = {
         "ip": ip,
         "pppoe_usuario": pppoe_usuario,
@@ -1652,7 +1690,7 @@ def diagnosticar_conexion_cliente(
     api = obtener_conexion_mikrotik(router, timeout=2.5)
     resultado["router_conectado"] = True
     try:
-        clean_ip = _clean_ip(ip) or None
+        clean_ip = _limpiar_ip(ip) or None
         addr_items: list[dict] = []
 
         if clean_ip:
@@ -1660,7 +1698,7 @@ def diagnosticar_conexion_cliente(
                 addr_items = list(api.path("ip", "firewall", "address-list"))
                 resultado["moroso"] = any(
                     item.get("list") == lista_m
-                    and _clean_ip(item.get("address")) == clean_ip
+                    and _limpiar_ip(item.get("address")) == clean_ip
                     and not _es_disabled_ros(item.get("disabled"))
                     for item in addr_items
                 )
@@ -1685,7 +1723,7 @@ def diagnosticar_conexion_cliente(
             try:
                 arps = [
                     a for a in list(api.path("ip", "arp"))
-                    if _clean_ip(a.get("address")) == clean_ip and not _es_disabled_ros(a.get("disabled")) and not a.get("invalid")
+                    if _limpiar_ip(a.get("address")) == clean_ip and not _es_disabled_ros(a.get("disabled")) and not a.get("invalid")
                 ]
                 if arps:
                     mac = (arps[0].get("mac-address") or "").strip()
@@ -1771,7 +1809,7 @@ def diagnosticar_conexion_cliente(
                     (
                         item.get("list")
                         for item in addr_items
-                        if _clean_ip(item.get("address")) == clean_ip
+                        if _limpiar_ip(item.get("address")) == clean_ip
                         and str(item.get("list") or "").startswith(prefijo_limpio)
                         and item.get("list") != lista_m
                         and not _es_disabled_ros(item.get("disabled"))
@@ -1796,6 +1834,7 @@ def vincular_arp_mac(
     comentario: str = "",
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Crea o actualiza un amarre estático IP-MAC en la tabla ARP del router."""
     clean_ip = ip.strip()
     clean_mac = mac.strip().upper()
 
@@ -1858,6 +1897,7 @@ def reiniciar_sesion_cliente(
     pppoe_usuario: str | None = None,
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Desconecta la sesión PPPoE o reinicia la entrada ARP del cliente y envía un ping."""
     api = obtener_conexion_mikrotik(router, timeout=3.0)
     removidos = []
     try:
@@ -1895,6 +1935,7 @@ def reiniciar_sesion_cliente(
 
 
 def _parsear_rate_bps(rate_str: str) -> tuple[int, int]:
+    """Separa el campo 'subida/bajada' de una cola simple en dos enteros en bps."""
     partes = (rate_str or "0/0").split("/")
     if len(partes) == 2:
         try:
@@ -1905,6 +1946,7 @@ def _parsear_rate_bps(rate_str: str) -> tuple[int, int]:
 
 
 def _aplicar_metricas_trafico(resultado: dict, down_bps: int, up_bps: int, bytes_total: str, limite_max: str) -> dict:
+    """Llena las métricas de subida y bajada en bps, kbps y Mbps dentro del diccionario de salida."""
     resultado["limite_max"] = limite_max or "N/A"
     resultado["bytes_total"] = bytes_total or "0/0"
     resultado["subida_bps"] = up_bps
@@ -1917,6 +1959,7 @@ def _aplicar_metricas_trafico(resultado: dict, down_bps: int, up_bps: int, bytes
 
 
 def _buscar_simple_queue(queues: list[dict], clean_ip: str | None, queue_name: str | None, pppoe_usuario: str | None) -> dict | None:
+    """Busca la cola simple de un cliente por IP, nombre de cola o usuario PPPoE."""
     if clean_ip:
         for q in queues:
             t = q.get("target", "")
@@ -1941,6 +1984,7 @@ def obtener_trafico_cola_cliente(
     router: RouterConexionDTO | None = None,
     pppoe_usuario: str | None = None,
 ) -> dict:
+    """Consulta el tráfico instantáneo de subida y bajada de un cliente en el router."""
     resultado = {
         "bajada_bps": 0,
         "subida_bps": 0,
@@ -1956,7 +2000,7 @@ def obtener_trafico_cola_cliente(
     if not router or (not target_ip and not queue_name and not pppoe_usuario):
         return resultado
 
-    clean_ip = _clean_ip(target_ip) or None
+    clean_ip = _limpiar_ip(target_ip) or None
     modo = getattr(router, "modo_control", "simple_queue") or "simple_queue"
     parent_down = getattr(router, "queue_parent_down", None) or "Download"
     parent_up = getattr(router, "queue_parent_up", None) or "Upload"
@@ -2025,7 +2069,7 @@ def obtener_trafico_cola_cliente(
                 for item in list(api.path("ip", "firewall", "address-list")):
                     lname = str(item.get("list") or "")
                     if (
-                        _clean_ip(item.get("address")) == clean_ip
+                        _limpiar_ip(item.get("address")) == clean_ip
                         and lname.startswith(prefijo_limpio)
                         and lname != lista_m
                         and not _es_disabled_ros(item.get("disabled"))
@@ -2044,6 +2088,7 @@ def obtener_trafico_lote_queues(
     targets: list[dict],
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Lee el tráfico en tiempo real de varios clientes en una sola conexión al router."""
     resultado = {
         t["cliente_id"]: {
             "bajada_bps": 0,
@@ -2092,7 +2137,7 @@ def obtener_trafico_lote_queues(
 
         for t in targets:
             cid = t["cliente_id"]
-            clean_ip = _clean_ip(t.get("ip"))
+            clean_ip = _limpiar_ip(t.get("ip"))
             pppoe_user = (t.get("pppoe_usuario") or "").strip().lower()
             plan_down = t.get("bajada_mbps") or 10
             plan_up = t.get("subida_mbps") or 3
@@ -2173,6 +2218,7 @@ def obtener_trafico_lote_queues(
 
 
 def _parsear_limite_mbps(valor: str, por_defecto: int = 5) -> int:
+    """Convierte cadenas de límite de RouterOS (ej. '10M', '512K', '1G') a Mbps enteros."""
     v = str(valor or "").strip().upper()
     if not v or v == "0":
         return por_defecto
@@ -2188,6 +2234,7 @@ def _parsear_limite_mbps(valor: str, por_defecto: int = 5) -> int:
 def escanear_clientes_en_router(
     router: RouterConexionDTO | None = None,
 ) -> dict:
+    """Escanea colas simples, PPPoE, listas de direcciones y Queue Tree para importar clientes."""
     parent_down = getattr(router, "queue_parent_down", None) or "Download"
     parent_up = getattr(router, "queue_parent_up", None) or "Upload"
 
@@ -2272,7 +2319,7 @@ def escanear_clientes_en_router(
             for campo in ("src-address", "dst-address"):
                 raw = m.get(campo)
                 if raw and _es_ipv4_host(raw):
-                    c_ip = _clean_ip(raw)
+                    c_ip = _limpiar_ip(raw)
                     if c_ip not in ips_vistas:
                         ips_vistas.add(c_ip)
                         ips_mangle.append(c_ip)
@@ -2338,6 +2385,7 @@ def _detectar_padres_y_tipos_queue_tree(
     tree_queues: list[dict],
     interfaces_conocidas: set[str],
 ) -> tuple[str, str, str | None, str | None, str, str, list[str]]:
+    """Identifica las colas padre de descarga/subida, interfaces y tipos de cola usados."""
     activos = [q for q in tree_queues if not _es_disabled_ros(q.get("disabled"))]
     nombres_cola = {str(q.get("name") or "").strip() for q in activos if q.get("name")}
     parents_referenciados = {
@@ -2566,10 +2614,7 @@ def detectar_configuracion_router(router: RouterConexionDTO | None = None) -> di
 def escanear_vecinos_en_router(
     router: RouterConexionDTO | None = None,
 ) -> list[dict]:
-    """
-    Consulta la tabla de vecinos físicos (MNDP / CDP / LLDP) en RouterOS (/ip/neighbor)
-    para descubrir otros MikroTik o antenas AP conectadas en la red.
-    """
+    """Consulta los vecinos descubiertos por el router para detectar otros routers y antenas."""
     api = obtener_conexion_mikrotik(router, timeout=4.0)
     try:
         neighbors_path = api.path("ip", "neighbor")

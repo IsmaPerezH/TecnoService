@@ -1,8 +1,10 @@
+// Lector de codigos de barras y QR usando la camara del dispositivo.
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
 import { Camera, Loader2, ScanBarcode, Upload } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
 
+// Modal que escanea códigos de barras y QR desde la cámara en vivo o desde una fotografía.
 export default function EscanerCodigoBarras({
   open,
   onClose,
@@ -21,6 +23,7 @@ export default function EscanerCodigoBarras({
   const [errorCamara, setErrorCamara] = useState('');
   const [procesandoFoto, setProcesandoFoto] = useState(false);
 
+  // Detiene la cámara y libera el lector de códigos de barras de forma segura.
   const detenerCamara = async () => {
     const inst = qrRef.current;
     if (!inst) return;
@@ -121,7 +124,8 @@ export default function EscanerCodigoBarras({
     };
   }, [open, readerId]);
 
-  const handleFotoCodigo = async (e) => {
+  // Lee un código de barras o QR a partir de una imagen seleccionada por el usuario.
+  const fotoCodigo = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
@@ -196,7 +200,7 @@ export default function EscanerCodigoBarras({
           ref={inputFileRef}
           type="file"
           accept="image/*"
-          onChange={handleFotoCodigo}
+          onChange={fotoCodigo}
           className="hidden"
         />
 

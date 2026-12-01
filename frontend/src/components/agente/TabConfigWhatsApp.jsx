@@ -1,3 +1,4 @@
+// Formulario de conexion con Evolution API, vinculacion QR y claves de Gemini.
 import React from 'react';
 import {
   RefreshCw,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ActionButton, Badge, Modal } from '../ui';
 
+// Muestra la configuración de Evolution API, claves de Gemini y el modal del código QR.
 export default function TabConfigWhatsApp({
   config,
   setConfig,

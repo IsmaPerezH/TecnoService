@@ -1,3 +1,5 @@
+"""Limitador de peticiones por IP en memoria para proteger rutas sensibles."""
+
 import asyncio
 import time
 from collections import defaultdict, deque
@@ -13,6 +15,7 @@ _VENTANA_MAX_SEGUNDOS = 3600
 
 
 def _purgar_inactivos(ahora: float) -> None:
+    """Borra registros viejos para evitar que el contador crezca sin límite en memoria."""
     limite = ahora - _VENTANA_MAX_SEGUNDOS
     for clave in [c for c, cola in _registros.items() if not cola or cola[-1] < limite]:
         del _registros[clave]
@@ -21,6 +24,7 @@ def _purgar_inactivos(ahora: float) -> None:
 
 
 async def verificar_limite_clave(clave: str, max_peticiones: int, ventana_segundos: int) -> None:
+    """Bloquea con error 429 si una clave supera el máximo de peticiones en la ventana."""
     ahora = time.monotonic()
     limite = ahora - ventana_segundos
     async with _lock:
@@ -38,6 +42,7 @@ async def verificar_limite_clave(clave: str, max_peticiones: int, ventana_segund
 
 
 def rate_limit(max_peticiones: int, ventana_segundos: int, prefijo: str = "general") -> Callable:
+    """Devuelve una dependencia de FastAPI que limita peticiones por IP para una ruta."""
     async def _dependencia(request: Request) -> None:
         clave = f"{prefijo}:{obtener_ip_cliente(request)}"
         await verificar_limite_clave(clave, max_peticiones, ventana_segundos)

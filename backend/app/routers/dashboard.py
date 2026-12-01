@@ -1,3 +1,5 @@
+"""Resumen financiero, clientes en gracia, últimos pagos y métricas de red."""
+
 from datetime import date, datetime, timedelta, timezone
 from typing import List, Optional
 from decimal import Decimal
@@ -7,7 +9,7 @@ from sqlalchemy import select, func, case, and_, or_
 from pydantic import BaseModel
 
 from app.database import get_db
-from app.core.dependencies import CurrentUser, RolIdEnum
+from app.core.dependencies import UsuarioActual, RolIdEnum
 from app.models.clientes import (
     Cliente, Pago, Plan, EstadoClienteEnum, EstadoPagoEnum, Sector, HistorialEstadoCliente, Titular,
 )
@@ -27,6 +29,8 @@ PRIORIDADES_ORDEN = ["critica", "alta", "media", "baja"]
 
 
 class ClienteAtencionPrioritaria(BaseModel):
+    """Resumen de un cliente vencido que sigue en período de gracia."""
+
     id: int
     nombre_completo: str
     telefono: Optional[str] = None
@@ -41,6 +45,8 @@ class ClienteAtencionPrioritaria(BaseModel):
 
 
 class ResumenDashboard(BaseModel):
+    """Métricas principales de ingresos, clientes y estado de red del panel."""
+
     ingresos_mes_total: float
     ingresos_mes_internet: float
     ingresos_mes_ventas: float
@@ -63,6 +69,8 @@ class ResumenDashboard(BaseModel):
 
 
 class PuntoIngreso(BaseModel):
+    """Ingresos diarios separados entre internet y tienda."""
+
     fecha: date
     internet: float
     tienda: float
@@ -70,6 +78,8 @@ class PuntoIngreso(BaseModel):
 
 
 class SectorCaidoDetalle(BaseModel):
+    """Detalle de un sector con falla abierta y tiempo caído."""
+
     sector_id: int
     sector: str
     clientes_afectados: int
@@ -78,11 +88,15 @@ class SectorCaidoDetalle(BaseModel):
 
 
 class PrioridadConteo(BaseModel):
+    """Cantidad de tickets abiertos por nivel de prioridad."""
+
     prioridad: str
     abiertos: int
 
 
 class UltimoPagoItem(BaseModel):
+    """Resumen de un pago reciente para el panel operativo."""
+
     id: int
     folio: str
     monto: float
@@ -94,6 +108,8 @@ class UltimoPagoItem(BaseModel):
 
 
 class UltimoTicketItem(BaseModel):
+    """Resumen de un ticket reciente para el panel operativo."""
+
     id: int
     asunto: str
     prioridad: str
@@ -104,6 +120,8 @@ class UltimoTicketItem(BaseModel):
 
 
 class ResumenOperativo(BaseModel):
+    """Indicadores diarios de ingresos, incidentes de red y tickets recientes."""
+
     ingresos_serie: List[PuntoIngreso]
     sectores_caidos_detalle: List[SectorCaidoDetalle]
     incidentes_abiertos: int
@@ -121,6 +139,7 @@ def construir_serie_diaria(
     ingresos_internet: dict,
     ingresos_tienda: dict,
 ) -> List[dict]:
+    """Arma la lista diaria de ingresos rellenando con cero los días sin cobros."""
     serie: List[dict] = []
     for i in range(dias - 1, -1, -1):
         dia = hoy - timedelta(days=i)
@@ -137,9 +156,10 @@ def construir_serie_diaria(
 
 @router.get("/resumen", response_model=ResumenDashboard)
 async def obtener_resumen_dashboard(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ResumenDashboard:
+    """Devuelve ingresos del día y mes, estado de clientes y disponibilidad de sectores."""
     hoy = date.today()
     inicio_mes = hoy.replace(day=1)
 
@@ -274,7 +294,7 @@ async def obtener_resumen_dashboard(
     except Exception:
         pass
 
-    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+    ver_finanzas = usuario_actual.rol_id != RolIdEnum.TECNICO
 
     return ResumenDashboard(
         ingresos_mes_total=round(float(ingresos_mes_internet_val) + float(ingresos_mes_ventas_val), 2) if ver_finanzas else 0.0,
@@ -301,9 +321,10 @@ async def obtener_resumen_dashboard(
 
 @router.get("/operativo", response_model=ResumenOperativo)
 async def obtener_resumen_operativo(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ResumenOperativo:
+    """Devuelve la serie de ingresos de 14 días, sectores caídos y actividad reciente."""
     hoy = date.today()
     desde = hoy - timedelta(days=DIAS_SERIE - 1)
 
@@ -321,7 +342,7 @@ async def obtener_resumen_operativo(
     )
     ingresos_tienda = {f: float(m) for f, m in (await db.execute(q_ventas)).all()}
 
-    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+    ver_finanzas = usuario_actual.rol_id != RolIdEnum.TECNICO
     serie = (
         construir_serie_diaria(hoy, DIAS_SERIE, ingresos_internet, ingresos_tienda)
         if ver_finanzas
@@ -446,11 +467,11 @@ async def obtener_resumen_operativo(
 
 @router.get("/analitica")
 async def obtener_analitica_negocio(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
-    """Indicadores ejecutivos de negocio: MRR, ARPU por torre/tecnología, ingreso diferido, margen POS, Payback y Churn."""
-    ver_finanzas = current_user.rol_id != RolIdEnum.TECNICO
+    """Calcula indicadores de negocio: ingresos mensuales, margen en tienda, instalaciones y bajas."""
+    ver_finanzas = usuario_actual.rol_id != RolIdEnum.TECNICO
     hoy = date.today()
     inicio_mes = hoy.replace(day=1)
     if hoy.month == 12:

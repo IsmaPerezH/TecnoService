@@ -1,3 +1,5 @@
+"""Tablas de roles, usuarios del panel y bitácora de auditoría."""
+
 import enum
 from datetime import datetime
 from typing import Optional, List, TYPE_CHECKING
@@ -14,6 +16,8 @@ if TYPE_CHECKING:
 
 
 class Rol(Base):
+    """Perfil de permisos asignable a los usuarios del sistema."""
+
     __tablename__ = "roles"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -29,6 +33,8 @@ class Rol(Base):
 
 
 class Usuario(Base):
+    """Cuenta de operador, técnico o administrador que accede al panel."""
+
     __tablename__ = "usuarios"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -63,6 +69,8 @@ class Usuario(Base):
 
 
 class LogAuditoria(Base):
+    """Registro de acciones importantes realizadas por los usuarios en cada módulo."""
+
     __tablename__ = "logs_auditoria"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

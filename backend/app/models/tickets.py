@@ -1,3 +1,5 @@
+"""Tablas de tickets de soporte técnico y sus comentarios de seguimiento."""
+
 import enum
 from datetime import datetime
 from typing import Optional, List, TYPE_CHECKING
@@ -11,6 +13,8 @@ if TYPE_CHECKING:
 
 
 class TipoTicketEnum(str, enum.Enum):
+    """Motivo principal del reporte levantado por el cliente."""
+
     sin_internet = "sin_internet"
     lentitud = "lentitud"
     instalacion = "instalacion"
@@ -20,6 +24,8 @@ class TipoTicketEnum(str, enum.Enum):
 
 
 class EstadoTicketEnum(str, enum.Enum):
+    """Etapas de atención de un ticket de soporte."""
+
     abierto = "abierto"
     en_proceso = "en_proceso"
     esperando_cliente = "esperando_cliente"
@@ -28,6 +34,8 @@ class EstadoTicketEnum(str, enum.Enum):
 
 
 class PrioridadEnum(str, enum.Enum):
+    """Nivel de urgencia asignado a un ticket."""
+
     baja = "baja"
     media = "media"
     alta = "alta"
@@ -35,6 +43,8 @@ class PrioridadEnum(str, enum.Enum):
 
 
 class Ticket(Base):
+    """Reporte de falla o solicitud de soporte técnico asociada a un cliente."""
+
     __tablename__ = "tickets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -66,6 +76,8 @@ class Ticket(Base):
 
 
 class ComentarioTicket(Base):
+    """Nota o respuesta registrada dentro del seguimiento de un ticket."""
+
     __tablename__ = "comentarios_ticket"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)

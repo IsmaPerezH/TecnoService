@@ -1,3 +1,5 @@
+// Extracción y validación de coordenadas GPS desde texto o ubicación del navegador.
+// Separa un texto "latitud, longitud" en sus dos valores.
 export const extraerParCoordenadas = (texto) => {
   if (!texto || !String(texto).includes(',')) return null;
   const partes = String(texto)
@@ -9,6 +11,7 @@ export const extraerParCoordenadas = (texto) => {
   return null;
 };
 
+// Pide la ubicación GPS actual al navegador y actualiza los campos del formulario.
 export const obtenerUbicacionNavegador = ({ setObteniendoGps, setGpsMensaje, onCoordenadas }) => {
   const notificar = (msg) => {
     setGpsMensaje(msg);
@@ -37,6 +40,7 @@ export const obtenerUbicacionNavegador = ({ setObteniendoGps, setGpsMensaje, onC
   );
 };
 
+// Detecta si se pegó un par de coordenadas completo en un solo campo y llena ambos.
 export const manejarCambioCoordenada = (campo, valor, setEstado, setGpsMensaje) => {
   const par = extraerParCoordenadas(valor);
   if (par) {
@@ -48,6 +52,7 @@ export const manejarCambioCoordenada = (campo, valor, setEstado, setGpsMensaje) 
   setEstado((prev) => ({ ...prev, [campo]: valor }));
 };
 
+// Lee coordenadas desde el portapapeles o pide pegarlas manualmente si no hay permiso.
 export const pegarCoordenadasDesdePortapapeles = async (setEstado, setGpsMensaje) => {
   const notificar = (msg) => {
     setGpsMensaje(msg);

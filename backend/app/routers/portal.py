@@ -1,3 +1,5 @@
+"""Endpoints públicos para el portal de clientes y la pantalla de aviso de corte."""
+
 import asyncio
 import ipaddress
 from datetime import date
@@ -10,7 +12,7 @@ from sqlalchemy.dialects.postgresql import INET
 
 from app.database import get_db
 from app.config import settings
-from app.core.dependencies import OptionalUser
+from app.core.dependencies import UsuarioOpcional
 from app.core.ratelimit import rate_limit, verificar_limite_clave
 from app.core.client_ip import obtener_ip_cliente
 from app.core.security import (
@@ -18,8 +20,8 @@ from app.core.security import (
     crear_token_portal,
     verificar_token_portal,
     es_hash_bcrypt,
-    hash_portal_password,
-    verify_portal_password,
+    cifrar_clave_portal,
+    verificar_clave_portal,
 )
 from app.models.clientes import Cliente, Pago, Plan, Sector, EstadoClienteEnum, Titular
 from app.models.tickets import Ticket, EstadoTicketEnum, PrioridadEnum
@@ -41,10 +43,12 @@ PortalToken = Annotated[Optional[str], Header(alias="X-Portal-Token")]
 
 
 def _normalizar_telefono(valor: str) -> str:
+    """Deja únicamente los dígitos de un número telefónico."""
     return "".join(ch for ch in (valor or "") if ch.isdigit())
 
 
 def _enmascarar_nombre(nombre: Optional[str]) -> str:
+    """Oculta parcialmente apellidos del cliente cuando no se identificó por IP."""
     if not nombre:
         return "Suscriptor"
     partes = nombre.strip().split()
@@ -55,6 +59,7 @@ def _enmascarar_nombre(nombre: Optional[str]) -> str:
 
 
 def _enmascarar_telefono(tel: Optional[str]) -> str:
+    """Muestra solo los últimos 4 dígitos de un teléfono para proteger privacidad."""
     if not tel or len(tel) < 4:
         return "******"
     return "*" * (len(tel) - 4) + tel[-4:]
@@ -65,6 +70,7 @@ def _validar_titularidad_portal(
     portal_token: Optional[str],
     optional_user: Optional[Usuario],
 ) -> None:
+    """Verifica que quien consulta sea personal del sistema o el titular del portal."""
     if optional_user is not None and getattr(optional_user, "rol_id", None) is not None:
         return
 
@@ -78,6 +84,7 @@ def _validar_titularidad_portal(
 
 
 def _mapear_pagos_portal(pagos: list[Pago]) -> List[PortalPagoItem]:
+    """Convierte pagos del cliente al formato del portal con enlace firmado al recibo."""
     return [
         PortalPagoItem(
             id=p.id,
@@ -94,6 +101,7 @@ def _mapear_pagos_portal(pagos: list[Pago]) -> List[PortalPagoItem]:
 
 
 async def _construir_resumen_cliente(cliente: Cliente, db: AsyncSession) -> PortalClienteResumen:
+    """Arma el resumen de cuenta del cliente con plan, adeudo, pagos y tickets."""
     hoy = date.today()
     plan = await db.get(Plan, cliente.plan_id) if cliente.plan_id else None
     sector = await db.get(Sector, cliente.sector_id) if cliente.sector_id else None
@@ -163,6 +171,7 @@ async def consultar_suscriptor(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(20, 60, "portal_consulta")),
 ) -> PortalClienteResumen:
+    """Inicia sesión en el portal de clientes con teléfono o ID y contraseña."""
     raw_id = payload.identificador.strip()
     digits = "".join(ch for ch in raw_id if ch.isdigit())
     if not digits:
@@ -198,7 +207,7 @@ async def consultar_suscriptor(
         cliente = res.scalars().first()
 
     password_valida = await asyncio.to_thread(
-        verify_portal_password,
+        verificar_clave_portal,
         payload.password,
         cliente.portal_password if cliente else None,
     )
@@ -209,7 +218,7 @@ async def consultar_suscriptor(
         )
 
     if not es_hash_bcrypt(cliente.portal_password):
-        cliente.portal_password = await asyncio.to_thread(hash_portal_password, payload.password)
+        cliente.portal_password = await asyncio.to_thread(cifrar_clave_portal, payload.password)
         await db.commit()
 
     resumen = await _construir_resumen_cliente(cliente, db)
@@ -220,11 +229,12 @@ async def consultar_suscriptor(
 @router.post("/cambiar-password")
 async def cambiar_password_portal(
     payload: PortalCambiarPasswordRequest,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     portal_token: PortalToken = None,
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(10, 60, "portal_password")),
 ):
+    """Permite al cliente o al personal cambiar la contraseña de acceso al portal."""
     cliente = await db.get(Cliente, payload.cliente_id)
     if not cliente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Suscriptor no encontrado.")
@@ -239,7 +249,7 @@ async def cambiar_password_portal(
                 detail="La contraseña inicial debe ser asignada por un administrador.",
             )
         actual_ok = await asyncio.to_thread(
-            verify_portal_password,
+            verificar_clave_portal,
             payload.password_actual,
             cliente.portal_password,
         )
@@ -249,7 +259,7 @@ async def cambiar_password_portal(
                 detail="La contraseña actual es incorrecta.",
             )
 
-    cliente.portal_password = await asyncio.to_thread(hash_portal_password, payload.nueva_password)
+    cliente.portal_password = await asyncio.to_thread(cifrar_clave_portal, payload.nueva_password)
     await db.commit()
     return {"ok": True, "mensaje": "Contraseña de acceso actualizada correctamente."}
 
@@ -257,11 +267,12 @@ async def cambiar_password_portal(
 @router.get("/cliente/{cliente_id}/resumen", response_model=PortalClienteResumen)
 async def obtener_resumen_cliente(
     cliente_id: int,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     portal_token: PortalToken = None,
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(30, 60, "portal_resumen")),
 ) -> PortalClienteResumen:
+    """Devuelve el estado de cuenta actualizado de un cliente autenticado en el portal."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Cliente con ID {cliente_id} no encontrado.")
@@ -272,11 +283,12 @@ async def obtener_resumen_cliente(
 @router.post("/tickets", response_model=PortalTicketItem, status_code=status.HTTP_201_CREATED)
 async def crear_ticket_portal(
     payload: PortalTicketCreate,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     portal_token: PortalToken = None,
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(10, 60, "portal_ticket")),
 ) -> PortalTicketItem:
+    """Registra un reporte de soporte enviado por el cliente desde su portal."""
     cliente = await db.get(Cliente, payload.cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado.")
@@ -325,11 +337,12 @@ async def crear_ticket_portal(
 @router.get("/mis-recibos/{cliente_id}", response_model=List[PortalPagoItem])
 async def obtener_recibos_cliente_portal(
     cliente_id: int,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     portal_token: PortalToken = None,
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(30, 60, "portal_recibos")),
 ) -> List[PortalPagoItem]:
+    """Devuelve los últimos 12 recibos de pago del cliente para su portal."""
     cliente = await db.get(Cliente, cliente_id)
     if not cliente:
         raise HTTPException(status_code=404, detail="Suscriptor no encontrado.")
@@ -345,12 +358,13 @@ async def obtener_recibos_cliente_portal(
 @router.get("/aviso-corte/identificar", response_model=PortalAvisoCorteResumen)
 async def identificar_cliente_aviso_corte(
     request: Request,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     ip_manual: Optional[str] = Query(None),
     identificador: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(60, 60, "portal_aviso")),
 ) -> PortalAvisoCorteResumen:
+    """Identifica al cliente por su IP o teléfono para mostrarle su aviso de corte y datos de pago."""
     es_personal = optional_user is not None and getattr(optional_user, "rol_id", None) is not None
     ip_candidata = (ip_manual if settings.is_development and es_personal and ip_manual else None) or obtener_ip_cliente(request)
     cliente: Optional[Cliente] = None

@@ -1,8 +1,11 @@
+"""Carga y centraliza la configuración del sistema desde las variables de entorno."""
+
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Parámetros de conexión, seguridad, MikroTik, WhatsApp y portal."""
     PROJECT_NAME: str = "TSEE - Sistema de Gestion Integral"
     API_VERSION: str = "v1"
     ENVIRONMENT: str = "development"
@@ -50,19 +53,23 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins(self) -> list[str]:
+        """Devuelve la lista de direcciones web autorizadas para consumir la API."""
         return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
 
     @property
     def is_development(self) -> bool:
+        """Indica si el sistema está corriendo en modo de desarrollo."""
         return self.ENVIRONMENT == "development"
 
     @property
     def api_prefix(self) -> str:
+        """Arma el prefijo base de las rutas de la API según la versión."""
         return f"/api/{self.API_VERSION}"
 
 
 @lru_cache()
 def get_settings() -> Settings:
+    """Devuelve una única instancia en memoria de la configuración."""
     return Settings()
 
 

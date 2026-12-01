@@ -1,3 +1,5 @@
+"""Tablas de productos, movimientos de bodega, vales de salida, stock móvil y ventas."""
+
 import enum
 from datetime import datetime, date
 from decimal import Decimal
@@ -17,6 +19,8 @@ if TYPE_CHECKING:
 
 
 class CategoriaProdEnum(str, enum.Enum):
+    """Categorías disponibles para clasificar los productos del inventario."""
+
     antena = "antena"
     router = "router"
     switch = "switch"
@@ -30,6 +34,8 @@ class CategoriaProdEnum(str, enum.Enum):
 
 
 class UnidadMedEnum(str, enum.Enum):
+    """Unidad en la que se cuenta o descuenta un producto."""
+
     pieza = "pieza"
     metro = "metro"
     rollo = "rollo"
@@ -37,6 +43,8 @@ class UnidadMedEnum(str, enum.Enum):
 
 
 class TipoMovEnum(str, enum.Enum):
+    """Tipos de movimiento que aumentan o descuentan existencias."""
+
     entrada = "entrada"
     salida_venta = "salida_venta"
     salida_instalacion = "salida_instalacion"
@@ -46,17 +54,23 @@ class TipoMovEnum(str, enum.Enum):
 
 
 class EstadoVentaEnum(str, enum.Enum):
+    """Indica si una venta sigue activa o fue cancelada."""
+
     activa = "activa"
     cancelada = "cancelada"
 
 
 class EstadoValeEnum(str, enum.Enum):
+    """Estados posibles de un vale de salida de material a campo."""
+
     pendiente = "pendiente"
     liquidado = "liquidado"
     cancelado = "cancelado"
 
 
 class Producto(Base):
+    """Artículo o equipo del catálogo de inventario y mostrador."""
+
     __tablename__ = "productos"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -88,6 +102,8 @@ class Producto(Base):
 
 
 class PrecioProducto(Base):
+    """Precio asignado a un producto para cada lista de precios."""
+
     __tablename__ = "precios_producto"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -100,6 +116,8 @@ class PrecioProducto(Base):
 
 
 class Venta(Base):
+    """Venta de productos realizada en mostrador o asignada a un cliente."""
+
     __tablename__ = "ventas"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -129,6 +147,8 @@ class Venta(Base):
 
 
 class DetalleVenta(Base):
+    """Renglón con cada producto, cantidad y precio incluido en una venta."""
+
     __tablename__ = "detalle_venta"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -148,6 +168,8 @@ class DetalleVenta(Base):
 
 
 class MovimientoInventario(Base):
+    """Registro de cada entrada, salida o ajuste de inventario en bodega o camioneta."""
+
     __tablename__ = "movimientos_inventario"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -182,6 +204,8 @@ class MovimientoInventario(Base):
 
 
 class ValeSalidaCampo(Base):
+    """Vale de entrega temporal de materiales a un técnico para trabajos en campo."""
+
     __tablename__ = "vales_salida_campo"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -204,6 +228,8 @@ class ValeSalidaCampo(Base):
 
 
 class DetalleValeSalida(Base):
+    """Detalle de cantidades entregadas, usadas y devueltas de cada producto en un vale."""
+
     __tablename__ = "detalle_vales_salida"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

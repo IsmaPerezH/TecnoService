@@ -1,3 +1,4 @@
+// Escaner MNDP/LLDP para detectar routers y antenas vecinas en la red.
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   Radar,
@@ -11,6 +12,7 @@ import {
 import { Modal, AlertBanner, EmptyState, SkeletonTable } from '../ui';
 import api from '../../services/api';
 
+// Modal que consulta los equipos vecinos de un MikroTik y permite registrarlos como AP o router.
 export default function ModalEscanerVecinos({
   open,
   onClose,
@@ -51,6 +53,7 @@ export default function ModalEscanerVecinos({
     };
   }, [open, routerInicialId, routersReales]);
 
+  // Solicita al backend la lista de equipos vecinos detectados por el router elegido.
   const ejecutarEscaneo = useCallback(async (idObjetivo) => {
     const id = idObjetivo || routerId;
     if (!id) return;
@@ -81,6 +84,7 @@ export default function ModalEscanerVecinos({
     };
   }, [open, routerId, ejecutarEscaneo]);
 
+  // Da de alta un equipo vecino detectado como antena o punto de acceso del router actual.
   const registrarComoSector = async (vecino, idx) => {
     const clave = `sec-${idx}`;
     setRegistrandoClave(clave);
@@ -106,6 +110,7 @@ export default function ModalEscanerVecinos({
     }
   };
 
+  // Registra un equipo vecino MikroTik como router con sus credenciales de acceso API.
   const registrarComoRouter = async (vecino, idx) => {
     if (!vecino.ip) {
       setError('El equipo detectado no reportó dirección IPv4. Asígnale una IP en WinBox primero.');

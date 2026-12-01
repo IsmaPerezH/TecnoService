@@ -1,3 +1,5 @@
+"""Catálogo de productos, movimientos de bodega, vales de salida y stock de técnicos."""
+
 import base64
 import json
 from datetime import datetime, timezone
@@ -20,7 +22,7 @@ from app.schemas.inventario import (
     StockTecnicoItemRead, TraspasoTecnicoRequest, DevolucionTecnicoRequest,
     AnalizarFotoProductoRequest, AnalizarFotoProductoResponse,
 )
-from app.core.dependencies import CurrentUser, CurrentAdmin, RolIdEnum
+from app.core.dependencies import UsuarioActual, AdminActual, RolIdEnum
 from app.core.ratelimit import rate_limit
 from app.services.agente_service import _invocar_gemini
 from app.services.inventario_service import registrar_movimiento_almacen
@@ -37,16 +39,19 @@ _VALE_LOAD_OPTIONS = (
 
 
 def _enum_str(val, default: str = "") -> str:
+    """Devuelve el valor en texto de un enum o un valor por defecto si viene vacío."""
     if val is None:
         return default
     return val.value if hasattr(val, "value") else str(val)
 
 
 def _nombre_usuario_completo(u: Optional[Usuario], fallback: str) -> str:
+    """Devuelve el nombre completo de un usuario o el texto alternativo indicado."""
     return f"{u.nombre} {u.apellido}".strip() if u else fallback
 
 
 def _serializar_producto(p: Producto) -> ProductoRead:
+    """Convierte un producto a su respuesta y marca si tiene existencias bajas."""
     p_read = ProductoRead.model_validate(p)
     umbral = p.stock_minimo if p.stock_minimo and p.stock_minimo > 0 else 3
     p_read.bajo_stock = bool(p.stock_actual <= umbral)
@@ -54,6 +59,7 @@ def _serializar_producto(p: Producto) -> ProductoRead:
 
 
 def _mapear_vale_read(v: ValeSalidaCampo) -> ValeSalidaRead:
+    """Arma la respuesta completa de un vale de salida con sus productos y responsables."""
     detalles_dto = [
         DetalleValeRead(
             id=d.id,
@@ -87,9 +93,10 @@ def _mapear_vale_read(v: ValeSalidaCampo) -> ValeSalidaRead:
 
 @router.get("/tecnicos")
 async def listar_tecnicos(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Lista los usuarios activos disponibles para asignar material de campo."""
     res = await db.execute(select(Usuario).where(Usuario.activo == True).order_by(Usuario.nombre, Usuario.apellido))
     return [
         {
@@ -105,7 +112,7 @@ async def listar_tecnicos(
 
 @router.get("/productos", response_model=List[ProductoRead])
 async def listar_productos(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     categoria: Optional[CategoriaProdEnum] = Query(None),
     solo_bajos: bool = Query(False),
@@ -113,7 +120,8 @@ async def listar_productos(
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[ProductoRead]:
-    query = (
+    """Lista productos activos filtrando por categoría, stock bajo o búsqueda de texto."""
+    consulta = (
         select(Producto)
         .options(selectinload(Producto.precios))
         .where(Producto.activo == True)
@@ -121,12 +129,12 @@ async def listar_productos(
     )
 
     if categoria:
-        query = query.where(Producto.categoria == categoria)
+        consulta = consulta.where(Producto.categoria == categoria)
     if solo_bajos:
-        query = query.where(Producto.stock_actual <= Producto.stock_minimo)
+        consulta = consulta.where(Producto.stock_actual <= Producto.stock_minimo)
     if buscar:
         termino = f"%{buscar}%"
-        query = query.where(
+        consulta = consulta.where(
             or_(
                 Producto.nombre.ilike(termino),
                 Producto.codigo_barras.ilike(termino),
@@ -135,16 +143,17 @@ async def listar_productos(
             )
         )
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     return [_serializar_producto(p) for p in res.scalars().all()]
 
 
 @router.post("/analizar-foto", response_model=AnalizarFotoProductoResponse)
 async def analizar_foto_producto(
     data: AnalizarFotoProductoRequest,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     _rl: None = Depends(rate_limit(15, 60, "analizar_foto_prod")),
 ) -> AnalizarFotoProductoResponse:
+    """Analiza una foto de producto con Gemini para sugerir sus datos de catálogo."""
     if not obtener_gemini_api_keys():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -232,9 +241,10 @@ async def analizar_foto_producto(
 @router.post("/productos", response_model=ProductoRead, status_code=status.HTTP_201_CREATED)
 async def crear_producto(
     data: ProductoCreate,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> ProductoRead:
+    """Crea un producto nuevo con sus precios y registra su entrada inicial si aplica."""
     prod_data = data.model_dump()
     stock_ini = prod_data.pop("stock_inicial", 0)
     precios_data = prod_data.pop("precios", [])
@@ -260,7 +270,7 @@ async def crear_producto(
             tipo=TipoMovEnum.entrada,
             cantidad=stock_ini,
             motivo="Inventario inicial de apertura de catalogo",
-            usuario=current_user,
+            usuario=usuario_actual,
         )
 
     await db.commit()
@@ -271,9 +281,10 @@ async def crear_producto(
 @router.get("/productos/{producto_id}", response_model=ProductoRead)
 async def obtener_producto(
     producto_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ProductoRead:
+    """Obtiene el detalle y precios de un producto por su ID."""
     res = await db.execute(select(Producto).options(selectinload(Producto.precios)).where(Producto.id == producto_id))
     producto = res.scalar_one_or_none()
     if not producto:
@@ -285,9 +296,10 @@ async def obtener_producto(
 async def actualizar_producto(
     producto_id: int,
     data: ProductoUpdate,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> ProductoRead:
+    """Actualiza los datos y precios configurados de un producto."""
     res = await db.execute(select(Producto).options(selectinload(Producto.precios)).where(Producto.id == producto_id))
     producto = res.scalar_one_or_none()
     if not producto:
@@ -317,9 +329,10 @@ async def actualizar_producto(
 @router.delete("/productos/{producto_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def eliminar_producto(
     producto_id: int,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Elimina un producto o lo desactiva si ya tiene movimientos o ventas asociadas."""
     producto = await db.get(Producto, producto_id)
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado.")
@@ -339,48 +352,50 @@ async def eliminar_producto(
 @router.post("/movimientos", response_model=MovimientoRead, status_code=status.HTTP_201_CREATED)
 async def crear_movimiento(
     data: MovimientoCreate,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> MovimientoRead:
+    """Registra una entrada, salida o ajuste manual de inventario en bodega."""
     mov = await registrar_movimiento_almacen(
         db=db,
         producto_id=data.producto_id,
         tipo=data.tipo,
         cantidad=data.cantidad,
         motivo=data.motivo,
-        usuario=current_user,
+        usuario=usuario_actual,
     )
     m_read = MovimientoRead.model_validate(mov)
-    m_read.nombre_usuario = current_user.nombre_usuario
+    m_read.nombre_usuario = usuario_actual.nombre_usuario
     return m_read
 
 
 @router.get("/kardex/{producto_id}", response_model=List[MovimientoRead])
 async def consultar_kardex(
     producto_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     ubicacion: Optional[str] = Query(None, pattern=r"^(bodega|camioneta|vale_campo)$"),
     tecnico_id: Optional[int] = Query(None),
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[MovimientoRead]:
+    """Devuelve el historial de movimientos de un producto en bodega, camioneta o vales."""
     producto = await db.get(Producto, producto_id)
     if not producto:
         raise HTTPException(status_code=404, detail="Producto no encontrado.")
 
-    query = (
+    consulta = (
         select(MovimientoInventario)
         .options(selectinload(MovimientoInventario.usuario))
         .where(MovimientoInventario.producto_id == producto_id)
         .order_by(MovimientoInventario.id.desc())
     )
     if ubicacion:
-        query = query.where(MovimientoInventario.ubicacion == ubicacion)
+        consulta = consulta.where(MovimientoInventario.ubicacion == ubicacion)
     if tecnico_id is not None:
-        query = query.where(MovimientoInventario.tecnico_id == tecnico_id)
+        consulta = consulta.where(MovimientoInventario.tecnico_id == tecnico_id)
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     salida: List[MovimientoRead] = []
     for m in res.scalars().all():
         dto = MovimientoRead.model_validate(m)
@@ -392,7 +407,7 @@ async def consultar_kardex(
 
 @router.get("/reconciliacion")
 async def reconciliar_kardex_inventario(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
     """Audita que el saldo acumulado del Kardex coincida con stock_actual (bodega) y stock_tecnicos (camionetas)."""
@@ -491,9 +506,10 @@ async def reconciliar_kardex_inventario(
 @router.post("/vales", response_model=ValeSalidaRead, status_code=status.HTTP_201_CREATED)
 async def crear_vale_salida(
     data: ValeSalidaCreate,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> ValeSalidaRead:
+    """Crea un vale de salida a campo para un técnico y descuenta el material de bodega."""
     if not data.detalles:
         raise HTTPException(status_code=400, detail="El vale debe incluir al menos un producto.")
 
@@ -516,7 +532,7 @@ async def crear_vale_salida(
     vale = ValeSalidaCampo(
         folio=folio,
         tecnico_id=data.tecnico_id,
-        registrado_por_usuario_id=current_user.id,
+        registrado_por_usuario_id=usuario_actual.id,
         estado="pendiente",
         motivo=data.motivo,
         fecha_salida=now,
@@ -531,7 +547,7 @@ async def crear_vale_salida(
             tipo=TipoMovEnum.ajuste_salida,
             cantidad=item.cantidad,
             motivo=f"Salida a campo en resguardo de técnico. Folio: {folio}",
-            usuario=current_user,
+            usuario=usuario_actual,
             vale_id=vale.id,
         )
 
@@ -551,37 +567,39 @@ async def crear_vale_salida(
 
 @router.get("/vales", response_model=List[ValeSalidaRead])
 async def listar_vales_salida(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     estado: Optional[EstadoValeEnum] = Query(None),
     tecnico_id: Optional[int] = Query(None),
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[ValeSalidaRead]:
-    query = select(ValeSalidaCampo).options(*_VALE_LOAD_OPTIONS).order_by(ValeSalidaCampo.id.desc())
+    """Lista los vales de salida a campo; los técnicos solo ven los propios."""
+    consulta = select(ValeSalidaCampo).options(*_VALE_LOAD_OPTIONS).order_by(ValeSalidaCampo.id.desc())
 
     if estado:
-        query = query.where(ValeSalidaCampo.estado == estado)
-    if current_user.rol_id == RolIdEnum.TECNICO:
-        query = query.where(ValeSalidaCampo.tecnico_id == current_user.id)
+        consulta = consulta.where(ValeSalidaCampo.estado == estado)
+    if usuario_actual.rol_id == RolIdEnum.TECNICO:
+        consulta = consulta.where(ValeSalidaCampo.tecnico_id == usuario_actual.id)
     elif tecnico_id:
-        query = query.where(ValeSalidaCampo.tecnico_id == tecnico_id)
+        consulta = consulta.where(ValeSalidaCampo.tecnico_id == tecnico_id)
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     return [_mapear_vale_read(v) for v in res.scalars().all()]
 
 
 @router.get("/vales/{vale_id}", response_model=ValeSalidaRead)
 async def obtener_vale_salida(
     vale_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ) -> ValeSalidaRead:
+    """Obtiene el detalle de un vale de salida por su ID."""
     res = await db.execute(select(ValeSalidaCampo).options(*_VALE_LOAD_OPTIONS).where(ValeSalidaCampo.id == vale_id))
     vale = res.scalar_one_or_none()
     if not vale:
         raise HTTPException(status_code=404, detail="Vale de salida no encontrado.")
-    if current_user.rol_id == RolIdEnum.TECNICO and vale.tecnico_id != current_user.id:
+    if usuario_actual.rol_id == RolIdEnum.TECNICO and vale.tecnico_id != usuario_actual.id:
         raise HTTPException(status_code=403, detail="Solo puedes consultar tus propios vales de resguardo.")
     return _mapear_vale_read(vale)
 
@@ -590,9 +608,10 @@ async def obtener_vale_salida(
 async def liquidar_vale_salida(
     vale_id: int,
     data: ValeLiquidarRequest,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> ValeSalidaRead:
+    """Cierra un vale registrando lo utilizado y regresando a bodega el material sobrante."""
     res = await db.execute(
         select(ValeSalidaCampo)
         .options(*_VALE_LOAD_OPTIONS)
@@ -634,7 +653,7 @@ async def liquidar_vale_salida(
                 tipo=TipoMovEnum.devolucion,
                 cantidad=item.cantidad_devuelta,
                 motivo=f"Devolución de material de campo sobrante. Vale Folio: {vale.folio}",
-                usuario=current_user,
+                usuario=usuario_actual,
                 vale_id=vale.id,
             )
 
@@ -652,14 +671,15 @@ async def liquidar_vale_salida(
 @router.get("/vales/{vale_id}/imprimir", response_class=HTMLResponse)
 async def imprimir_vale_salida(
     vale_id: int,
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
 ):
+    """Genera la vista imprimible en HTML de un vale de salida."""
     res = await db.execute(select(ValeSalidaCampo).options(*_VALE_LOAD_OPTIONS).where(ValeSalidaCampo.id == vale_id))
     vale = res.scalar_one_or_none()
     if not vale:
         raise HTTPException(status_code=404, detail="Vale no encontrado.")
-    if current_user.rol_id == RolIdEnum.TECNICO and vale.tecnico_id != current_user.id:
+    if usuario_actual.rol_id == RolIdEnum.TECNICO and vale.tecnico_id != usuario_actual.id:
         raise HTTPException(status_code=403, detail="Solo puedes imprimir tus propios vales de resguardo.")
 
     datos = {
@@ -685,6 +705,7 @@ async def imprimir_vale_salida(
 
 
 def _mapear_stock_tecnico_read(st: StockTecnico) -> StockTecnicoItemRead:
+    """Convierte un registro de stock en camioneta a su formato de respuesta con valor estimado."""
     prod = st.producto
     precio_costo = Decimal(prod.precio_costo) if prod and prod.precio_costo is not None else Decimal("0")
     cant = Decimal(st.cantidad)
@@ -705,6 +726,7 @@ def _mapear_stock_tecnico_read(st: StockTecnico) -> StockTecnicoItemRead:
 
 
 def _agrupar_cantidades_por_producto(detalles) -> list[tuple[int, Decimal]]:
+    """Suma cantidades repetidas por producto y las ordena por ID para evitar bloqueos."""
     acumulado: dict[int, Decimal] = {}
     for item in detalles:
         acumulado[item.producto_id] = acumulado.get(item.producto_id, Decimal("0")) + Decimal(item.cantidad)
@@ -714,36 +736,39 @@ def _agrupar_cantidades_por_producto(detalles) -> list[tuple[int, Decimal]]:
 async def _obtener_stock_tecnico_actual(
     db: AsyncSession, tecnico_id: int | None = None, incluir_ceros: bool = False
 ) -> List[StockTecnicoItemRead]:
-    query = (
+    """Consulta las existencias actuales en camionetas de técnicos."""
+    consulta = (
         select(StockTecnico)
         .options(selectinload(StockTecnico.tecnico), selectinload(StockTecnico.producto))
         .order_by(StockTecnico.tecnico_id, StockTecnico.producto_id)
     )
     if tecnico_id is not None:
-        query = query.where(StockTecnico.tecnico_id == tecnico_id)
+        consulta = consulta.where(StockTecnico.tecnico_id == tecnico_id)
     if not incluir_ceros:
-        query = query.where(StockTecnico.cantidad > 0)
-    res = await db.execute(query)
+        consulta = consulta.where(StockTecnico.cantidad > 0)
+    res = await db.execute(consulta)
     return [_mapear_stock_tecnico_read(st) for st in res.scalars().all()]
 
 
 @router.get("/stock-tecnicos", response_model=List[StockTecnicoItemRead])
 async def listar_stock_tecnicos(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     tecnico_id: Optional[int] = Query(None),
     incluir_ceros: bool = Query(False),
 ) -> List[StockTecnicoItemRead]:
-    filtro_tec = current_user.id if current_user.rol_id == RolIdEnum.TECNICO else tecnico_id
+    """Lista el material asignado a camionetas; cada técnico solo ve su propio stock."""
+    filtro_tec = usuario_actual.id if usuario_actual.rol_id == RolIdEnum.TECNICO else tecnico_id
     return await _obtener_stock_tecnico_actual(db, tecnico_id=filtro_tec, incluir_ceros=incluir_ceros)
 
 
 @router.post("/stock-tecnicos/traspasar", response_model=List[StockTecnicoItemRead], status_code=status.HTTP_201_CREATED)
 async def traspasar_stock_a_tecnico(
     data: TraspasoTecnicoRequest,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> List[StockTecnicoItemRead]:
+    """Transfiere material desde bodega hacia la camioneta de un técnico."""
     tecnico = await db.get(Usuario, data.tecnico_id)
     if not tecnico or not tecnico.activo:
         raise HTTPException(status_code=404, detail="Técnico no encontrado o inactivo.")
@@ -760,7 +785,7 @@ async def traspasar_stock_a_tecnico(
             tipo=TipoMovEnum.ajuste_salida,
             cantidad=cant,
             motivo=f"Traspaso a camioneta de {nombre_tec}{sufijo_motivo}",
-            usuario=current_user,
+            usuario=usuario_actual,
         )
         res_st = await db.execute(
             select(StockTecnico)
@@ -785,13 +810,13 @@ async def traspasar_stock_a_tecnico(
             stock_despues=nuevo_saldo,
             costo_unitario=mov.costo_unitario,
             motivo=f"Ingreso a camioneta de {nombre_tec} desde bodega{sufijo_motivo}",
-            usuario_id=current_user.id,
+            usuario_id=usuario_actual.id,
         ))
         await db.flush()
         resumen_log.append({"producto_id": prod_id, "cantidad": float(cant), "movimiento_id": mov.id})
 
     db.add(LogAuditoria(
-        usuario_id=current_user.id,
+        usuario_id=usuario_actual.id,
         accion="TRASPASO_STOCK_TECNICO",
         modulo="INVENTARIO",
         referencia_tabla="stock_tecnicos",
@@ -810,9 +835,10 @@ async def traspasar_stock_a_tecnico(
 @router.post("/stock-tecnicos/devolver", response_model=List[StockTecnicoItemRead])
 async def devolver_stock_de_tecnico(
     data: DevolucionTecnicoRequest,
-    current_user: CurrentAdmin,
+    usuario_actual: AdminActual,
     db: AsyncSession = Depends(get_db),
 ) -> List[StockTecnicoItemRead]:
+    """Regresa material desde la camioneta de un técnico hacia la bodega principal."""
     tecnico = await db.get(Usuario, data.tecnico_id)
     if not tecnico:
         raise HTTPException(status_code=404, detail="Técnico no encontrado.")
@@ -853,7 +879,7 @@ async def devolver_stock_de_tecnico(
             stock_despues=nuevo_saldo_cam,
             costo_unitario=Decimal(str(prod.precio_costo or 0)),
             motivo=f"Devolución a bodega desde camioneta de {nombre_tec}{sufijo_motivo}",
-            usuario_id=current_user.id,
+            usuario_id=usuario_actual.id,
         ))
         mov = await registrar_movimiento_almacen(
             db=db,
@@ -861,12 +887,12 @@ async def devolver_stock_de_tecnico(
             tipo=TipoMovEnum.devolucion,
             cantidad=cant,
             motivo=f"Devolución desde camioneta de {nombre_tec}{sufijo_motivo}",
-            usuario=current_user,
+            usuario=usuario_actual,
         )
         resumen_log.append({"producto_id": prod_id, "cantidad": float(cant), "movimiento_id": mov.id})
 
     db.add(LogAuditoria(
-        usuario_id=current_user.id,
+        usuario_id=usuario_actual.id,
         accion="DEVOLUCION_STOCK_TECNICO",
         modulo="INVENTARIO",
         referencia_tabla="stock_tecnicos",

@@ -1,3 +1,5 @@
+"""Genera respaldos de PostgreSQL (pg_dump) y los sube a Google Drive con rclone."""
+
 import asyncio
 import glob
 import gzip
@@ -53,6 +55,7 @@ _BACKUP_BD_LOCK = asyncio.Lock()
 
 
 def obtener_directorio_respaldos_bd() -> str:
+    """Devuelve y crea si hace falta la carpeta local donde se guardan los respaldos de BD."""
     base = (settings.BACKUPS_BD_DIR or "").strip()
     root = os.path.abspath(base) if base else DEFAULT_BACKUP_BD_ROOT
     os.makedirs(root, exist_ok=True)
@@ -60,6 +63,7 @@ def obtener_directorio_respaldos_bd() -> str:
 
 
 def parsear_database_url(url_raw: str | None = None) -> dict:
+    """Extrae host, puerto, usuario, contraseña y base de datos desde la URL de conexión."""
     raw = (url_raw or settings.DATABASE_URL or "").strip()
     if raw.startswith("postgresql+asyncpg://"):
         raw = "postgresql://" + raw[len("postgresql+asyncpg://") :]
@@ -82,10 +86,12 @@ def parsear_database_url(url_raw: str | None = None) -> dict:
 
 
 def obtener_configuracion_respaldos_bd() -> dict:
+    """Lee la configuración vigente de respaldos de base de datos."""
     return leer_config_json(CONFIG_BD_PATH, DEFAULT_RESPALDO_BD_CONFIG)
 
 
 def guardar_configuracion_respaldos_bd(datos: dict) -> dict:
+    """Actualiza y guarda en disco los parámetros de respaldos de base de datos."""
     cfg = obtener_configuracion_respaldos_bd()
     actualizado = {
         **cfg,
@@ -96,6 +102,7 @@ def guardar_configuracion_respaldos_bd(datos: dict) -> dict:
 
 
 def resolver_archivo_respaldo_bd(respaldo: RespaldoBaseDatos) -> tuple[str, str]:
+    """Valida y devuelve la ruta segura en disco de un archivo de respaldo."""
     nombre = respaldo.archivo
     if not nombre:
         raise FileNotFoundError("El respaldo no tiene un archivo SQL generado.")
@@ -108,6 +115,7 @@ def resolver_archivo_respaldo_bd(respaldo: RespaldoBaseDatos) -> tuple[str, str]
 
 
 def _encontrar_pg_dump() -> Optional[str]:
+    """Busca el ejecutable pg_dump en la configuración, PATH o rutas comunes del sistema."""
     candidatos = []
     if settings.PG_DUMP_BIN and settings.PG_DUMP_BIN.strip():
         candidatos.append(settings.PG_DUMP_BIN.strip())
@@ -124,6 +132,7 @@ def _encontrar_pg_dump() -> Optional[str]:
 
 
 def _encontrar_docker() -> Optional[str]:
+    """Busca el ejecutable de Docker instalado en el equipo."""
     candidatos = []
     en_path = shutil.which("docker")
     if en_path:
@@ -145,6 +154,7 @@ def _encontrar_docker() -> Optional[str]:
 
 
 def _contenedor_postgres_corriendo(docker_bin: str, contenedor: str) -> bool:
+    """Verifica si el contenedor Docker de PostgreSQL está activo."""
     try:
         res = subprocess.run(
             [docker_bin, "inspect", "-f", "{{.State.Running}}", contenedor],
@@ -158,6 +168,7 @@ def _contenedor_postgres_corriendo(docker_bin: str, contenedor: str) -> bool:
 
 
 def obtener_estado_herramienta_bd() -> dict:
+    """Indica si hay pg_dump local o vía Docker disponible para respaldar la base."""
     contenedor = (settings.POSTGRES_DOCKER_CONTAINER or "tsee_postgres").strip()
     pg_dump_bin = _encontrar_pg_dump()
     if pg_dump_bin:
@@ -189,6 +200,7 @@ def obtener_estado_herramienta_bd() -> dict:
 
 
 def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> dict:
+    """Ejecuta pg_dump (local o en Docker), comprime si aplica y guarda el archivo con SHA-256."""
     host = params_db["host"]
     port = str(params_db["port"])
     user = params_db["user"]
@@ -293,6 +305,7 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
 
 
 async def _intentar_subida_drive_bd(respaldo: RespaldoBaseDatos, cfg: dict) -> None:
+    """Sube el respaldo recién generado a Google Drive si la integración está activada."""
     rutas: list[str] = []
     if cfg.get("drive_habilitado"):
         try:
@@ -310,6 +323,7 @@ async def _intentar_subida_drive_bd(respaldo: RespaldoBaseDatos, cfg: dict) -> N
 
 
 async def aplicar_retencion_bd_local(db: AsyncSession, dias_retencion: int) -> int:
+    """Borra respaldos locales más antiguos que la retención, conservando siempre el último exitoso."""
     if dias_retencion <= 0:
         return 0
     limite = datetime.now(timezone.utc) - timedelta(days=dias_retencion)
@@ -349,6 +363,7 @@ async def ejecutar_respaldo_bd(
     origen: str = "manual",
     usuario_id: Optional[int] = None,
 ) -> dict:
+    """Genera un respaldo completo de PostgreSQL, lo sube a Drive si aplica y depura los antiguos."""
     async with _BACKUP_BD_LOCK:
         cfg = obtener_configuracion_respaldos_bd()
         params_db = parsear_database_url()
@@ -408,6 +423,7 @@ async def subir_respaldo_bd_existente_a_drive(
     db: AsyncSession,
     cfg: Optional[dict] = None,
 ) -> RespaldoBaseDatos:
+    """Reintenta la subida a Google Drive de un respaldo local ya generado."""
     cfg = cfg or obtener_configuracion_respaldos_bd()
     cfg_forzado = {**cfg, "drive_habilitado": True}
     await _intentar_subida_drive_bd(respaldo, cfg_forzado)
@@ -417,6 +433,7 @@ async def subir_respaldo_bd_existente_a_drive(
 
 
 async def eliminar_respaldo_bd(respaldo: RespaldoBaseDatos, db: AsyncSession) -> None:
+    """Elimina del disco y de la base de datos un respaldo específico."""
     try:
         ruta, _ = resolver_archivo_respaldo_bd(respaldo)
         os.remove(ruta)

@@ -1,3 +1,4 @@
+// Cobro de mensualidades, promesas de pago, recibo por WhatsApp e historial.
 import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/api';
@@ -38,6 +39,7 @@ import { formatearFecha, formatearFechaHora } from '../utils/fechas';
 import { imprimirReciboPago } from '../utils/impresion';
 import { alertaMensaje } from '../utils/alerta';
 
+// Permite cobrar mensualidades, otorgar promesas de pago, consultar historial y corte.
 export default function Cobranza() {
   const { user } = useAuth();
   const esAdmin = user?.rol_id === 1;
@@ -54,7 +56,7 @@ export default function Cobranza() {
   const [montoRecibido, setMontoRecibido] = useState('');
   const [mesesCobrar, setMesesCobrar] = useState(1);
   const [notas, setNotas] = useState('Cobro de mensualidad en ventanilla');
-  const [loading, setLoading] = useState(false);
+  const [cargando, setCargando] = useState(false);
   const [ultimoPago, setUltimoPago] = useState(null);
   const [imprimiendoRecibo, setImprimiendoRecibo] = useState(false);
   const [error, setError] = useState('');
@@ -138,7 +140,8 @@ export default function Cobranza() {
       .finally(() => setCargandoHistorialCliente(false));
   };
 
-  const handleSeleccionar = (c) => {
+  // Selecciona un cliente y calcula el monto sugerido según su plan o modalidad.
+  const seleccionar = (c) => {
     setClienteSeleccionado(c);
     setMesesCobrar(1);
     setMontoRecibido('');
@@ -166,7 +169,7 @@ export default function Cobranza() {
     cargarHistorialCliente(c.id);
   };
 
-  const handleCambiarMeses = (cant) => {
+  const cambiarMeses = (cant) => {
     setMesesCobrar(cant);
     if (!clienteSeleccionado) return;
     const precioBase = Number(clienteSeleccionado.precio_contratado) || 350;
@@ -183,7 +186,7 @@ export default function Cobranza() {
 
     if (location.state?.clienteId) {
       api.get(`/clientes/${location.state.clienteId}`).then((res) => {
-        if (activo && res.data) handleSeleccionar(res.data);
+        if (activo && res.data) seleccionar(res.data);
       }).catch(() => {});
     }
     return () => {
@@ -212,7 +215,7 @@ export default function Cobranza() {
     return clientesCobranza;
   }, [clientesCobranza, filtroSemaforo]);
 
-  const handleKeyDownBuscar = (e) => {
+  const alTeclaBuscar = (e) => {
     if (clientesFiltrados.length === 0) return;
 
     if (e.key === 'ArrowDown') {
@@ -224,9 +227,9 @@ export default function Cobranza() {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       if (indiceSugerido >= 0 && indiceSugerido < clientesFiltrados.length) {
-        handleSeleccionar(clientesFiltrados[indiceSugerido]);
+        seleccionar(clientesFiltrados[indiceSugerido]);
       } else if (clientesFiltrados.length === 1) {
-        handleSeleccionar(clientesFiltrados[0]);
+        seleccionar(clientesFiltrados[0]);
       }
     } else if (e.key === 'Escape') {
       setBuscar('');
@@ -234,7 +237,8 @@ export default function Cobranza() {
     }
   };
 
-  const handleOtorgarPromesa = async (horas = 24) => {
+  // Registra una prórroga temporal de pago y reactiva el servicio si aplica.
+  const otorgarPromesa = async (horas = 24) => {
     if (!clienteSeleccionado) return;
     setOtorgandoPromesa(true);
     setError('');
@@ -257,10 +261,11 @@ export default function Cobranza() {
     }
   };
 
-  const handleCobrar = async (e) => {
+  // Registra el pago del cliente y actualiza su estado y lista reciente.
+  const cobrar = async (e) => {
     e.preventDefault();
-    if (loading || !clienteSeleccionado) return;
-    setLoading(true);
+    if (cargando || !clienteSeleccionado) return;
+    setCargando(true);
     setError('');
 
     try {
@@ -273,7 +278,7 @@ export default function Cobranza() {
       });
 
       setUltimoPago(res.data);
-      setLoading(false);
+      setCargando(false);
 
       const clienteIdCobrado = clienteSeleccionado.id;
       cargarHistorialCliente(clienteIdCobrado);
@@ -290,7 +295,7 @@ export default function Cobranza() {
           ? 'La conexión tardó demasiado en responder. Verifica en el historial si el pago se registró.'
           : err.response?.data?.detail || 'Error al procesar la transacción.'
       );
-      setLoading(false);
+      setCargando(false);
     }
   };
 
@@ -311,6 +316,7 @@ export default function Cobranza() {
     window.open(`${base}/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`, '_blank');
   };
 
+  // Abre WhatsApp con el comprobante de pago listo para enviar al cliente.
   const abrirReciboWhatsApp = (pago, clienteInfo = null) => {
     const telRaw = pago?.cliente_telefono || clienteInfo?.telefono || '';
     const limpio = String(telRaw).replace(/\D/g, '');
@@ -350,7 +356,7 @@ export default function Cobranza() {
     window.open(`https://wa.me/${numeroWa}?text=${encodeURIComponent(lineas.join('\n'))}`, '_blank', 'noopener,noreferrer');
   };
 
-  const handleConfirmarCancelarPago = async () => {
+  const confirmarCancelarPago = async () => {
     if (!pagoACancelar) return;
     setCancelandoPago(true);
     setError('');
@@ -463,7 +469,7 @@ export default function Cobranza() {
                 placeholder="Escribe ID, nombre, teléfono o IP..."
                 value={buscar}
                 onChange={(e) => setBuscar(e.target.value)}
-                onKeyDown={handleKeyDownBuscar}
+                onKeyDown={alTeclaBuscar}
                 className="input pl-9 pr-9 text-xs"
                 autoComplete="off"
               />
@@ -527,7 +533,7 @@ export default function Cobranza() {
                   return (
                     <div
                       key={c.id}
-                      onClick={() => handleSeleccionar(c)}
+                      onClick={() => seleccionar(c)}
                       className={`cursor-pointer rounded-lg border p-3 transition-all duration-150 ${
                         estaSeleccionado
                           ? 'border-brand-500 bg-brand-50/50 ring-1 ring-brand-500/30'
@@ -585,7 +591,7 @@ export default function Cobranza() {
                   />
                 </div>
               ) : (
-                <form id="form-cobro" onSubmit={handleCobrar} className="space-y-4 text-xs">
+                <form id="form-cobro" onSubmit={cobrar} className="space-y-4 text-xs">
                   {clienteSeleccionado.modalidad_cobro === 'diario' && (
                     <div className="p-3 bg-amber-50/60 border border-amber-200 rounded-lg">
                       <div className="flex items-center justify-between mb-1.5">
@@ -629,7 +635,7 @@ export default function Cobranza() {
                       </div>
                       <FilterChips
                         value={mesesCobrar}
-                        onChange={handleCambiarMeses}
+                        onChange={cambiarMeses}
                         options={[
                           { id: 1, label: '1 Mes' },
                           { id: 2, label: '2 Meses' },
@@ -747,7 +753,7 @@ export default function Cobranza() {
                               key={h}
                               type="button"
                               disabled={otorgandoPromesa}
-                              onClick={() => handleOtorgarPromesa(h)}
+                              onClick={() => otorgarPromesa(h)}
                               className="btn btn-secondary py-1 px-2.5 text-xs text-amber-700 border-amber-300 hover:bg-amber-50 cursor-pointer"
                             >
                               +{h}h
@@ -760,10 +766,10 @@ export default function Cobranza() {
 
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={cargando}
                     className="w-full btn btn-primary py-2.5 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer bg-brand-600 hover:bg-brand-700 shadow-xs"
                   >
-                    {loading ? (
+                    {cargando ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         <span>Procesando pago y activando en MikroTik...</span>
@@ -1194,7 +1200,7 @@ export default function Cobranza() {
         cancelLabel="Conservar"
         tone="danger"
         loading={cancelandoPago}
-        onConfirm={handleConfirmarCancelarPago}
+        onConfirm={confirmarCancelarPago}
         onCancel={() => setPagoACancelar(null)}
       />
     </div>

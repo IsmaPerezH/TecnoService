@@ -1,3 +1,5 @@
+"""Cobro de mensualidades, cancelación, recibos imprimibles y corte de caja (JSON/Excel)."""
+
 from typing import List, Optional
 import logging
 from datetime import date, datetime, timedelta
@@ -12,7 +14,7 @@ from app.database import get_db, AsyncSessionLocal
 from app.models.clientes import Pago, Cliente, Plan, EstadoPagoEnum, Titular
 from app.models.usuarios import Usuario
 from app.schemas.pagos import PagoRead, PagoCreate, PagoCancelarRequest
-from app.core.dependencies import CurrentUser, CurrentAdmin, CobranzaUser, OptionalUser, RolIdEnum
+from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza, UsuarioOpcional, RolIdEnum
 from app.core.ratelimit import rate_limit
 from app.core.security import verificar_firma_recibo
 from app.services.pago_service import registrar_pago_transaccional, cancelar_pago_transaccional
@@ -26,6 +28,7 @@ router = APIRouter(prefix="/pagos", tags=["Pagos y Recibos"])
 
 
 async def _sincronizar_mikrotik_pos_pago_bg(accion_mk: dict, folio: str) -> None:
+    """Reactiva o ajusta al cliente en MikroTik en segundo plano tras registrar su pago."""
     try:
         async with AsyncSessionLocal() as session:
             cli_mk = await session.get(Cliente, accion_mk["cliente_id"])
@@ -44,6 +47,7 @@ async def _sincronizar_mikrotik_pos_pago_bg(accion_mk: dict, folio: str) -> None
 
 
 async def _suspender_mikrotik_pos_cancelacion_bg(accion_mk: dict, folio: str) -> None:
+    """Suspende al cliente en MikroTik en segundo plano si al cancelar un pago queda vencido."""
     try:
         async with AsyncSessionLocal() as session:
             cli_mk = await session.get(Cliente, accion_mk["cliente_id"])
@@ -61,9 +65,10 @@ async def _suspender_mikrotik_pos_cancelacion_bg(accion_mk: dict, folio: str) ->
 async def registrar_pago(
     data: PagoCreate,
     background_tasks: BackgroundTasks,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ) -> PagoRead:
+    """Registra el pago de internet, actualiza vigencia y programa reactivación y aviso."""
     pago = await registrar_pago_transaccional(
         db=db,
         cliente_id=data.cliente_id,
@@ -71,7 +76,7 @@ async def registrar_pago(
         metodo_pago=data.metodo_pago,
         referencia_bancaria=data.referencia_bancaria,
         notas=data.notas,
-        registrado_por_usuario=current_user,
+        registrado_por_usuario=usuario_actual,
         meses=getattr(data, "meses", 1) or 1,
         ejecutar_mikrotik=False,
     )
@@ -89,7 +94,7 @@ async def registrar_pago(
 
 @router.get("", response_model=List[PagoRead])
 async def listar_pagos(
-    current_user: CurrentUser,
+    usuario_actual: UsuarioActual,
     db: AsyncSession = Depends(get_db),
     cliente_id: Optional[int] = Query(None),
     fecha_desde: Optional[date] = Query(None),
@@ -98,24 +103,25 @@ async def listar_pagos(
     limite: int = Query(default=100, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
 ) -> List[PagoRead]:
-    query = select(Pago).options(selectinload(Pago.cliente)).order_by(Pago.id.desc())
+    """Lista pagos filtrando por cliente, rango de fechas o estado."""
+    consulta = select(Pago).options(selectinload(Pago.cliente)).order_by(Pago.id.desc())
 
-    if current_user.rol_id == RolIdEnum.TECNICO and not cliente_id:
+    if usuario_actual.rol_id == RolIdEnum.TECNICO and not cliente_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="El listado general de cobranza está reservado para Administración y Caja.",
         )
 
     if cliente_id:
-        query = query.where(Pago.cliente_id == cliente_id)
+        consulta = consulta.where(Pago.cliente_id == cliente_id)
     if fecha_desde:
-        query = query.where(Pago.fecha_pago >= fecha_desde)
+        consulta = consulta.where(Pago.fecha_pago >= fecha_desde)
     if fecha_hasta:
-        query = query.where(Pago.fecha_pago <= fecha_hasta)
+        consulta = consulta.where(Pago.fecha_pago <= fecha_hasta)
     if estado:
-        query = query.where(Pago.estado == estado)
+        consulta = consulta.where(Pago.estado == estado)
 
-    res = await db.execute(query.limit(limite).offset(offset))
+    res = await db.execute(consulta.limit(limite).offset(offset))
     salida = []
     for p in res.scalars().all():
         dto = PagoRead.model_validate(p)
@@ -129,6 +135,7 @@ MAX_DIAS_RANGO_CORTE = 370
 
 
 def _clasificar_metodo_corte(metodo: str) -> str:
+    """Agrupa un método de pago en efectivo, spei, tarjeta u otros para el corte."""
     if "efectivo" in metodo:
         return "efectivo"
     if "transf" in metodo or "spei" in metodo:
@@ -271,7 +278,7 @@ async def _construir_datos_corte(
 
 @router.get("/corte-diario")
 async def obtener_corte_diario(
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
     fecha: Optional[date] = Query(None, description="Día único (por defecto hoy)"),
     fecha_desde: Optional[date] = Query(None, description="Inicio del rango (inclusive)"),
@@ -284,7 +291,7 @@ async def obtener_corte_diario(
 
 @router.get("/corte-diario/excel")
 async def exportar_corte_excel(
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
     fecha: Optional[date] = Query(None, description="Día único (por defecto hoy)"),
     fecha_desde: Optional[date] = Query(None, description="Inicio del rango (inclusive)"),
@@ -316,10 +323,11 @@ async def exportar_corte_excel(
 async def cancelar_pago(
     pago_id: int,
     background_tasks: BackgroundTasks,
-    current_admin: CurrentAdmin,
+    current_admin: AdminActual,
     payload: Optional[PagoCancelarRequest] = None,
     db: AsyncSession = Depends(get_db),
 ) -> PagoRead:
+    """Cancela un pago, revierte la fecha de vencimiento y suspende el servicio si aplica."""
     pago = await cancelar_pago_transaccional(
         db=db,
         pago_id=pago_id,
@@ -341,9 +349,10 @@ async def cancelar_pago(
 @router.get("/{pago_id}", response_model=PagoRead)
 async def obtener_pago(
     pago_id: int,
-    current_user: CobranzaUser,
+    usuario_actual: UsuarioCobranza,
     db: AsyncSession = Depends(get_db),
 ) -> PagoRead:
+    """Obtiene el detalle de un pago por su ID."""
     pago = await db.get(Pago, pago_id)
     if not pago:
         raise HTTPException(status_code=404, detail=f"Pago con ID {pago_id} no encontrado.")
@@ -353,7 +362,7 @@ async def obtener_pago(
 @router.get("/{pago_id}/imprimir", response_class=HTMLResponse)
 async def imprimir_recibo(
     pago_id: int,
-    optional_user: OptionalUser,
+    optional_user: UsuarioOpcional,
     firma: Optional[str] = Query(None),
     copias: int = Query(1, ge=1, le=2),
     autoprint: bool = Query(False),
@@ -361,6 +370,7 @@ async def imprimir_recibo(
     db: AsyncSession = Depends(get_db),
     _rl: None = Depends(rate_limit(30, 60, "imprimir_recibo")),
 ):
+    """Genera el recibo de pago en HTML para personal o clientes con firma válida."""
     es_personal = optional_user is not None and getattr(optional_user, "rol_id", None) is not None
     if not es_personal and not verificar_firma_recibo(pago_id, firma):
         raise HTTPException(

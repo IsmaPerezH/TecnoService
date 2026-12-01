@@ -1,3 +1,4 @@
+// Cliente HTTP para conectar el frontend con el servidor y manejar sesiones expiradas.
 import axios from 'axios';
 
 const hostname = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
@@ -8,6 +9,7 @@ const defaultBaseUrl =
 
 let inMemoryToken = null;
 
+// Guarda el acceso de sesión en memoria y limpia restos anteriores en almacenamiento local.
 export const setSessionToken = (token) => {
   inMemoryToken = token || null;
   try {
@@ -50,6 +52,7 @@ api.interceptors.response.use(
   }
 );
 
+// Devuelve la dirección base del servidor para enlaces directos o descargas.
 export const getBackendOrigin = () => {
   try {
     return new URL(api.defaults.baseURL, window.location.origin).origin;

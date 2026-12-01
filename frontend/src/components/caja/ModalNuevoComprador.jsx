@@ -1,7 +1,9 @@
+// Modal rapido para dar de alta un comprador de mostrador.
 import React from 'react';
 import { UserPlus, Loader2 } from 'lucide-react';
 import { Modal } from '../ui';
 
+// Formulario modal para registrar un comprador de mostrador y seleccionarlo al instante.
 export default function ModalNuevoComprador({
   open,
   onClose,

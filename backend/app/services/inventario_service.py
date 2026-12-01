@@ -1,3 +1,5 @@
+"""Registra movimientos de bodega, vales de técnicos y ventas con control de stock."""
+
 from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -19,6 +21,7 @@ async def registrar_movimiento_almacen(
     detalle_orden_id: int | None = None,
     vale_id: int | None = None,
 ) -> MovimientoInventario:
+    """Aplica una entrada o salida de bodega validando existencias y guardando el historial."""
     if Decimal(cantidad) <= Decimal("0"):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

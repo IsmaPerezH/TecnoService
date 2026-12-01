@@ -1,8 +1,10 @@
+// Escaneo e importacion masiva de clientes desde colas y secrets de WinBox.
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Download, RefreshCw, UserPlus, Search, Check } from 'lucide-react';
 import api from '../../services/api';
 import { EmptyState } from '../ui';
 
+// Herramienta para escanear colas, secrets PPPoE y listas de un MikroTik e importarlos como clientes.
 export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaje, onImportado }) {
   const [escaneoData, setEscaneoData] = useState(null);
   const [escaneando, setEscaneando] = useState(false);
@@ -13,6 +15,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
   const [filtroImportTexto, setFiltroImportTexto] = useState('');
   const [filtroSoloNuevos, setFiltroSoloNuevos] = useState(true);
 
+  // Consulta el router seleccionado y prepara la lista editable de registros detectados para importar.
   const handleEscanear = async (routerId) => {
     const targetRouter = routerId || routerSel;
     if (!targetRouter) return;
@@ -101,10 +104,10 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
     }
   };
 
-  const handleEscanearRef = useRef(handleEscanear);
+  const escanearRef = useRef(handleEscanear);
   const escaneoDataRef = useRef(escaneoData);
   useEffect(() => {
-    handleEscanearRef.current = handleEscanear;
+    escanearRef.current = handleEscanear;
     escaneoDataRef.current = escaneoData;
   });
 
@@ -122,14 +125,15 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
     if (autoScanKey <= 0 || !routerSel || escaneoDataRef.current) return;
     let activo = true;
     queueMicrotask(() => {
-      if (activo) handleEscanearRef.current(routerSel);
+      if (activo) escanearRef.current(routerSel);
     });
     return () => {
       activo = false;
     };
   }, [autoScanKey, routerSel]);
 
-  const handleToggleSeleccionarTodos = (elementosVisibles) => {
+  // Marca o desmarca en bloque todos los elementos visibles que aún no existen en la base de datos.
+  const alternarSeleccionarTodos = (elementosVisibles) => {
     const elegibles = elementosVisibles.filter((el) => !el.ya_importado);
     const todosSeleccionados =
       elegibles.length > 0 && elegibles.every((el) => seleccionados[el.key]);
@@ -143,7 +147,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
     });
   };
 
-  const handleToggleItem = (key) => {
+  const alternarItem = (key) => {
     setSeleccionados((prev) => {
       const nuevo = { ...prev };
       if (nuevo[key]) delete nuevo[key];
@@ -152,14 +156,15 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
     });
   };
 
-  const handleChangeItemConfig = (key, campo, valor) => {
+  const cambiarItemConfig = (key, campo, valor) => {
     setItemConfig((prev) => ({
       ...prev,
       [key]: { ...prev[key], [campo]: valor },
     }));
   };
 
-  const handleImportarClientes = async () => {
+  // Envía los clientes seleccionados al servidor para registrarlos en lote y refresca el escaneo.
+  const importarClientes = async () => {
     if (!routerSel || !escaneoData) return;
     const llaves = Object.keys(seleccionados).filter((k) => seleccionados[k]);
     if (llaves.length === 0) {
@@ -301,7 +306,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
 
             <button
               type="button"
-              onClick={handleImportarClientes}
+              onClick={importarClientes}
               disabled={importando || totalSeleccionados === 0}
               className="btn btn-primary text-xs flex items-center gap-1.5 cursor-pointer"
             >
@@ -398,7 +403,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
             <div className="flex items-center gap-2 shrink-0 text-xs">
               <button
                 type="button"
-                onClick={() => handleToggleSeleccionarTodos(itemsFiltrados)}
+                onClick={() => alternarSeleccionarTodos(itemsFiltrados)}
                 className="btn btn-secondary text-xs py-1 px-2.5"
               >
                 {elegiblesVisibles.length > 0 &&
@@ -461,7 +466,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
                         elegiblesVisibles.length > 0 &&
                         elegiblesVisibles.every((el) => seleccionados[el.key])
                       }
-                      onChange={() => handleToggleSeleccionarTodos(itemsFiltrados)}
+                      onChange={() => alternarSeleccionarTodos(itemsFiltrados)}
                       className="rounded border-ink-300 text-brand-600 focus:ring-brand-500 cursor-pointer"
                     />
                   </th>
@@ -505,7 +510,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
                           type="checkbox"
                           checked={estaSel}
                           disabled={item.ya_importado}
-                          onChange={() => handleToggleItem(item.key)}
+                          onChange={() => alternarItem(item.key)}
                           className="rounded border-ink-300 text-brand-600 focus:ring-brand-500 cursor-pointer disabled:cursor-not-allowed"
                         />
                       </td>
@@ -531,7 +536,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
                             type="text"
                             value={cfg.nombre ?? item.identificador}
                             onChange={(e) =>
-                              handleChangeItemConfig(item.key, 'nombre', e.target.value)
+                              cambiarItemConfig(item.key, 'nombre', e.target.value)
                             }
                             className="input py-1 px-2 text-xs font-semibold text-ink-900 w-full"
                           />
@@ -555,9 +560,9 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
                             onChange={(e) => {
                               const pId = parseInt(e.target.value, 10);
                               const planObj = escaneoData?.planes?.find((p) => p.id === pId);
-                              handleChangeItemConfig(item.key, 'plan_id', pId);
+                              cambiarItemConfig(item.key, 'plan_id', pId);
                               if (planObj) {
-                                handleChangeItemConfig(
+                                cambiarItemConfig(
                                   item.key,
                                   'precio_contratado',
                                   planObj.precio
@@ -590,7 +595,7 @@ export default function TabImportarWinbox({ routerSel, autoScanKey = 0, onMensaj
                               step="10"
                               value={cfg.precio_contratado ?? 350}
                               onChange={(e) =>
-                                handleChangeItemConfig(
+                                cambiarItemConfig(
                                   item.key,
                                   'precio_contratado',
                                   parseFloat(e.target.value) || 0

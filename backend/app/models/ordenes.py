@@ -1,3 +1,5 @@
+"""Tablas de órdenes de servicio, materiales utilizados y equipos instalados a clientes."""
+
 import enum
 from datetime import datetime, date
 from decimal import Decimal
@@ -14,6 +16,8 @@ if TYPE_CHECKING:
 
 
 class TipoOrdenEnum(str, enum.Enum):
+    """Tipos de trabajo técnico que puede cubrir una orden de servicio."""
+
     instalacion = "instalacion"
     cambio_plan = "cambio_plan"
     mantenimiento = "mantenimiento"
@@ -22,6 +26,8 @@ class TipoOrdenEnum(str, enum.Enum):
 
 
 class EstadoOrdenEnum(str, enum.Enum):
+    """Estados del avance de una orden de servicio."""
+
     pendiente = "pendiente"
     en_proceso = "en_proceso"
     completada = "completada"
@@ -29,6 +35,8 @@ class EstadoOrdenEnum(str, enum.Enum):
 
 
 class EstadoEquipoEnum(str, enum.Enum):
+    """Situación física actual de un equipo asignado a un cliente."""
+
     instalado = "instalado"
     danado = "danado"
     perdido = "perdido"
@@ -37,6 +45,8 @@ class EstadoEquipoEnum(str, enum.Enum):
 
 
 class OrdenServicio(Base):
+    """Orden de trabajo técnico (instalación, mantenimiento o retiro) para un cliente."""
+
     __tablename__ = "ordenes_servicio"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -71,6 +81,8 @@ class OrdenServicio(Base):
 
 
 class DetalleOrdenServicio(Base):
+    """Material o equipo consumido dentro de una orden de servicio."""
+
     __tablename__ = "detalle_orden_servicio"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -93,6 +105,8 @@ class DetalleOrdenServicio(Base):
 
 
 class EquipoCliente(Base):
+    """Equipo con serie o MAC instalado en el domicilio del cliente."""
+
     __tablename__ = "equipos_cliente"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

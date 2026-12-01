@@ -1,3 +1,4 @@
+// Pantalla de WhatsApp y Avisos: cola de notificaciones y conexión con Evolution y Gemini.
 import React, { useState, useEffect, useCallback } from 'react';
 import { MessageSquare, Settings } from 'lucide-react';
 import api from '../services/api';
@@ -5,6 +6,7 @@ import { PageHeader, PageTabs, ToastNotification } from '../components/ui';
 import TabNotificacionesWhatsApp from '../components/agente/TabNotificacionesWhatsApp';
 import TabConfigWhatsApp from '../components/agente/TabConfigWhatsApp';
 
+// Administra la cola de avisos por WhatsApp y la configuración del conector.
 export default function AgenteIA() {
   const [tabActiva, setTabActiva] = useState('notificaciones');
   const [toast, setToast] = useState(null);
@@ -105,7 +107,7 @@ export default function AgenteIA() {
     };
   }, [cargarConfiguracion, cargarEstadoWhatsApp, cargarNotificaciones]);
 
-  const handleCambiarTab = (tabId) => {
+  const cambiarTab = (tabId) => {
     setTabActiva(tabId);
     if (tabId === 'notificaciones') {
       cargarNotificaciones();
@@ -115,7 +117,7 @@ export default function AgenteIA() {
     }
   };
 
-  const handleVerificarEstado = async () => {
+  const verificarEstado = async () => {
     setVerificandoEstado(true);
     try {
       const res = await api.get('/agente/whatsapp/estado');
@@ -133,7 +135,8 @@ export default function AgenteIA() {
     }
   };
 
-  const handleDespacharPendientes = async () => {
+  // Envía los avisos pendientes que siguen en cola.
+  const despacharPendientes = async () => {
     setDespachandoCola(true);
     try {
       const res = await api.post('/agente/notificaciones/despachar');
@@ -150,7 +153,8 @@ export default function AgenteIA() {
     }
   };
 
-  const handleEnviarNotificacionManual = async (e) => {
+  // Registra y envía un aviso manual a un cliente.
+  const enviarNotificacionManual = async (e) => {
     e.preventDefault();
     if (!formEnvioManual.cliente_id) {
       mostrarToast('error', 'Selecciona un cliente.');
@@ -178,7 +182,8 @@ export default function AgenteIA() {
     }
   };
 
-  const handleGuardarConfig = async (e) => {
+  // Guarda los ajustes de WhatsApp y las claves de Gemini.
+  const guardarConfig = async (e) => {
     e.preventDefault();
     setGuardandoConfig(true);
     try {
@@ -203,7 +208,8 @@ export default function AgenteIA() {
     }
   };
 
-  const handleObtenerQrEvolution = async (forzar = false) => {
+  // Solicita el código QR para vincular WhatsApp en Evolution.
+  const obtenerQrEvolution = async (forzar = false) => {
     setGenerandoQr(true);
     setQrData(null);
     try {
@@ -251,7 +257,7 @@ export default function AgenteIA() {
           { id: 'configuracion', label: 'Conexión y WhatsApp', icon: Settings },
         ]}
         activeTab={tabActiva}
-        onTabChange={handleCambiarTab}
+        onTabChange={cambiarTab}
       />
 
       {tabActiva === 'notificaciones' && (
@@ -263,14 +269,14 @@ export default function AgenteIA() {
           filtroEstadoNotif={filtroEstadoNotif}
           onFiltroEstadoChange={setFiltroEstadoNotif}
           despachandoCola={despachandoCola}
-          onDespacharPendientes={handleDespacharPendientes}
+          onDespacharPendientes={despacharPendientes}
           modalEnviarAbierto={modalEnviarAbierto}
           onAbrirModalEnviar={() => setModalEnviarAbierto(true)}
           onCerrarModalEnviar={() => setModalEnviarAbierto(false)}
           formEnvioManual={formEnvioManual}
           setFormEnvioManual={setFormEnvioManual}
           enviandoManual={enviandoManual}
-          onEnviarManual={handleEnviarNotificacionManual}
+          onEnviarManual={enviarNotificacionManual}
         />
       )}
 
@@ -280,9 +286,9 @@ export default function AgenteIA() {
           setConfig={setConfig}
           estadoConector={estadoConector}
           verificandoEstado={verificandoEstado}
-          onVerificarEstado={handleVerificarEstado}
+          onVerificarEstado={verificarEstado}
           guardandoConfig={guardandoConfig}
-          onGuardarConfig={handleGuardarConfig}
+          onGuardarConfig={guardarConfig}
           mostrarApiKey={mostrarApiKey}
           onToggleMostrarApiKey={() => setMostrarApiKey((v) => !v)}
           geminiKeys={geminiKeys}
@@ -292,7 +298,7 @@ export default function AgenteIA() {
           modalQrAbierto={modalQrAbierto}
           onAbrirModalQr={() => {
             setModalQrAbierto(true);
-            handleObtenerQrEvolution();
+            obtenerQrEvolution();
           }}
           onCerrarModalQr={() => {
             setModalQrAbierto(false);
@@ -300,7 +306,7 @@ export default function AgenteIA() {
           }}
           qrData={qrData}
           generandoQr={generandoQr}
-          onObtenerQr={handleObtenerQrEvolution}
+          onObtenerQr={obtenerQrEvolution}
         />
       )}
     </div>

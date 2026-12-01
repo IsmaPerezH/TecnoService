@@ -1,3 +1,5 @@
+"""Extrae respaldos (.rsc y .backup) de routers MikroTik por SSH/SFTP."""
+
 import asyncio
 import glob
 import hashlib
@@ -31,12 +33,13 @@ DEFAULT_BACKUP_ROOT = os.path.join(_REPO_ROOT, "backups", "mikrotik")
 
 
 class _TofuHostKeyPolicy(paramiko.MissingHostKeyPolicy):
-    """Trust-On-First-Use: registra la huella SSH en la primera conexión y la persiste."""
+    """Guarda automáticamente la clave SSH del router la primera vez que se conecta."""
 
     def __init__(self, path: str) -> None:
         self._path = path
 
     def missing_host_key(self, client: paramiko.SSHClient, hostname: str, key: paramiko.PKey) -> None:
+        """Agrega y guarda en disco la clave del router si aún no estaba registrada."""
         client.get_host_keys().add(hostname, key.get_name(), key)
         os.makedirs(os.path.dirname(self._path), exist_ok=True)
         client.save_host_keys(self._path)
@@ -59,6 +62,7 @@ _BACKUP_ROUTER_LOCKS: dict[int, asyncio.Lock] = {}
 
 
 def _obtener_lock_router(router_id: Optional[int]) -> asyncio.Lock:
+    """Devuelve un candado por router para evitar dos respaldos simultáneos al mismo equipo."""
     clave = int(router_id or 0)
     lock = _BACKUP_ROUTER_LOCKS.get(clave)
     if lock is None:
@@ -68,6 +72,7 @@ def _obtener_lock_router(router_id: Optional[int]) -> asyncio.Lock:
 
 
 def obtener_directorio_respaldos() -> str:
+    """Devuelve y crea si no existe la carpeta local de respaldos de routers."""
     base = (settings.BACKUPS_MIKROTIK_DIR or "").strip()
     root = os.path.abspath(base) if base else DEFAULT_BACKUP_ROOT
     os.makedirs(root, exist_ok=True)
@@ -75,11 +80,13 @@ def obtener_directorio_respaldos() -> str:
 
 
 def _slug_seguro(texto: str, max_len: int = 60) -> str:
+    """Convierte un nombre en un texto seguro para usarlo en nombres de carpetas y archivos."""
     limpio = re.sub(r"[^A-Za-z0-9._-]+", "_", (texto or "").strip()).strip("._-")
     return (limpio or "router")[:max_len]
 
 
 def limpiar_nombre_remote(remote: str | None) -> str:
+    """Valida y limpia el nombre del destino configurado en rclone."""
     val = (remote or "").strip().rstrip(":")
     if not val:
         return "gdrive"
@@ -89,6 +96,7 @@ def limpiar_nombre_remote(remote: str | None) -> str:
 
 
 def limpiar_carpeta_drive(carpeta: str | None) -> str:
+    """Normaliza la ruta de carpeta en Google Drive descartando caracteres peligrosos."""
     raw = (carpeta or "").strip().replace("\\", "/")
     partes = [p.strip() for p in raw.split("/") if p.strip() and p.strip() not in (".", "..")]
     for p in partes:
@@ -98,6 +106,7 @@ def limpiar_carpeta_drive(carpeta: str | None) -> str:
 
 
 def leer_config_json(ruta: str, defaults: dict) -> dict:
+    """Lee un archivo JSON de configuración aplicando valores por defecto."""
     cfg = dict(defaults)
     if os.path.isfile(ruta):
         try:
@@ -111,6 +120,7 @@ def leer_config_json(ruta: str, defaults: dict) -> dict:
 
 
 def guardar_config_json(ruta: str, contenido: dict) -> dict:
+    """Guarda un archivo JSON de configuración de forma atómica usando un archivo temporal."""
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     tmp_path = f"{ruta}.{uuid.uuid4().hex[:6]}.tmp"
     with open(tmp_path, "w", encoding="utf-8") as f:
@@ -120,6 +130,7 @@ def guardar_config_json(ruta: str, contenido: dict) -> dict:
 
 
 def normalizar_campos_agenda_drive(cfg: dict, datos: dict) -> dict:
+    """Normaliza los campos comunes de programación, retención y subida a Drive."""
     return {
         "habilitado": bool(datos.get("habilitado", cfg["habilitado"])),
         "frecuencia": datos.get("frecuencia", cfg["frecuencia"]),
@@ -133,10 +144,12 @@ def normalizar_campos_agenda_drive(cfg: dict, datos: dict) -> dict:
 
 
 def obtener_configuracion_respaldos() -> dict:
+    """Lee la configuración vigente de respaldos de routers MikroTik."""
     return leer_config_json(CONFIG_PATH, DEFAULT_RESPALDO_CONFIG)
 
 
 def guardar_configuracion_respaldos(datos: dict) -> dict:
+    """Actualiza y guarda en disco la configuración de respaldos de routers."""
     cfg = obtener_configuracion_respaldos()
     actualizado = {
         **cfg,
@@ -148,6 +161,7 @@ def guardar_configuracion_respaldos(datos: dict) -> dict:
 
 
 def resolver_archivo_respaldo(respaldo: RespaldoMikrotik, tipo: str) -> tuple[str, str]:
+    """Valida y devuelve la ruta segura en disco del archivo .rsc o .backup de un respaldo."""
     if tipo == "rsc":
         nombre = respaldo.archivo_rsc
     elif tipo == "backup":
@@ -166,6 +180,7 @@ def resolver_archivo_respaldo(respaldo: RespaldoMikrotik, tipo: str) -> tuple[st
 
 
 def _encontrar_rclone() -> Optional[str]:
+    """Busca el ejecutable rclone en la configuración, PATH o rutas habituales."""
     candidatos = []
     if settings.RCLONE_BIN and settings.RCLONE_BIN.strip():
         candidatos.append(settings.RCLONE_BIN.strip())
@@ -197,6 +212,7 @@ def _encontrar_rclone() -> Optional[str]:
 
 
 def obtener_estado_rclone(remote_esperado: str | None = None) -> dict:
+    """Verifica si rclone está instalado y si el remoto de Drive aparece configurado."""
     rclone_bin = _encontrar_rclone()
     objetivo = (remote_esperado or obtener_configuracion_respaldos()["rclone_remote"]).strip().rstrip(":")
     if not rclone_bin:
@@ -261,6 +277,7 @@ def _subir_archivos_rclone_sync(
     carpeta: str,
     subcarpeta: str,
 ) -> tuple[bool, str, Optional[str]]:
+    """Copia uno o más archivos locales hacia la carpeta remota usando rclone."""
     remote_limpio = limpiar_nombre_remote(remote)
     carpeta_limpia = limpiar_carpeta_drive(carpeta)
     partes_destino = [p for p in (carpeta_limpia, subcarpeta.strip("/")) if p]
@@ -300,6 +317,7 @@ def _subir_archivos_rclone_sync(
 
 
 def _exec_ros_ssh(ssh: paramiko.SSHClient, comando: str, timeout: int = 45) -> tuple[str, str]:
+    """Ejecuta un comando en RouterOS por SSH y devuelve su salida y error."""
     _stdin, stdout, stderr = ssh.exec_command(comando, timeout=timeout)
     stdout.channel.settimeout(timeout)
     out = stdout.read().decode("utf-8", errors="replace")
@@ -308,6 +326,7 @@ def _exec_ros_ssh(ssh: paramiko.SSHClient, comando: str, timeout: int = 45) -> t
 
 
 def _es_error_sintaxis_ros(texto: str) -> bool:
+    """Detecta respuestas típicas de comando inválido o no soportado en RouterOS."""
     low = (texto or "").lower()
     return any(
         patron in low
@@ -322,6 +341,7 @@ def _extraer_archivos_router_sync(
     incluir_binario: bool,
     incluir_sensibles: bool,
 ) -> dict:
+    """Conecta por SSH al router, exporta el script .rsc y descarga el .backup por SFTP."""
     backup_root = obtener_directorio_respaldos()
     carpeta_destino = os.path.join(backup_root, subcarpeta)
     os.makedirs(carpeta_destino, exist_ok=True)
@@ -465,6 +485,7 @@ async def aplicar_subida_drive_modelo(
     subcarpeta: str = "",
     msg_sin_archivos: str = "No hay archivos locales para subir.",
 ) -> None:
+    """Sube archivos a Drive y actualiza en el registro el estado, destino y fecha de subida."""
     if not cfg.get("drive_habilitado"):
         respaldo.drive_estado = "omitido"
         respaldo.drive_error = None
@@ -487,6 +508,7 @@ async def aplicar_subida_drive_modelo(
 
 
 async def _intentar_subida_drive(respaldo: RespaldoMikrotik, cfg: dict) -> None:
+    """Reúne los archivos locales del respaldo de router y los envía a Google Drive."""
     rutas: list[str] = []
     if cfg.get("drive_habilitado"):
         for tipo in ("rsc", "backup"):
@@ -512,6 +534,7 @@ async def respaldar_router(
     usuario_id: Optional[int] = None,
     cfg: Optional[dict] = None,
 ) -> RespaldoMikrotik:
+    """Ejecuta el respaldo completo de un router, registra el resultado y lo sube a Drive."""
     cfg = cfg or obtener_configuracion_respaldos()
     router_dto = _construir_dto(router)
     subcarpeta = _slug_seguro(f"{router.id}_{router.nombre}")
@@ -565,6 +588,7 @@ async def respaldar_router(
 
 
 async def aplicar_retencion_local(db: AsyncSession, dias_retencion: int) -> int:
+    """Elimina respaldos vencidos de routers conservando siempre el último válido de cada uno."""
     if dias_retencion <= 0:
         return 0
     limite = datetime.now(timezone.utc) - timedelta(days=dias_retencion)
@@ -611,6 +635,7 @@ async def subir_respaldo_existente_a_drive(
     db: AsyncSession,
     cfg: Optional[dict] = None,
 ) -> RespaldoMikrotik:
+    """Reintenta la subida a Google Drive de un respaldo de router ya guardado."""
     cfg = cfg or obtener_configuracion_respaldos()
     cfg_forzado = {**cfg, "drive_habilitado": True}
     await _intentar_subida_drive(respaldo, cfg_forzado)
@@ -620,6 +645,7 @@ async def subir_respaldo_existente_a_drive(
 
 
 async def eliminar_respaldo(respaldo: RespaldoMikrotik, db: AsyncSession) -> None:
+    """Borra del servidor y de la base de datos los archivos y el registro del respaldo."""
     for tipo in ("rsc", "backup"):
         try:
             ruta, _ = resolver_archivo_respaldo(respaldo, tipo)
@@ -637,6 +663,7 @@ async def ejecutar_respaldos(
     origen: str = "manual",
     usuario_id: Optional[int] = None,
 ) -> dict:
+    """Respalda uno o todos los routers activos y aplica la limpieza por retención."""
     cfg = obtener_configuracion_respaldos()
     sesion_propia = db is None
     if sesion_propia:

@@ -1,3 +1,4 @@
+// Administración de routers MikroTik y antenas principales.
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -34,6 +35,7 @@ const ETIQUETAS_CAMPO_ROUTER = {
   queue_parent_up: 'Cola padre subida',
 };
 
+// Convierte los errores de validación del servidor en un mensaje legible.
 function formatearErrorValidacionRouter(detail) {
   if (!Array.isArray(detail)) return detail || 'Error al guardar la configuración del router.';
   return detail
@@ -54,6 +56,7 @@ function formatearErrorValidacionRouter(detail) {
     })
     .join(' · ');
 }
+// Modal para registrar o editar un router MikroTik y detectar su configuración.
 function ModalRouter({ router, onClose, onGuardado }) {
   const [form, setForm] = useState({
     nombre: router?.nombre || '',
@@ -90,7 +93,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
   const [error, setError] = useState('');
   const [verPassword, setVerPassword] = useState(false);
 
-  const handleCambiarModoControl = (nuevoModo) => {
+  const cambiarModoControl = (nuevoModo) => {
     setForm((prev) => {
       let nuevoCorte = prev.modo_corte;
       if (nuevoModo === 'pppoe' && prev.modo_corte === 'address_list') {
@@ -102,7 +105,8 @@ function ModalRouter({ router, onClose, onGuardado }) {
     });
   };
 
-  const handleDetectarConfiguracion = async () => {
+  // Inspecciona el router en línea para sugerir modo de control e interfaces.
+  const detectarConfiguracion = async () => {
     if (!router?.id) return;
     setDetectando(true);
     setError('');
@@ -137,7 +141,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const enviarForm = async (e) => {
     e.preventDefault();
     setGuardando(true);
     setError('');
@@ -201,7 +205,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
     >
       {error && <div className="mb-4"><AlertBanner type="error" message={error} /></div>}
 
-      <form id="form-router-mikrotik" onSubmit={handleSubmit} className="space-y-4 text-xs">
+      <form id="form-router-mikrotik" onSubmit={enviarForm} className="space-y-4 text-xs">
         <div className="p-4 bg-ink-50/60 rounded-lg border border-ink-200/70 space-y-3.5">
           <div className="flex items-center justify-between pb-2 border-b border-ink-200/60">
             <h4 className="font-semibold text-ink-900 text-xs tracking-tight">
@@ -335,7 +339,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
             {router?.id && (
               <button
                 type="button"
-                onClick={handleDetectarConfiguracion}
+                onClick={detectarConfiguracion}
                 disabled={detectando}
                 className="btn btn-secondary py-1 px-2.5 text-[11px] cursor-pointer"
               >
@@ -364,7 +368,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
               <select
                 className="input bg-white font-semibold"
                 value={form.modo_control}
-                onChange={(e) => handleCambiarModoControl(e.target.value)}
+                onChange={(e) => cambiarModoControl(e.target.value)}
               >
                 {MODOS_CONTROL_ROUTER.map((m) => (
                   <option key={m.value} value={m.value}>
@@ -541,6 +545,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
   );
 }
 
+// Administra el catálogo de routers MikroTik, pruebas de conexión y antenas.
 export default function RouteresAdmin() {
   const { user } = useAuth();
   const esAdmin = user?.rol_id === 1;
@@ -548,7 +553,7 @@ export default function RouteresAdmin() {
   const [routers, setRouters] = useState([]);
   const [antenas, setAntenas] = useState([]);
   const [estados, setEstados] = useState({});
-  const [loading, setLoading] = useState(true);
+  const [cargando, setCargando] = useState(true);
   const [loadingAntenas, setLoadingAntenas] = useState(true);
   const [pingLoading, setPingLoading] = useState({});
   const [respaldandoId, setRespaldandoId] = useState(null);
@@ -559,12 +564,12 @@ export default function RouteresAdmin() {
   const [msg, setMsg] = useState(null);
 
   const cargarRouters = async () => {
-    setLoading(true);
+    setCargando(true);
     try {
       const res = await api.get('/routers');
       setRouters(res.data);
     } finally {
-      setLoading(false);
+      setCargando(false);
     }
   };
 
@@ -592,6 +597,7 @@ export default function RouteresAdmin() {
     };
   }, []);
 
+  // Verifica si un router responde por API y consulta sus recursos.
   const pingRouter = async (r) => {
     setPingLoading((prev) => ({ ...prev, [r.id]: true }));
     try {
@@ -609,6 +615,7 @@ export default function RouteresAdmin() {
 
   const pingTodos = () => routers.forEach((r) => pingRouter(r));
 
+  // Ejecuta un respaldo inmediato de la configuración del router.
   const respaldarRouterAhora = async (r) => {
     setRespaldandoId(r.id);
     setMsg(null);
@@ -716,7 +723,7 @@ export default function RouteresAdmin() {
       {tabActiva === 'routers' && (
         <div className="space-y-6">
           <div className="card overflow-hidden">
-        {loading ? (
+        {cargando ? (
           <div role="status" aria-label="Cargando catálogo de routers" className="overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead>

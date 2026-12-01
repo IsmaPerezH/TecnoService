@@ -1,3 +1,5 @@
+"""Dependencias de FastAPI para validar la sesión del usuario y sus permisos por rol."""
+
 import re
 from enum import IntEnum
 from typing import Annotated, Optional
@@ -9,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 from app.config import settings
 from app.database import get_db
-from app.core.security import decode_token, esta_token_revocado, firma_version_password
+from app.core.security import decodificar_token, esta_token_revocado, firma_version_password
 from app.models.usuarios import Usuario
 
 COOKIE_TOKEN_NAME = "tsee_access_token"
@@ -27,6 +29,8 @@ _DEV_ORIGIN_RE = re.compile(
 
 
 class RolIdEnum(IntEnum):
+    """Identificadores fijos de los roles disponibles en el sistema."""
+
     ADMINISTRADOR = 1
     TECNICO = 2
     COBRANZA_VENTAS = 3
@@ -38,6 +42,7 @@ DBSession = Annotated[AsyncSession, Depends(get_db)]
 
 
 def _origen_csrf_valido(request: Request) -> bool:
+    """Comprueba que una petición con cookie venga de un origen permitido."""
     if request.headers.get("x-requested-with"):
         return True
     origin = (request.headers.get("origin") or "").strip().rstrip("/")
@@ -52,6 +57,7 @@ def _origen_csrf_valido(request: Request) -> bool:
 
 
 def _extraer_token(request: Optional[Request], bearer_token: Optional[str]) -> Optional[str]:
+    """Obtiene el token desde la cabecera Authorization o desde la cookie de sesión."""
     if bearer_token:
         return bearer_token
     if request is not None:
@@ -63,11 +69,12 @@ def _extraer_token(request: Optional[Request], bearer_token: Optional[str]) -> O
     return None
 
 
-async def get_current_user(
+async def obtener_usuario_actual(
     request: Request,
     token: Annotated[Optional[str], Depends(oauth2_scheme)],
     db: DBSession,
 ) -> Usuario:
+    """Valida la sesión actual y devuelve el usuario activo, o lanza error 401."""
     err_auth = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="No se pudo validar las credenciales",
@@ -77,7 +84,7 @@ async def get_current_user(
     if not raw_token:
         raise err_auth
     try:
-        payload = decode_token(raw_token)
+        payload = decodificar_token(raw_token)
         username: str | None = payload.get("sub")
         if username is None or esta_token_revocado(payload.get("jti")):
             raise err_auth
@@ -100,16 +107,17 @@ async def get_current_user(
     return user
 
 
-async def get_optional_user(
+async def obtener_usuario_opcional(
     request: Request,
     token: Annotated[Optional[str], Depends(oauth2_scheme)],
     db: DBSession,
 ) -> Optional[Usuario]:
+    """Devuelve el usuario autenticado si hay sesión válida, o None si no la hay."""
     raw_token = _extraer_token(request, token)
     if not raw_token:
         return None
     try:
-        payload = decode_token(raw_token)
+        payload = decodificar_token(raw_token)
         username: str | None = payload.get("sub")
         if not username or esta_token_revocado(payload.get("jti")):
             return None
@@ -128,9 +136,10 @@ async def get_optional_user(
 
 
 def require_roles(*allowed_roles: RolIdEnum):
+    """Crea una validación que solo deja pasar a usuarios con alguno de los roles indicados."""
     permitidos = {int(r) for r in allowed_roles}
 
-    async def _checker(current_user: Annotated[Usuario, Depends(get_current_user)]) -> Usuario:
+    async def _checker(current_user: Annotated[Usuario, Depends(obtener_usuario_actual)]) -> Usuario:
         if current_user.rol_id not in permitidos:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -141,9 +150,10 @@ def require_roles(*allowed_roles: RolIdEnum):
     return _checker
 
 
-async def get_current_admin(
-    current_user: Annotated[Usuario, Depends(get_current_user)],
+async def obtener_admin_actual(
+    current_user: Annotated[Usuario, Depends(obtener_usuario_actual)],
 ) -> Usuario:
+    """Verifica que el usuario en sesión tenga rol de administrador."""
     if current_user.rol_id != RolIdEnum.ADMINISTRADOR:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -152,8 +162,8 @@ async def get_current_admin(
     return current_user
 
 
-CurrentUser = Annotated[Usuario, Depends(get_current_user)]
-CurrentAdmin = Annotated[Usuario, Depends(get_current_admin)]
-OptionalUser = Annotated[Optional[Usuario], Depends(get_optional_user)]
-CobranzaUser = Annotated[Usuario, Depends(require_roles(RolIdEnum.ADMINISTRADOR, RolIdEnum.COBRANZA_VENTAS))]
+UsuarioActual = Annotated[Usuario, Depends(obtener_usuario_actual)]
+AdminActual = Annotated[Usuario, Depends(obtener_admin_actual)]
+UsuarioOpcional = Annotated[Optional[Usuario], Depends(obtener_usuario_opcional)]
+UsuarioCobranza = Annotated[Usuario, Depends(require_roles(RolIdEnum.ADMINISTRADOR, RolIdEnum.COBRANZA_VENTAS))]
 TecnicoUser = Annotated[Usuario, Depends(require_roles(RolIdEnum.ADMINISTRADOR, RolIdEnum.TECNICO))]

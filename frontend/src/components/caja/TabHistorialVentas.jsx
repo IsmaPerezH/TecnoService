@@ -1,3 +1,4 @@
+// Historial de ventas en mostrador con reimpresion de nota y cancelacion.
 import React, { useMemo } from 'react';
 import {
   Search,
@@ -13,6 +14,7 @@ import { formatearFechaHora } from '../../utils/fechas';
 
 const FILAS_HISTORIAL = 6;
 
+// Muestra el historial paginado de ventas de mostrador con búsqueda, reimpresión y cancelación.
 export default function TabHistorialVentas({
   ventas = [],
   cargando = false,

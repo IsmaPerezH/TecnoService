@@ -1,3 +1,5 @@
+"""Asegura columnas e índices faltantes en la base de datos al iniciar."""
+
 import logging
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -644,7 +646,9 @@ _COLUMNAS_SECRETOS_CLIENTE = (
 
 
 async def verificar_y_sincronizar_esquema(session: AsyncSession) -> None:
+    """Aplica cambios pendientes de tablas, índices y reglas si la base está en una revisión anterior."""
     await session.execute(text("SELECT 1"))
+    # Bloqueo temporal para evitar que dos arranques modifiquen el esquema al mismo tiempo
     await session.execute(text("SELECT pg_advisory_xact_lock(202601)"))
     await session.execute(
         text("CREATE TABLE IF NOT EXISTS alembic_version (version_num VARCHAR(32) NOT NULL PRIMARY KEY)")
@@ -735,6 +739,7 @@ async def verificar_y_sincronizar_esquema(session: AsyncSession) -> None:
 
 
 async def recifrar_portal_passwords(session: AsyncSession) -> int:
+    """Cifra las contraseñas de clientes, sectores y routers que aún estén guardadas en texto normal."""
     total = 0
     objetivos = [
         ("clientes", "pppoe_password"),

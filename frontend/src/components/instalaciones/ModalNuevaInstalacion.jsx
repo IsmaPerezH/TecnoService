@@ -1,3 +1,4 @@
+// Asistente para registrar una nueva instalacion, material y firma digital.
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Wrench,
@@ -26,6 +27,7 @@ import {
   resolverModoEfectivoCliente,
 } from '../../utils/modosRouter';
 
+// Asistente de 4 pasos para registrar una instalación con equipos, material, IP y GPS.
 export default function ModalNuevaInstalacion({
   planes,
   tecnicos,
@@ -210,7 +212,8 @@ export default function ModalNuevaInstalacion({
       .catch(() => {});
   }, []);
 
-  const handleSeleccionarCliente = (cli) => {
+  // Precarga el plan, IP, sector y datos de red que ya tenga registrados el cliente elegido.
+  const seleccionarCliente = (cli) => {
     setClienteSeleccionado(cli || null);
     if (!cli) {
       setClienteId('');
@@ -289,7 +292,8 @@ export default function ModalNuevaInstalacion({
     return enCam > 0 ? `En camioneta: ${enCam} · Bodega: ${enBodega}` : `Bodega: ${enBodega}`;
   };
 
-  const handleCambiarOrigenMaterial = (nuevoOrigen) => {
+  // Ajusta de dónde se descontará el material (camioneta, bodega o sin descuento) y limpia equipos no disponibles.
+  const cambiarOrigenMaterial = (nuevoOrigen) => {
     const anterior = origenMaterial;
     setOrigenMaterial(nuevoOrigen);
     if (nuevoOrigen === 'sin_stock') {
@@ -315,6 +319,7 @@ export default function ModalNuevaInstalacion({
     setRouterProductoId((prev) => validarLista(prev, productos));
   };
 
+  // Valida los datos obligatorios del paso actual antes de avanzar al siguiente.
   const avanzarPaso = () => {
     setErrorModal('');
     if (paso === 1 && !clienteId) {
@@ -341,7 +346,8 @@ export default function ModalNuevaInstalacion({
     setPaso((p) => Math.max(1, p - 1));
   };
 
-  const handleCompletarInstalacion = async () => {
+  // Envía la orden de instalación completa al servidor para activar al cliente y descontar inventario.
+  const completarInstalacion = async () => {
     setGuardando(true);
     setErrorModal('');
 
@@ -464,7 +470,7 @@ export default function ModalNuevaInstalacion({
                     setClienteId(id);
                     if (!id) setClienteSeleccionado(null);
                   }}
-                  onSelectCliente={handleSeleccionarCliente}
+                  onSelectCliente={seleccionarCliente}
                   placeholder="Buscar cliente de internet por nombre, IP o teléfono…"
                 />
                 {clienteSeleccionado && (
@@ -627,7 +633,7 @@ export default function ModalNuevaInstalacion({
                     key={opt.id}
                     type="button"
                     disabled={opt.disabled}
-                    onClick={() => handleCambiarOrigenMaterial(opt.id)}
+                    onClick={() => cambiarOrigenMaterial(opt.id)}
                     className={`py-2 px-2.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                       origenMaterial === opt.id
                         ? 'bg-brand-600 text-white border-brand-600'
@@ -1199,7 +1205,7 @@ export default function ModalNuevaInstalacion({
             ) : (
               <button
                 type="button"
-                onClick={handleCompletarInstalacion}
+                onClick={completarInstalacion}
                 disabled={guardando}
                 className="btn btn-primary text-xs flex items-center gap-2 cursor-pointer font-semibold px-4 shadow-xs"
               >

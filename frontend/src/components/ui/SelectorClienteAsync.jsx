@@ -1,7 +1,9 @@
+// Selector asincrono de clientes con busqueda en vivo para formularios.
 import React, { useState, useEffect, useRef } from 'react';
 import { Search, X, Loader2 } from 'lucide-react';
 import api from '../../services/api';
 
+// Campo de búsqueda de clientes que consulta el servidor al escribir y muestra el cliente elegido.
 export default function SelectorClienteAsync({
   value = '',
   onChange,
@@ -32,7 +34,7 @@ export default function SelectorClienteAsync({
       ? selectedCliente
       : null;
 
-  // Hidrata los datos del cliente cuando llega un ID preseleccionado desde fuera
+  // Carga los datos del cliente cuando llega un ID preseleccionado desde fuera
   useEffect(() => {
     if (!idStr) return;
     if (selectedCliente && String(selectedCliente.id) === idStr) return;
@@ -54,7 +56,7 @@ export default function SelectorClienteAsync({
     };
   }, [idStr, selectedCliente]);
 
-  // Consulta asíncrona paginada al abrir o teclear (debounce 250 ms)
+  // Consulta clientes al abrir o escribir esperando 250 ms para no saturar el servidor
   useEffect(() => {
     if (!abierto || disabled) return;
 
@@ -86,16 +88,16 @@ export default function SelectorClienteAsync({
 
   // Cierra el menú al hacer clic fuera del componente
   useEffect(() => {
-    const handleClickOutside = (ev) => {
+    const alClicFuera = (ev) => {
       if (contenedorRef.current && !contenedorRef.current.contains(ev.target)) {
         setAbierto(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('mousedown', alClicFuera);
+    return () => document.removeEventListener('mousedown', alClicFuera);
   }, []);
 
-  const handleSeleccionar = (cliente) => {
+  const seleccionar = (cliente) => {
     setSelectedCliente(cliente);
     setBusqueda('');
     setAbierto(false);
@@ -103,7 +105,7 @@ export default function SelectorClienteAsync({
     onSelectRef.current?.(cliente);
   };
 
-  const handleLimpiar = () => {
+  const limpiar = () => {
     if (disabled) return;
     setSelectedCliente(null);
     setBusqueda('');
@@ -151,7 +153,7 @@ export default function SelectorClienteAsync({
           {!disabled && (
             <button
               type="button"
-              onClick={handleLimpiar}
+              onClick={limpiar}
               title="Cambiar cliente"
               className="shrink-0 rounded-md p-1 text-ink-400 hover:bg-ink-200/70 hover:text-ink-700 transition-colors cursor-pointer"
             >
@@ -203,7 +205,7 @@ export default function SelectorClienteAsync({
                 <li key={c.id}>
                   <button
                     type="button"
-                    onClick={() => handleSeleccionar(c)}
+                    onClick={() => seleccionar(c)}
                     className="w-full px-3 py-2 text-left hover:bg-ink-50 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
