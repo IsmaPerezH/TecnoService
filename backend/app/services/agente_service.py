@@ -2,13 +2,11 @@
 
 import asyncio
 import ipaddress
-import json
 import logging
 import re
-import unicodedata
 from datetime import date, datetime
 from typing import Optional
-import httpx
+
 from sqlalchemy import select, func, or_, cast
 from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,6 +29,17 @@ from app.models.tickets import Ticket, EstadoTicketEnum, PrioridadEnum, TipoTick
 from app.models.promesas import PromesaPago, EstadoPromesaEnum
 from app.models.usuarios import Usuario, LogAuditoria
 from app.services import mikrotik_service
+from app.services.agente_gemini import (
+    clasificar_intencion_con_llm,
+    invocar_gemini as _invocar_gemini,
+    sintetizar_respuesta_con_llm,
+)
+from app.services.agente_intenciones import (
+    STOPWORDS_RAG,
+    clasificar_intencion_local,
+    extraer_horas_prorroga,
+    normalizar_texto,
+)
 from app.services.router_resolver import (
     obtener_router_de_cliente,
     obtener_router_activo_o_primero,
@@ -38,45 +47,15 @@ from app.services.router_resolver import (
     reactivar_cliente_mikrotik,
 )
 from app.services.whatsapp_service import (
-    obtener_configuracion,
     obtener_telefono_soporte,
-    obtener_gemini_api_keys,
     registrar_y_enviar_notificacion,
 )
 
 logger = logging.getLogger(__name__)
 
-STOPWORDS_RAG = {
-    "reinicia", "reiniciar", "reiniciale", "reinicialo", "patea", "patear", "sesion", "equipo",
-    "antena", "router", "modem", "ont", "cpe", "enlace", "arp", "pppoe", "dhcp",
-    "suspende", "suspender", "suspendele", "suspendelo", "corta", "cortar", "cortale",
-    "bloquea", "bloquear", "cancelar", "cancela", "baja", "definitiva",
-    "reactiva", "reactivar", "reactivale", "activalo", "activa", "activar", "habilita", "habilitar",
-    "diagnostica", "diagnosticar", "ping", "estado", "conexion", "red", "cola", "trafico", "velocidad",
-    "busca", "buscar", "consulta", "consultar", "informacion", "datos", "ficha", "saldo", "revisa", "revisar",
-    "envia", "enviar", "enviale", "manda", "mandar", "mandale", "whatsapp", "aviso", "recordatorio",
-    "mensaje", "notifica", "notificar", "notificacion",
-    "crea", "crear", "abre", "abrir", "levanta", "levantar", "registra", "registrar",
-    "ticket", "reporte", "falla", "soporte", "incidencia",
-    "lento", "lentitud", "intermitente", "intermitencia", "noche", "tarde", "manana", "dia",
-    "hoy", "ayer", "rato", "cada", "solo", "sola", "senal", "caido", "caida", "sin", "internet",
-    "urgente", "alta", "media", "baja", "prioridad", "morosos", "moroso", "vencidos", "vencido",
-    "todos", "todas", "lote", "masivo", "general", "resumen", "cuantos", "total", "ingresos",
-    "cobrado", "cobranza", "inventario", "stock",
-    "del", "de", "al", "el", "la", "los", "las", "un", "una", "unos", "unas", "por", "para",
-    "con", "en", "se", "le", "lo", "me", "te", "su", "sus", "mi", "mis", "tu", "tus", "ya",
-    "no", "si", "que", "como", "esta", "estan", "tiene", "tienen", "porque", "cuando", "donde",
-    "quien", "cual", "pero", "mas", "muy", "este", "ese", "esa", "cliente", "clientes",
-    "suscriptor", "suscriptores", "servicio", "favor", "dice", "llego", "pago", "pagado", "ahora",
-}
-
-
-def _normalizar_texto(texto: str) -> str:
-    """Convierte texto a minúsculas sin acentos para comparar comandos e intenciones."""
-    if not texto:
-        return ""
-    nfkd = unicodedata.normalize("NFKD", texto.strip().lower())
-    return nfkd.encode("ascii", "ignore").decode("ascii")
+# Alias internos para conservar las firmas usadas por otros módulos.
+_normalizar_texto = normalizar_texto
+_extraer_horas_prorroga = extraer_horas_prorroga
 
 
 def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tarjetas: list = None, **extra) -> dict:
@@ -89,233 +68,6 @@ def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tar
         "timestamp": datetime.now().strftime("%H:%M:%S"),
         **extra,
     }
-
-
-def _extraer_horas_prorroga(texto: str) -> int:
-    """Detecta en el mensaje si se pidieron 24, 48 o 72 horas de prórroga (24 por defecto)."""
-    norm = _normalizar_texto(texto)
-    m_horas = re.search(r"\b(24|48|72)\s*(?:h|hrs|horas)?\b", norm)
-    if m_horas:
-        return int(m_horas.group(1))
-    if re.search(r"\b(?:1|un)\s*dia\b", norm):
-        return 24
-    if re.search(r"\b(?:2|dos)\s*dias\b", norm):
-        return 48
-    if re.search(r"\b(?:3|tres)\s*dias\b", norm):
-        return 72
-    return 24
-
-
-def clasificar_intencion_local(mensaje: str) -> str:
-    """Detecta la intención del operador con reglas rápidas locales antes de consultar Gemini."""
-    raw = mensaje.strip()
-    norm = _normalizar_texto(raw)
-
-    patrones_saludo = (
-        r"^(?:hola|buenos?\s*dias?|buenas?\s*tardes?|buenas?\s*noches?|que\s*tal|buenas?|saludos?|hey)\b",
-    )
-    if any(re.search(p, norm) for p in patrones_saludo) and len(norm.split()) <= 4:
-        return "saludo" 
-
-    patrones_ticket = (
-        r"\b(?:crea|crear|abre|abrir|levanta|levantar|genera|generar|registra|registrar)\b.*\b(?:ticket|reporte|folio|incidencia)\b",
-        r"\b(?:nuevo|un)\s+ticket\b",
-    )
-    if any(re.search(p, norm) for p in patrones_ticket):
-        return "crear_ticket"
-
-    # Promesas de pago / prórrogas
-    patrones_promesa = (
-        r"\b(?:promesa\s+de\s+pago|prorroga|extension\s+de\s+pago)\b",
-        r"\b(?:dale|darle|dar|concede\w*|otorga\w*)\b.*\b(?:gracia|prorroga|promesa)\b",
-    )
-    if any(re.search(p, norm) for p in patrones_promesa):
-        return "promesa_pago"
-
-    # Consulta de saldo / fecha de pago / corte
-    patrones_saldo = (
-        r"\b(?:cuanto\s+debe|saldo|deuda|adeudo|cuanto\s+tiene\s+que\s+pagar|cuando\s+vence|fecha\s+de\s+(?:corte|vencimiento|pago)|estado\s+de\s+cuenta)\b",
-        r"\b(?:al\s+corriente|va\s+al\s+corriente|esta\s+al\s+corriente|debe\s+meses)\b",
-    )
-    if any(re.search(p, norm) for p in patrones_saldo):
-        return "consultar_saldo"
-
-    # Catálogo de planes y tarifas
-    patrones_planes = (
-        r"\b(?:que\s+planes|lista\s+de\s+planes|paquetes\s+de\s+internet|tarifas|cuanto\s+cuesta\s+el\s+plan|planes\s+disponibles|megas\s+ofrecemos|velocidades\s+disponibles)\b",
-        r"\bplanes\s+de\s+internet\b",
-    )
-    if any(re.search(p, norm) for p in patrones_planes):
-        return "consultar_planes"
-
-    es_pregunta = "por que" in norm or "porque no" in norm or raw.startswith("¿") or raw.endswith("?")
-    tiene_negacion = bool(
-        re.search(r"\bno\s+(?:le\s+|lo\s+|la\s+)?(?:suspend\w+|cort\w+|bloque\w+|reinici\w+|cancel\w+|mand\w+|envi\w+)\b", norm)
-    )
-
-    if not es_pregunta and not tiene_negacion:
-        if re.search(r"\b(?:cancela|cancelar|da\s+de\s+baja|dar\s+de\s+baja)\b.*\b(?:servicio|cliente|suscriptor|contrato)\b", norm):
-            return "cancelar_servicio"
-
-        if (
-            re.search(r"\b(?:suspende|suspender|suspendele|suspendelo|bloquea|bloquear)\b", norm)
-            or re.search(r"\b(?:corta|cortar|cortale)\s+(?:el\s+)?(?:servicio|internet|a\b)", norm)
-        ) and not re.search(r"\bse\s+(?:le\s+)?(?:corta|suspende|bloquea)\b", norm):
-            return "suspender_servicio"
-
-        if (
-            re.search(r"\b(?:reactiva\w*|activa\w*|habilita\w*)\b|\bquita\w*\s+de\s+morosos\b", norm)
-            and not re.search(r"\b(?:desactiva\w*|inactiva\w*)\b", norm)
-        ):
-            return "reactivar_servicio"
-
-        if (
-            re.search(r"\b(?:reinicia|reiniciar|reiniciale|reinicialo|patea|patear)\b|\b(?:renueva|libera)\s+(?:la\s+)?(?:sesion|arp)\b", norm)
-            and not re.search(r"\bse\s+(?:le\s+)?reinicia\b|\breinicia\s+solo\b", norm)
-        ):
-            return "reiniciar_sesion"
-
-        pide_wa = bool(
-            re.search(r"\b(?:envia\w*|enviar|manda\w*|mandar|notifica\w*|notificar)\b.*\b(?:whatsapp|aviso|recordatorio|mensaje)\b", norm)
-            or re.search(r"\b(?:whatsapp|aviso|recordatorio)\b.*\b(?:a|para)\b", norm)
-        ) and not re.search(r"\bno\s+(?:le\s+)?llego\b", norm)
-
-        if pide_wa:
-            if re.search(r"\b(?:todos|todas|vencidos|morosos|lote|masivo)\b", norm):
-                return "whatsapp_masivo_vencidos"
-            return "enviar_whatsapp"
-
-    if re.search(r"\b(?:cuantos|resumen|metricas|ingresos|cobrado|recaudacion|inventario|stock|estado\s+del\s+router|como\s+esta\s+el\s+router|como\s+esta\s+la\s+red)\b", norm):
-        return "resumen_operativo"
-
-    return "diagnostico_cliente"
-
-
-def _obtener_modelos_gemini(cfg: dict) -> list[str]:
-    """Devuelve la lista ordenada de modelos Gemini a intentar, empezando por el configurado."""
-    modelo_cfg = cfg.get("gemini_model") or "gemini-3-flash-preview"
-    modelos_unicos: list[str] = []
-    for m in (modelo_cfg, "gemini-3-flash-preview", "gemini-2.5-flash", "gemini-1.5-flash"):
-        if m and m not in modelos_unicos:
-            modelos_unicos.append(m)
-    return modelos_unicos
-
-
-async def _invocar_gemini(
-    system_instruction: str,
-    contenido: str,
-    *,
-    temperature: float,
-    max_tokens: int,
-    json_mode: bool = False,
-    timeout: float = 8.0,
-    imagen_base64: Optional[str] = None,
-    mime_type: str = "image/jpeg",
-) -> Optional[str]:
-    """Envía una consulta a Gemini rotando entre las claves y modelos disponibles si falla cuota."""
-    cfg = obtener_configuracion()
-    keys = obtener_gemini_api_keys()
-    if not keys:
-        return None
-
-    gen_cfg = {
-        "temperature": temperature,
-        "maxOutputTokens": max_tokens,
-        "thinkingConfig": {"thinkingBudget": 0},
-    }
-    if json_mode:
-        gen_cfg["responseMimeType"] = "application/json"
-
-    parts_usuario: list[dict] = [{"text": contenido}]
-    if imagen_base64:
-        parts_usuario.append({"inline_data": {"mime_type": mime_type, "data": imagen_base64}})
-
-    payload = {
-        "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": [{"parts": parts_usuario}],
-        "generationConfig": gen_cfg,
-    }
-    modelos_unicos = _obtener_modelos_gemini(cfg)
-
-    try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
-            for idx, key in enumerate(keys):
-                headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
-                for model in modelos_unicos:
-                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                    r = await client.post(url, headers=headers, json=payload)
-                    if r.status_code == 200:
-                        parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
-                        texto = "".join(p.get("text", "") for p in parts).strip()
-                        if texto:
-                            return texto
-                    elif r.status_code in (429, 403, 503):
-                        logger.warning(
-                            "Gemini API Key #%d agotó cuota o arrojó HTTP %s con modelo %s. Probando siguiente clave...",
-                            idx + 1,
-                            r.status_code,
-                            model,
-                        )
-                        break
-                    elif r.status_code != 404:
-                        break
-    except Exception as exc:
-        logger.warning("Fallo al consultar Gemini: %s", exc)
-    return None
-
-
-async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
-    """Usa Gemini para identificar la intención y el cliente mencionado en el mensaje."""
-    instruccion = (
-        "Eres el clasificador de herramientas del Agente de Red de Tecno Service Eben-Ezer (TSEE).\n"
-        "Analiza la instrucción o consulta del operador y responde ÚNICAMENTE un objeto JSON válido con las claves:\n"
-        "{\n"
-        '  "intencion": "<una de: resumen_operativo | diagnostico_cliente | consultar_saldo | promesa_pago | consultar_planes | reiniciar_sesion | suspender_servicio | reactivar_servicio | cancelar_servicio | enviar_whatsapp | whatsapp_masivo_vencidos | crear_ticket>",\n'
-        '  "busqueda_cliente": "<nombre completo, dirección IP, ID numérico o cadena vacía>",\n'
-        '  "horas_prorroga": 24\n'
-        "}\n\n"
-        "Reglas estrictas:\n"
-        "1. Si el usuario pregunta cuánto debe, cuándo vence el pago o su saldo, usa 'consultar_saldo'.\n"
-        "2. Si pide prórroga, gracia o promesa de pago, usa 'promesa_pago' (extrae 24, 48 o 72 en horas_prorroga).\n"
-        "3. Si pregunta por paquetes, costos, planes o megas de internet, usa 'consultar_planes'.\n"
-        "4. Si el usuario pide abrir/crear un ticket o reportar una falla, usa 'crear_ticket'.\n"
-        "5. Si es una pregunta ('¿por qué está lento...?') o tiene negación ('no suspendas'), usa 'diagnostico_cliente'."
-    )
-    raw = await _invocar_gemini(instruccion, mensaje, temperature=0.0, max_tokens=300, json_mode=True, timeout=7.5)
-    if not raw:
-        return None
-    try:
-        return json.loads(raw)
-    except Exception:
-        return None
-
-
-async def sintetizar_respuesta_con_llm(
-    mensaje_usuario: str,
-    intencion: str,
-    contexto_datos: dict,
-    respuesta_base: str,
-) -> str:
-    """Redacta una respuesta natural con Gemini usando únicamente los datos reales consultados."""
-    system_instruction = (
-        "Eres el asistente inteligente de operaciones y redes de Tecno Service Eben-Ezer (TSEE), un proveedor de internet (ISP) en México.\n"
-        "Tu objetivo es dar una respuesta clara, concisa, técnica pero humana al operador.\n\n"
-        "Reglas obligatorias:\n"
-        "1. Basa tus respuestas estrictamente en los datos del sistema y de MikroTik proporcionados en el contexto.\n"
-        "2. No inventes direcciones IP, pings, modelos de router ni saldos que no figuren en los datos.\n"
-        "3. Sé conciso y profesional (máximo 2 a 4 párrafos cortos o viñetas según sea apropiado).\n"
-        "4. En diagnósticos de red, interpreta los valores: si el ping es menor a 35ms es excelente; si la latencia es alta o hay pérdida, señálalo; si la cola simple está cerca del límite contratado, menciona saturación de ancho de banda local.\n"
-        "5. Usa formato Markdown limpio con negritas para nombres y código para direcciones IP o comandos."
-    )
-    prompt = (
-        f"Instrucción del operador: \"{mensaje_usuario}\"\n"
-        f"Intención del sistema: {intencion}\n"
-        f"Datos del sistema / RouterOS MikroTik:\n{json.dumps(contexto_datos, ensure_ascii=False, indent=2, default=str)}\n\n"
-        f"Respuesta técnica preliminar de referencia:\n{respuesta_base}\n\n"
-        "Genera la respuesta final para el operador en español, clara, profesional y lista para leer:"
-    )
-    texto = await _invocar_gemini(system_instruction, prompt, temperature=0.2, max_tokens=800, timeout=8.5)
-    return texto or respuesta_base
 
 
 async def buscar_clientes_rag(
