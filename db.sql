@@ -814,9 +814,22 @@ INSERT INTO sectores (id, nombre, descripcion, ubicacion, latitud, longitud, rou
     17.69750000, -97.47110000, NULL, TRUE);
 SELECT setval('sectores_id_seq', (SELECT MAX(id) FROM sectores));
 
+CREATE TABLE consumo_clientes (
+    id SERIAL PRIMARY KEY,
+    cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+    fecha TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    bajada_mbps NUMERIC(8,2) NOT NULL DEFAULT 0,
+    subida_mbps NUMERIC(8,2) NOT NULL DEFAULT 0,
+    bytes_bajada BIGINT NOT NULL DEFAULT 0,
+    bytes_subida BIGINT NOT NULL DEFAULT 0,
+    contador_bajada BIGINT NOT NULL DEFAULT 0,
+    contador_subida BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_consumo_clientes_cliente_fecha ON consumo_clientes (cliente_id, fecha DESC);
+
 CREATE TABLE alembic_version (
     version_num VARCHAR(32) NOT NULL PRIMARY KEY
 );
-INSERT INTO alembic_version (version_num) VALUES ('0020');
+INSERT INTO alembic_version (version_num) VALUES ('0021');
 
 COMMIT;

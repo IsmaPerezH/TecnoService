@@ -27,7 +27,7 @@ TECNO-SERVICE/
 │       ├── services/         # Cliente HTTP Axios con manejo de JWT
 │       └── utils/            # Alertas, fechas, GPS e impresión directa
 ├── docker-compose.yml        # PostgreSQL 16 + Evolution API (WhatsApp)
-├── db.sql                    # Esquema inicial de la base de datos (31 tablas + alembic_version)
+├── db.sql                    # Esquema inicial de la base de datos (32 tablas + alembic_version)
 ├── iniciar_sistema.bat       # Arranque en modo desarrollo
 ├── iniciar_produccion.bat    # Arranque en modo producción (build estático + backend)
 └── .env.example              # Plantilla global de variables de entorno

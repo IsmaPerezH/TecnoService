@@ -15,7 +15,7 @@ from app.routers import (
     ventas, sectores, dashboard, agente, logs,
 )
 from app.core.scheduler import iniciar_scheduler, detener_scheduler, tarea_horarios_servicio
-from app.core.schema_sync import verificar_y_sincronizar_esquema
+from app.core.migrations import aplicar_migraciones
 from app.core.bootstrap import advertir_credenciales_por_defecto
 
 logger = logging.getLogger(__name__)
@@ -36,11 +36,16 @@ logging.getLogger("uvicorn.access").addFilter(_FiltroRutasRuidosas())
 async def lifespan(app: FastAPI):
     """Prepara la base de datos y tareas programadas al arrancar, y libera recursos al apagar."""
     try:
+        await aplicar_migraciones()
+    except Exception:
+        logger.exception("No se pudieron aplicar las migraciones; se cancela el arranque")
+        raise
+
+    try:
         async with AsyncSessionLocal() as session:
-            await verificar_y_sincronizar_esquema(session)
             await advertir_credenciales_por_defecto(session)
     except Exception as e:
-        logger.error("No se pudo conectar a la BD o verificar el esquema: %s", e)
+        logger.warning("No se pudieron revisar las credenciales por defecto: %s", e)
 
     iniciar_scheduler()
     try:

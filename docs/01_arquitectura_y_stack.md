@@ -52,7 +52,7 @@ TECNO-SERVICE/
 │       ├── components/        # Componentes reutilizables, modales y gráficas
 │       └── utils/             # Fechas, GPS, impresión térmica/recibos y alertas
 ├── whatsapp/                  # Microservicio Node.js para sesión y envío de WhatsApp
-├── db.sql                     # Esquema inicial de PostgreSQL (31 tablas + alembic_version)
+├── db.sql                     # Esquema inicial de PostgreSQL (32 tablas + alembic_version)
 ├── docker-compose.yml         # Contenedores de PostgreSQL 16 y WhatsApp
 └── docs/                      # Esta documentación técnica, diagramas y capturas
 ```

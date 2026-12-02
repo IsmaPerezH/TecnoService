@@ -2,7 +2,7 @@
 
 ## 2.1 Motor y estrategia de esquema
 
-La persistencia del sistema reside en **PostgreSQL 16** corriendo dentro del contenedor `tsee_postgres` con zona horaria fija en `America/Mexico_City`. El esquema actual en `db.sql` contiene **32 tablas en total** (**31 tablas del sistema** mapeadas en `backend/app/models/` más la tabla técnica `alembic_version` para control de migraciones), junto con tipos `ENUM`, llaves foráneas e índices parciales.
+La persistencia del sistema reside en **PostgreSQL 16** corriendo dentro del contenedor `tsee_postgres` con zona horaria fija en `America/Mexico_City`. El esquema actual en `db.sql` contiene **33 tablas en total** (**32 tablas del sistema** mapeadas en `backend/app/models/` más la tabla técnica `alembic_version` para control de migraciones), junto con tipos `ENUM`, llaves foráneas e índices parciales.
 
 ## 2.2 Modelo Entidad-Relación principal
 
@@ -12,7 +12,7 @@ La entidad central del sistema es `clientes`, alrededor de la cual giran la fact
 
 > **Imagen para Word:** insertar `docs/diagramas/02_modelo_datos_erd.png`.
 
-## 2.3 Catálogo completo de las 31 tablas (+ `alembic_version`)
+## 2.3 Catálogo completo de las 32 tablas (+ `alembic_version`)
 
 | Dominio | Archivo ORM (`backend/app/models/`) | Tablas reales en `db.sql` | Cantidad |
 |---|---|---|---|
@@ -23,10 +23,10 @@ La entidad central del sistema es `clientes`, alrededor de la cual giran la fact
 | Routers y respaldos MikroTik | `routers.py` | `routers`, `respaldos_mikrotik` | 2 |
 | Soporte técnico | `tickets.py` | `tickets`, `comentarios_ticket` | 2 |
 | Promesas de pago | `promesas.py` | `promesas_pago` | 1 |
-| Monitoreo de red | `monitoreo.py` | `sector_incidentes` | 1 |
+| Monitoreo de red | `monitoreo.py` | `sector_incidentes`, `consumo_clientes` | 2 |
 | Respaldos de base de datos | `respaldos.py` | `respaldos_bd` | 1 |
 | Control de migraciones | *(Alembic)* | `alembic_version` | 1 |
-| **Total en `db.sql`** | | | **32** |
+| **Total en `db.sql`** | | | **33** |
 
 ## 2.4 Reglas clave de integridad
 

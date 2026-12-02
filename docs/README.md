@@ -29,7 +29,7 @@ Todos los diagramas se encuentran en `docs/diagramas/` en blanco y negro clásic
 
 | Archivo PNG (para Word) | Versión editable (Draw.io) | Contenido |
 |---|---|---|
-| `diagramas/01_arquitectura_sistema.png` | `diagramas/01_arquitectura_sistema.drawio` | Arquitectura de 3 capas actualizada (React 19, FastAPI, 31 tablas + Alembic, MikroTik, WhatsApp) |
+| `diagramas/01_arquitectura_sistema.png` | `diagramas/01_arquitectura_sistema.drawio` | Arquitectura de 3 capas actualizada (React 19, FastAPI, 32 tablas + Alembic, MikroTik, WhatsApp) |
 | `diagramas/02_modelo_datos_erd.png` | `diagramas/02_modelo_datos_erd.drawio` | Modelo Entidad-Relación de las tablas principales |
 | `diagramas/03_flujo_cobranza_mikrotik.png` | `diagramas/03_flujo_cobranza_mikrotik.drawio` | Secuencia de registro de pago, reactivación MikroTik y aviso WhatsApp |
 | `diagramas/04_despliegue_infraestructura.png` | `diagramas/04_despliegue_infraestructura.drawio` | Topología física de despliegue en Windows, Docker y red WISP |
