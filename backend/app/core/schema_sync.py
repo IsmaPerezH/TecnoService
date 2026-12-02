@@ -7,7 +7,7 @@ from app.core.crypto import encrypt_secret
 
 logger = logging.getLogger(__name__)
 
-REVISION_ESQUEMA_ACTUAL = "0020"
+REVISION_ESQUEMA_ACTUAL = "0021"
 
 _DDL_IDEMPOTENTE = [
     "ALTER TABLE productos ADD COLUMN IF NOT EXISTS codigo_barras VARCHAR(100);",
@@ -633,6 +633,20 @@ _DDL_IDEMPOTENTE = [
         END IF;
     END $$;
     """,
+    """
+    CREATE TABLE IF NOT EXISTS consumo_clientes (
+        id SERIAL PRIMARY KEY,
+        cliente_id INTEGER NOT NULL REFERENCES clientes(id) ON DELETE CASCADE,
+        fecha TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+        bajada_mbps NUMERIC(8,2) NOT NULL DEFAULT 0,
+        subida_mbps NUMERIC(8,2) NOT NULL DEFAULT 0,
+        bytes_bajada BIGINT NOT NULL DEFAULT 0,
+        bytes_subida BIGINT NOT NULL DEFAULT 0,
+        contador_bajada BIGINT NOT NULL DEFAULT 0,
+        contador_subida BIGINT NOT NULL DEFAULT 0
+    );
+    """,
+    "CREATE INDEX IF NOT EXISTS idx_consumo_clientes_cliente_fecha ON consumo_clientes (cliente_id, fecha DESC);",
 ]
 
 _COLUMNAS_SECRETOS_CLIENTE = (

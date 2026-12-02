@@ -1,7 +1,8 @@
 // Modal para consultar y ajustar el material asignado a cada tecnico.
-import React from 'react';
-import { Truck, RotateCcw, Trash2, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Truck, RotateCcw, Trash2, Loader2, ScanBarcode } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
+import EscanerCodigoBarras from './EscanerCodigoBarras';
 
 // Modal para traspasar artículos desde la bodega hacia la camioneta de un técnico.
 export function ModalTraspasoTecnico({
@@ -15,12 +16,46 @@ export function ModalTraspasoTecnico({
   errorModal,
   onSubmit,
 }) {
+  const [escanerAbierto, setEscanerAbierto] = useState(false);
+  const [avisoEscaneo, setAvisoEscaneo] = useState('');
+
   if (!open) return null;
 
   const productosConStock = productos.filter((p) => parseFloat(p.stock_actual || 0) > 0);
 
+  const handleCodigoTraspaso = (codigo) => {
+    const term = codigo.trim().toLowerCase();
+    const match = productosConStock.find(
+      (p) =>
+        (p.codigo_barras && p.codigo_barras.trim().toLowerCase() === term) ||
+        (p.modelo && p.modelo.trim().toLowerCase() === term)
+    );
+    if (!match) {
+      setAvisoEscaneo(`Código "${codigo}" no encontrado o sin existencias en bodega.`);
+      return;
+    }
+    setAvisoEscaneo('');
+    const pid = String(match.id);
+    setFormTraspaso((prev) => {
+      const detalles = [...(prev.detalles || [])];
+      const idx = detalles.findIndex((d) => String(d.producto_id) === pid);
+      if (idx >= 0) {
+        detalles[idx] = {
+          ...detalles[idx],
+          cantidad: (parseFloat(detalles[idx].cantidad) || 0) + 1,
+        };
+      } else if (detalles.length === 1 && !detalles[0].producto_id) {
+        detalles[0] = { producto_id: pid, cantidad: 1 };
+      } else {
+        detalles.push({ producto_id: pid, cantidad: 1 });
+      }
+      return { ...prev, detalles };
+    });
+  };
+
   return (
-    <Modal
+    <>
+      <Modal
       open={true}
       onClose={onClose}
       title="Cargar material a camioneta"
@@ -54,6 +89,7 @@ export function ModalTraspasoTecnico({
     >
       <form id="form-traspaso-tecnico" onSubmit={onSubmit} className="space-y-4 text-xs">
         {errorModal && <AlertBanner type="error" message={errorModal} />}
+        {avisoEscaneo && <AlertBanner type="warning" message={avisoEscaneo} />}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -88,24 +124,35 @@ export function ModalTraspasoTecnico({
         <div className="space-y-2 border-t border-ink-100 pt-3">
           <div className="flex items-center justify-between">
             <label className="label mb-0">Artículos a traspasar desde bodega</label>
-            <button
-              type="button"
-              onClick={() =>
-                setFormTraspaso({
-                  ...formTraspaso,
-                  detalles: [
-                    ...formTraspaso.detalles,
-                    {
-                      producto_id: productosConStock[0]?.id ? String(productosConStock[0].id) : '',
-                      cantidad: 1,
-                    },
-                  ],
-                })
-              }
-              className="text-xs text-brand-600 hover:text-brand-800 font-semibold cursor-pointer"
-            >
-              + Agregar artículo
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEscanerAbierto(true)}
+                title="Escanear código de barras"
+                aria-label="Escanear código de barras"
+                className="btn btn-secondary p-1.5"
+              >
+                <ScanBarcode className="w-4 h-4 text-ink-600" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setFormTraspaso({
+                    ...formTraspaso,
+                    detalles: [
+                      ...formTraspaso.detalles,
+                      {
+                        producto_id: productosConStock[0]?.id ? String(productosConStock[0].id) : '',
+                        cantidad: 1,
+                      },
+                    ],
+                  })
+                }
+                className="text-xs text-brand-600 hover:text-brand-800 font-semibold cursor-pointer"
+              >
+                + Agregar artículo
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2 max-h-52 overflow-y-auto pr-1">
@@ -161,7 +208,15 @@ export function ModalTraspasoTecnico({
           </div>
         </div>
       </form>
-    </Modal>
+      </Modal>
+
+      <EscanerCodigoBarras
+        open={escanerAbierto}
+        onClose={() => setEscanerAbierto(false)}
+        titulo="Escanear artículo para camioneta"
+        onDetectado={handleCodigoTraspaso}
+      />
+    </>
   );
 }
 

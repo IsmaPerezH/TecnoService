@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Optional, TYPE_CHECKING
 from decimal import Decimal
-from sqlalchemy import String, Integer, Numeric, Text, ForeignKey, DateTime, func, CheckConstraint
+from sqlalchemy import String, Integer, BigInteger, Numeric, Text, ForeignKey, DateTime, Index, func, CheckConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.database import Base
 
@@ -34,3 +34,23 @@ class SectorIncidente(Base):
     )
 
     sector: Mapped["Sector"] = relationship("Sector")
+
+
+class ConsumoCliente(Base):
+    """Muestra periódica del consumo de internet (velocidad y bytes) de un cliente."""
+
+    __tablename__ = "consumo_clientes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id", ondelete="CASCADE"), nullable=False)
+    fecha: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    bajada_mbps: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False, default=0)
+    subida_mbps: Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=False, default=0)
+    bytes_bajada: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    bytes_subida: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    contador_bajada: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    contador_subida: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+
+    __table_args__ = (
+        Index("idx_consumo_clientes_cliente_fecha", "cliente_id", "fecha"),
+    )

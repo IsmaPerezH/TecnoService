@@ -14,9 +14,11 @@ import {
   Loader2,
   Radio,
   HardDrive,
+  Activity,
 } from 'lucide-react';
 import { PageHeader, PageTabs, ActionButton, Modal, EmptyState, AlertBanner, ToastNotification, ConfirmModal, SkeletonTableRows } from '../components/ui';
 import TablaAntenas from '../components/antenas/TablaAntenas';
+import TabDiagnosticoIps from '../components/red/TabDiagnosticoIps';
 import {
   MODOS_CONTROL_ROUTER,
   MODOS_CORTE_ROUTER,
@@ -697,13 +699,19 @@ export default function RouteresAdmin() {
     ) : null;
 
   const titleActual =
-    tabActiva === 'routers' ? 'Routers MikroTik' : 'Antenas Principales';
+    tabActiva === 'routers'
+      ? 'Routers MikroTik'
+      : tabActiva === 'antenas'
+        ? 'Antenas Principales'
+        : 'Diagnóstico de IPs';
 
-  const iconActual = tabActiva === 'routers' ? Router : Radio;
+  const iconActual =
+    tabActiva === 'routers' ? Router : tabActiva === 'antenas' ? Radio : Activity;
 
   const tabsDisponibles = [
     { id: 'routers', label: 'Routers MikroTik', icon: Router },
     { id: 'antenas', label: 'Antenas Principales', icon: Radio },
+    ...(esAdmin ? [{ id: 'diagnostico_ips', label: 'Diagnóstico de IPs', icon: Activity }] : []),
   ];
 
   return (
@@ -1007,6 +1015,15 @@ export default function RouteresAdmin() {
           onRecargar={cargarAntenas}
           modalAntena={modalAntena}
           setModalAntena={setModalAntena}
+        />
+      )}
+
+      {tabActiva === 'diagnostico_ips' && esAdmin && (
+        <TabDiagnosticoIps
+          onNotificar={(type, _title, message) => {
+            setMsg({ type, text: message });
+            setTimeout(() => setMsg(null), 4000);
+          }}
         />
       )}
 

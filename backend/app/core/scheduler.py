@@ -17,6 +17,7 @@ from app.services.respaldo_bd_service import (
     obtener_configuracion_respaldos_bd,
 )
 from app.services.monitor_service import obtener_tablero_completo_noc
+from app.services.consumo_service import recolectar_consumo_clientes
 from app.services.whatsapp_service import despachar_notificaciones_pendientes
 
 logger = logging.getLogger(__name__)
@@ -63,6 +64,16 @@ async def tarea_monitoreo_noc():
             await obtener_tablero_completo_noc(db, forzar_recarga=True)
     except Exception:
         logger.exception("[SCHEDULER] Error al actualizar monitoreo NOC")
+
+
+async def tarea_recolectar_consumo():
+    """Registra muestras de velocidad y bytes consumidos de clientes activos cada 5 minutos."""
+    try:
+        res = await recolectar_consumo_clientes()
+        if res.get("muestras"):
+            logger.debug("[SCHEDULER] Consumo guardado: %s muestras (%s routers).", res["muestras"], res["routers"])
+    except Exception:
+        logger.exception("[SCHEDULER] Error al recolectar consumo de clientes")
 
 
 async def tarea_horarios_servicio():
@@ -192,6 +203,7 @@ def iniciar_scheduler():
         (tarea_nocturna_vencimientos, CronTrigger(hour=0, minute=1), "barrido_nocturno_tsee", "Barrido diario de vencimientos"),
         (tarea_despacho_matutino_whatsapp, CronTrigger(hour=9, minute=0), "despacho_whatsapp_matutino_tsee", "Despacho matutino WhatsApp (09:00 hrs)"),
         (tarea_monitoreo_noc, CronTrigger(minute="*/3"), "monitoreo_noc_tsee", "Actualizacion en segundo plano del tablero NOC (cada 3 min)"),
+        (tarea_recolectar_consumo, CronTrigger(minute="*/5"), "consumo_clientes_tsee", "Muestreo de consumo de clientes MikroTik (cada 5 min)"),
     )
     for fn, trigger, job_id, nombre in tareas_base:
         scheduler.add_job(fn, trigger=trigger, id=job_id, name=nombre, replace_existing=True, coalesce=True, max_instances=1)

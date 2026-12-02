@@ -1,7 +1,8 @@
 // Modales para crear vales de salida de material y registrar devoluciones.
-import React from 'react';
-import { Truck, CheckCircle2, Trash2, Loader2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Truck, CheckCircle2, Trash2, Loader2, ScanBarcode } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
+import EscanerCodigoBarras from './EscanerCodigoBarras';
 
 // Modal para generar un vale de salida con los artículos que se entregan a un técnico.
 export function ModalNuevoVale({
@@ -15,10 +16,44 @@ export function ModalNuevoVale({
   errorModal,
   onSubmit,
 }) {
+  const [escanerAbierto, setEscanerAbierto] = useState(false);
+  const [avisoEscaneo, setAvisoEscaneo] = useState('');
+
   if (!open) return null;
 
+  const handleCodigoVale = (codigo) => {
+    const term = codigo.trim().toLowerCase();
+    const match = productos.find(
+      (p) =>
+        (p.codigo_barras && p.codigo_barras.trim().toLowerCase() === term) ||
+        (p.modelo && p.modelo.trim().toLowerCase() === term)
+    );
+    if (!match) {
+      setAvisoEscaneo(`Código "${codigo}" no encontrado en el catálogo.`);
+      return;
+    }
+    setAvisoEscaneo('');
+    const pid = String(match.id);
+    setFormNuevoVale((prev) => {
+      const detalles = [...(prev.detalles || [])];
+      const idx = detalles.findIndex((d) => String(d.producto_id) === pid);
+      if (idx >= 0) {
+        detalles[idx] = {
+          ...detalles[idx],
+          cantidad_entregada: (parseFloat(detalles[idx].cantidad_entregada) || 0) + 1,
+        };
+      } else if (detalles.length === 1 && !detalles[0].producto_id) {
+        detalles[0] = { producto_id: pid, cantidad_entregada: 1 };
+      } else {
+        detalles.push({ producto_id: pid, cantidad_entregada: 1 });
+      }
+      return { ...prev, detalles };
+    });
+  };
+
   return (
-    <Modal
+    <>
+      <Modal
       open={true}
       onClose={onClose}
       title="Nuevo Vale de Salida a Campo"
@@ -52,6 +87,7 @@ export function ModalNuevoVale({
     >
       <form id="form-nuevo-vale" onSubmit={onSubmit} className="space-y-4 text-xs">
         {errorModal && <AlertBanner type="error" message={errorModal} />}
+        {avisoEscaneo && <AlertBanner type="warning" message={avisoEscaneo} />}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -86,24 +122,35 @@ export function ModalNuevoVale({
         <div className="space-y-2 border-t border-ink-100 pt-3">
           <div className="flex items-center justify-between">
             <label className="label mb-0">Artículos y Cantidades a Entregar</label>
-            <button
-              type="button"
-              onClick={() =>
-                setFormNuevoVale({
-                  ...formNuevoVale,
-                  detalles: [
-                    ...formNuevoVale.detalles,
-                    {
-                      producto_id: productos[0]?.id ? String(productos[0].id) : '',
-                      cantidad_entregada: 1,
-                    },
-                  ],
-                })
-              }
-              className="text-xs text-brand-600 hover:text-brand-800 font-semibold cursor-pointer"
-            >
-              + Agregar otro artículo
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setEscanerAbierto(true)}
+                title="Escanear código de barras"
+                aria-label="Escanear código de barras"
+                className="btn btn-secondary p-1.5"
+              >
+                <ScanBarcode className="w-4 h-4 text-ink-600" />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setFormNuevoVale({
+                    ...formNuevoVale,
+                    detalles: [
+                      ...formNuevoVale.detalles,
+                      {
+                        producto_id: productos[0]?.id ? String(productos[0].id) : '',
+                        cantidad_entregada: 1,
+                      },
+                    ],
+                  })
+                }
+                className="text-xs text-brand-600 hover:text-brand-800 font-semibold cursor-pointer"
+              >
+                + Agregar otro artículo
+              </button>
+            </div>
           </div>
 
           <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -159,7 +206,15 @@ export function ModalNuevoVale({
           </div>
         </div>
       </form>
-    </Modal>
+      </Modal>
+
+      <EscanerCodigoBarras
+        open={escanerAbierto}
+        onClose={() => setEscanerAbierto(false)}
+        titulo="Escanear artículo para vale"
+        onDetectado={handleCodigoVale}
+      />
+    </>
   );
 }
 

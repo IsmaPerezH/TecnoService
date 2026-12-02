@@ -45,6 +45,7 @@ import {
 } from '../components/ui';
 import ModalClienteForm from '../components/clientes/ModalClienteForm';
 import TabTicketsCliente from '../components/clientes/TabTicketsCliente';
+import GraficaConsumoCliente from '../components/clientes/GraficaConsumoCliente';
 import { imprimirReciboPago } from '../utils/impresion';
 import { etiquetaModoControl, etiquetaTipoConexion } from '../utils/modosRouter';
 
@@ -621,6 +622,7 @@ export default function ClienteDetalle() {
       )}
 
       {tabActiva === 'perfil' && (
+        <div className="space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="card p-5 bg-white border border-ink-200 space-y-3.5 flex flex-col justify-between">
             <div className="space-y-3.5">
@@ -907,6 +909,14 @@ export default function ClienteDetalle() {
               </a>
             </div>
           </div>
+        </div>
+
+        {(cliente.ip_asignada || cliente.pppoe_usuario) && (
+          <GraficaConsumoCliente
+            clienteId={cliente.id}
+            traficoEnVivo={traficoEnVivo}
+          />
+        )}
         </div>
       )}
 

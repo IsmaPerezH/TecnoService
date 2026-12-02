@@ -12,9 +12,11 @@ import {
   Check,
   CheckCircle2,
   Loader2,
+  ScanBarcode,
 } from 'lucide-react';
 import api from '../../services/api';
 import { Modal, AlertBanner, SelectorClienteAsync } from '../ui';
+import EscanerCodigoBarras from '../inventario/EscanerCodigoBarras';
 import {
   obtenerUbicacionNavegador,
   manejarCambioCoordenada,
@@ -80,6 +82,24 @@ export default function ModalNuevaInstalacion({
   const [pppoePassword, setPppoePassword] = useState('');
   const [origenMaterial, setOrigenMaterial] = useState(origenInicial || 'auto');
   const [routers, setRouters] = useState([]);
+  const [campoEscaneo, setCampoEscaneo] = useState(null);
+
+  const formatearMacEscaneada = (raw) => {
+    const limpio = String(raw || '').replace(/[^a-fA-F0-9]/g, '').toUpperCase();
+    if (limpio.length === 12) {
+      return limpio.match(/.{1,2}/g).join(':');
+    }
+    return String(raw || '').trim();
+  };
+
+  const handleCodigoInstalacion = (codigo) => {
+    const val = String(codigo || '').trim();
+    if (!val || !campoEscaneo) return;
+    if (campoEscaneo === 'antena_serie') setAntenaSerie(val);
+    else if (campoEscaneo === 'antena_mac') setAntenaMac(formatearMacEscaneada(val));
+    else if (campoEscaneo === 'router_serie') setRouterSerie(val);
+    else if (campoEscaneo === 'router_mac') setRouterMac(formatearMacEscaneada(val));
+  };
 
   const stockCamionetaTecnico = stockTecnicos.filter(
     (s) => String(s.tecnico_id) === String(tecnicoId) && parseFloat(s.cantidad || 0) > 0
@@ -674,23 +694,45 @@ export default function ModalNuevaInstalacion({
                 </div>
                 <div>
                   <label className="label text-[10px]">Número de Serie</label>
-                  <input
-                    type="text"
-                    value={antenaSerie}
-                    onChange={(e) => setAntenaSerie(e.target.value)}
-                    placeholder="S/N de la antena"
-                    className="input font-mono text-xs bg-white"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={antenaSerie}
+                      onChange={(e) => setAntenaSerie(e.target.value)}
+                      placeholder="S/N de la antena"
+                      className="input font-mono text-xs bg-white flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCampoEscaneo('antena_serie')}
+                      title="Escanear número de serie"
+                      aria-label="Escanear número de serie de antena"
+                      className="btn btn-secondary p-1.5 shrink-0"
+                    >
+                      <ScanBarcode className="w-3.5 h-3.5 text-ink-600" />
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="label text-[10px]">Dirección MAC</label>
-                  <input
-                    type="text"
-                    value={antenaMac}
-                    onChange={(e) => setAntenaMac(e.target.value)}
-                    placeholder="ej. 78:8A:20:..."
-                    className="input font-mono text-xs bg-white"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={antenaMac}
+                      onChange={(e) => setAntenaMac(e.target.value)}
+                      placeholder="ej. 78:8A:20:..."
+                      className="input font-mono text-xs bg-white flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCampoEscaneo('antena_mac')}
+                      title="Escanear dirección MAC"
+                      aria-label="Escanear dirección MAC de antena"
+                      className="btn btn-secondary p-1.5 shrink-0"
+                    >
+                      <ScanBarcode className="w-3.5 h-3.5 text-ink-600" />
+                    </button>
+                  </div>
                 </div>
               </div>
               {origenMaterial === 'sin_stock' && !antenaProductoId && (
@@ -737,23 +779,45 @@ export default function ModalNuevaInstalacion({
                 </div>
                 <div>
                   <label className="label text-[10px]">Número de Serie</label>
-                  <input
-                    type="text"
-                    value={routerSerie}
-                    onChange={(e) => setRouterSerie(e.target.value)}
-                    placeholder="S/N del router"
-                    className="input font-mono text-xs bg-white"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={routerSerie}
+                      onChange={(e) => setRouterSerie(e.target.value)}
+                      placeholder="S/N del router"
+                      className="input font-mono text-xs bg-white flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCampoEscaneo('router_serie')}
+                      title="Escanear número de serie"
+                      aria-label="Escanear número de serie de router"
+                      className="btn btn-secondary p-1.5 shrink-0"
+                    >
+                      <ScanBarcode className="w-3.5 h-3.5 text-ink-600" />
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="label text-[10px]">Dirección MAC</label>
-                  <input
-                    type="text"
-                    value={routerMac}
-                    onChange={(e) => setRouterMac(e.target.value)}
-                    placeholder="ej. C4:71:54:..."
-                    className="input font-mono text-xs bg-white"
-                  />
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="text"
+                      value={routerMac}
+                      onChange={(e) => setRouterMac(e.target.value)}
+                      placeholder="ej. C4:71:54:..."
+                      className="input font-mono text-xs bg-white flex-1"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setCampoEscaneo('router_mac')}
+                      title="Escanear dirección MAC"
+                      aria-label="Escanear dirección MAC de router"
+                      className="btn btn-secondary p-1.5 shrink-0"
+                    >
+                      <ScanBarcode className="w-3.5 h-3.5 text-ink-600" />
+                    </button>
+                  </div>
                 </div>
               </div>
               {origenMaterial === 'sin_stock' && !routerProductoId && (
@@ -1225,6 +1289,15 @@ export default function ModalNuevaInstalacion({
           </div>
         </div>
       </div>
+
+      <EscanerCodigoBarras
+        open={Boolean(campoEscaneo)}
+        onClose={() => setCampoEscaneo(null)}
+        titulo={
+          campoEscaneo?.includes('mac') ? 'Escanear dirección MAC' : 'Escanear número de serie'
+        }
+        onDetectado={handleCodigoInstalacion}
+      />
     </Modal>
   );
 }

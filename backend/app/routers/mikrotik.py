@@ -12,6 +12,7 @@ from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza
 from app.models.clientes import Cliente, Plan, EstadoClienteEnum
 from app.models.usuarios import LogAuditoria
 from app.services import mikrotik_service, monitor_service
+from app.services.consumo_service import obtener_historial_consumo, muestrear_cliente_ahora
 from app.services.router_resolver import (
     aprovisionar_servicio_mikrotik,
     ejecutar_reactivacion_mikrotik,
@@ -356,6 +357,36 @@ async def trafico_cliente(
         )
     except Exception as e:
         raise HTTPException(status_code=503, detail=detalle_error_router(e, "No se pudo consultar tráfico en tiempo real."))
+
+
+@router.get("/clientes/{cliente_id}/consumo")
+async def historial_consumo_cliente(
+    cliente_id: int,
+    usuario_actual: UsuarioActual,
+    periodo: str = Query(default="24h", pattern="^(24h|7d|30d)$"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Devuelve el historial de consumo (velocidad Mbps y volumen GB) del cliente."""
+    cliente = await db.get(Cliente, cliente_id)
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    return await obtener_historial_consumo(db, cliente_id, periodo=periodo)
+
+
+@router.post("/clientes/{cliente_id}/consumo/muestrear")
+async def muestrear_consumo_cliente(
+    cliente_id: int,
+    usuario_actual: UsuarioActual,
+    db: AsyncSession = Depends(get_db),
+):
+    """Toma una muestra inmediata del tráfico del cliente y la guarda en el historial."""
+    cliente = await db.get(Cliente, cliente_id)
+    if not cliente:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado")
+    try:
+        return await muestrear_cliente_ahora(db, cliente)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=detalle_error_router(e, "No se pudo muestrear el consumo."))
 
 
 @router.post("/trafico-lote")
