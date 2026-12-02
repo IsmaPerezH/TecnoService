@@ -1,8 +1,8 @@
 // Lector de codigos de barras y QR usando la camara del dispositivo.
-import React, { useEffect, useId, useRef, useState } from 'react';
-import { Html5Qrcode } from 'html5-qrcode';
+import React, { useId, useRef } from 'react';
 import { Camera, Loader2, ScanBarcode, Upload } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
+import { useLectorCodigoBarras } from '../../hooks/useLectorCodigoBarras';
 
 // Modal que escanea códigos de barras y QR desde la cámara en vivo o desde una fotografía.
 export default function EscanerCodigoBarras({
@@ -13,146 +13,24 @@ export default function EscanerCodigoBarras({
 }) {
   const rawId = useId().replace(/:/g, '');
   const readerId = `tsee-barcode-${rawId}`;
-  const qrRef = useRef(null);
   const inputFileRef = useRef(null);
-  const detectadoRef = useRef(false);
 
-  const [iniciando, setIniciando] = useState(false);
-  const [camaraActiva, setCamaraActiva] = useState(false);
-  const [sinHttps, setSinHttps] = useState(false);
-  const [errorCamara, setErrorCamara] = useState('');
-  const [procesandoFoto, setProcesandoFoto] = useState(false);
-
-  // Detiene la cámara y libera el lector de códigos de barras de forma segura.
-  const detenerCamara = async () => {
-    const inst = qrRef.current;
-    if (!inst) return;
-    try {
-      if (inst.isScanning) {
-        await inst.stop();
-      }
-    } catch {
-      // ignorar error al detener si ya estaba cerrada
-    }
-    try {
-      inst.clear();
-    } catch {
-      // ignorar
-    }
-    qrRef.current = null;
-    setCamaraActiva(false);
-  };
-
-  const onDetectadoRef = useRef(onDetectado);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onDetectadoRef.current = onDetectado;
-    onCloseRef.current = onClose;
-  }, [onDetectado, onClose]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    let cancelado = false;
-    detectadoRef.current = false;
-
-    const esContextoSeguro =
-      typeof window !== 'undefined' &&
-      (window.isSecureContext ||
-        window.location.hostname === 'localhost' ||
-        window.location.hostname === '127.0.0.1');
-
-    queueMicrotask(() => {
-      if (cancelado) return;
-      setErrorCamara('');
-      setSinHttps(!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia);
-    });
-
-    if (!esContextoSeguro || !navigator?.mediaDevices?.getUserMedia) {
-      return () => {
-        cancelado = true;
-      };
-    }
-
-    const iniciar = async () => {
-      setIniciando(true);
-      try {
-        const html5Qr = new Html5Qrcode(readerId);
-        qrRef.current = html5Qr;
-        await html5Qr.start(
-          { facingMode: 'environment' },
-          {
-            fps: 10,
-            qrbox: { width: 250, height: 140 },
-            aspectRatio: 1.5,
-          },
-          async (decodedText) => {
-            const codigo = String(decodedText || '').trim();
-            if (!codigo || detectadoRef.current) return;
-            detectadoRef.current = true;
-            await detenerCamara();
-            onDetectadoRef.current?.(codigo);
-            onCloseRef.current?.();
-          },
-          () => {}
-        );
-        if (!cancelado) {
-          setCamaraActiva(true);
-        } else {
-          await detenerCamara();
-        }
-      } catch (err) {
-        if (!cancelado) {
-          const msg = String(err?.message || err || '');
-          if (msg.toLowerCase().includes('permission') || msg.toLowerCase().includes('notallowed')) {
-            setErrorCamara('Permiso de cámara denegado. Puedes usar el botón de foto para leer el código.');
-          } else {
-            setErrorCamara('No se pudo abrir la cámara en vivo. Puedes tomar una foto del código.');
-          }
-        }
-      } finally {
-        if (!cancelado) setIniciando(false);
-      }
-    };
-
-    const timer = setTimeout(iniciar, 80);
-    return () => {
-      cancelado = true;
-      clearTimeout(timer);
-      detenerCamara();
-    };
-  }, [open, readerId]);
+  const {
+    iniciando,
+    camaraActiva,
+    sinHttps,
+    errorCamara,
+    procesandoFoto,
+    detenerCamara,
+    leerDesdeFoto,
+  } = useLectorCodigoBarras({ open, readerId, onDetectado, onClose });
 
   // Lee un código de barras o QR a partir de una imagen seleccionada por el usuario.
   const fotoCodigo = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-
-    setProcesandoFoto(true);
-    setErrorCamara('');
-    try {
-      await detenerCamara();
-      const lector = new Html5Qrcode(readerId);
-      const resultado = await lector.scanFile(file, false);
-      try {
-        lector.clear();
-      } catch {
-        // ignorar
-      }
-      const codigo = String(resultado || '').trim();
-      if (codigo) {
-        onDetectado?.(codigo);
-        onClose?.();
-      } else {
-        setErrorCamara('No se detectó ningún código de barras en la foto.');
-      }
-    } catch {
-      setErrorCamara('No se pudo leer un código de barras en esa foto. Acércate más y asegúrate de tener buena luz.');
-    } finally {
-      setProcesandoFoto(false);
-    }
+    await leerDesdeFoto(file);
   };
 
   if (!open) return null;

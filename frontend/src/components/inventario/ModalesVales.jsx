@@ -1,7 +1,8 @@
 // Modales para crear vales de salida de material y registrar devoluciones.
-import React, { useState } from 'react';
+import React from 'react';
 import { Truck, CheckCircle2, Trash2, Loader2, ScanBarcode } from 'lucide-react';
 import { Modal, AlertBanner } from '../ui';
+import { useEscanerProducto } from '../../hooks/useEscanerProducto';
 import EscanerCodigoBarras from './EscanerCodigoBarras';
 
 // Modal para generar un vale de salida con los artículos que se entregan a un técnico.
@@ -16,40 +17,15 @@ export function ModalNuevoVale({
   errorModal,
   onSubmit,
 }) {
-  const [escanerAbierto, setEscanerAbierto] = useState(false);
-  const [avisoEscaneo, setAvisoEscaneo] = useState('');
+  const { escanerAbierto, avisoEscaneo, abrirEscaner, cerrarEscaner, handleCodigo } =
+    useEscanerProducto({
+      productos,
+      setForm: setFormNuevoVale,
+      campoItems: 'detalles',
+      campoCantidad: 'cantidad_entregada',
+    });
 
   if (!open) return null;
-
-  const handleCodigoVale = (codigo) => {
-    const term = codigo.trim().toLowerCase();
-    const match = productos.find(
-      (p) =>
-        (p.codigo_barras && p.codigo_barras.trim().toLowerCase() === term) ||
-        (p.modelo && p.modelo.trim().toLowerCase() === term)
-    );
-    if (!match) {
-      setAvisoEscaneo(`Código "${codigo}" no encontrado en el catálogo.`);
-      return;
-    }
-    setAvisoEscaneo('');
-    const pid = String(match.id);
-    setFormNuevoVale((prev) => {
-      const detalles = [...(prev.detalles || [])];
-      const idx = detalles.findIndex((d) => String(d.producto_id) === pid);
-      if (idx >= 0) {
-        detalles[idx] = {
-          ...detalles[idx],
-          cantidad_entregada: (parseFloat(detalles[idx].cantidad_entregada) || 0) + 1,
-        };
-      } else if (detalles.length === 1 && !detalles[0].producto_id) {
-        detalles[0] = { producto_id: pid, cantidad_entregada: 1 };
-      } else {
-        detalles.push({ producto_id: pid, cantidad_entregada: 1 });
-      }
-      return { ...prev, detalles };
-    });
-  };
 
   return (
     <>
@@ -125,7 +101,7 @@ export function ModalNuevoVale({
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setEscanerAbierto(true)}
+                onClick={abrirEscaner}
                 title="Escanear código de barras"
                 aria-label="Escanear código de barras"
                 className="btn btn-secondary p-1.5"
@@ -210,9 +186,9 @@ export function ModalNuevoVale({
 
       <EscanerCodigoBarras
         open={escanerAbierto}
-        onClose={() => setEscanerAbierto(false)}
+        onClose={cerrarEscaner}
         titulo="Escanear artículo para vale"
-        onDetectado={handleCodigoVale}
+        onDetectado={handleCodigo}
       />
     </>
   );

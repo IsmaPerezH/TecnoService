@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { Package, ArrowDownRight, Plus, Trash2, Loader2, Camera, ScanBarcode, CheckCircle2 } from 'lucide-react';
 import { Modal, AlertBanner, ConfirmModal } from '../ui';
 import api from '../../services/api';
+import { useEscanerProducto } from '../../hooks/useEscanerProducto';
 import EscanerCodigoBarras from './EscanerCodigoBarras';
 import CamaraFotoProducto from './CamaraFotoProducto';
 
@@ -344,41 +345,15 @@ export function ModalEntradaStock({
   onCambiarItem,
   onSubmit,
 }) {
-  const [escanerStockAbierto, setEscanerStockAbierto] = useState(false);
-  const [avisoEscaneo, setAvisoEscaneo] = useState('');
+  const { escanerAbierto, avisoEscaneo, abrirEscaner, cerrarEscaner, handleCodigo } =
+    useEscanerProducto({
+      productos,
+      setForm: setFormStock,
+      campoItems: 'items',
+      campoCantidad: 'cantidad',
+    });
 
   if (!open) return null;
-
-  // Busca el código escaneado en el catálogo y suma una unidad en la lista de entrada.
-  const codigoStock = (codigo) => {
-    const term = codigo.trim().toLowerCase();
-    const match = productos.find(
-      (p) =>
-        (p.codigo_barras && p.codigo_barras.trim().toLowerCase() === term) ||
-        (p.modelo && p.modelo.trim().toLowerCase() === term)
-    );
-    if (!match) {
-      setAvisoEscaneo(`Código "${codigo}" no encontrado en el catálogo.`);
-      return;
-    }
-    setAvisoEscaneo('');
-    const prodIdStr = String(match.id);
-    setFormStock((prev) => {
-      const items = [...(prev.items || [])];
-      const idxExist = items.findIndex((it) => String(it.producto_id) === prodIdStr);
-      if (idxExist >= 0) {
-        items[idxExist] = {
-          ...items[idxExist],
-          cantidad: (parseFloat(items[idxExist].cantidad) || 0) + 1,
-        };
-      } else if (items.length === 1 && !items[0].producto_id) {
-        items[0] = { producto_id: prodIdStr, cantidad: 1 };
-      } else {
-        items.push({ producto_id: prodIdStr, cantidad: 1 });
-      }
-      return { ...prev, items };
-    });
-  };
 
   return (
     <>
@@ -427,7 +402,7 @@ export function ModalEntradaStock({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setEscanerStockAbierto(true)}
+                  onClick={abrirEscaner}
                   title="Escanear código de barras"
                   aria-label="Escanear código de barras"
                   className="btn btn-secondary p-1.5"
@@ -508,10 +483,10 @@ export function ModalEntradaStock({
       </Modal>
 
       <EscanerCodigoBarras
-        open={escanerStockAbierto}
-        onClose={() => setEscanerStockAbierto(false)}
+        open={escanerAbierto}
+        onClose={cerrarEscaner}
         titulo="Escanear entrada de stock"
-        onDetectado={codigoStock}
+        onDetectado={handleCodigo}
       />
     </>
   );
