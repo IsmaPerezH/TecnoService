@@ -117,27 +117,6 @@ def calcular_dias_pagados(monto: Decimal | float | int, precio_mensual: Decimal 
     return max(dias_proporcional, dias_por_tarifa)
 
 
-def monto_ciclo(
-    precio_mensual: Decimal | float | int,
-    ciclo_inicio: date,
-    ciclo_fin: date,
-    desde: date,
-    hasta: date,
-    dias_semana: Optional[list[int]] = None,
-) -> Decimal:
-    """Calcula el cobro completo o proporcional de un ciclo de facturación."""
-    precio = Decimal(str(precio_mensual))
-    dias_ciclo = contar_dias_activos(ciclo_inicio, ciclo_fin, dias_semana)
-    dias_cubiertos = contar_dias_activos(desde, hasta, dias_semana)
-    if dias_ciclo <= 0:
-        return Decimal("0.00")
-    if dias_cubiertos >= dias_ciclo:
-        return precio.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-    return (precio * dias_cubiertos / dias_ciclo).quantize(
-        Decimal("0.01"), rounding=ROUND_HALF_UP
-    )
-
-
 async def generar_folio_secuencial(
     db: AsyncSession, modelo, prefijo_codigo: str, lock_id: int
 ) -> str:

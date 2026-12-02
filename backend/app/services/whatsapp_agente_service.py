@@ -31,12 +31,6 @@ _message_ids_procesados: dict[str, float] = {}
 _message_ids_lock = asyncio.Lock()
 
 
-def limpiar_sesiones_wa() -> None:
-    """Reinicia el estado en memoria de conversaciones WhatsApp (útil en pruebas)."""
-    _sesiones_wa.clear()
-    _message_ids_procesados.clear()
-
-
 def _limpiar_expiradas(ahora: float) -> None:
     """Elimina de memoria las conversaciones que superaron el tiempo de inactividad."""
     expiradas = [
