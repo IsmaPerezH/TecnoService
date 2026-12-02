@@ -14,6 +14,7 @@ from app.core.scheduler import (
 )
 from app.database import get_db
 from app.models.routers import RespaldoMikrotik, Router
+from app.models.usuarios import LogAuditoria
 from app.routers.respaldos_comun import (
     eliminar_respaldo_auditado,
     estado_respaldos,
