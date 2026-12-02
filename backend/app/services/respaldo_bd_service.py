@@ -10,27 +10,27 @@ import shutil
 import subprocess
 import tempfile
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Optional
 from urllib.parse import unquote, urlparse
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import AsyncSessionLocal
 from app.models.respaldos import RespaldoBaseDatos
-from app.services.respaldo_service import (
+from app.services.respaldo_comun import (
     _BACKEND_DIR,
     _REPO_ROOT,
     _slug_seguro,
+    aplicar_retencion,
     aplicar_subida_drive_modelo,
+    eliminar_respaldo_con_archivos,
     guardar_config_json,
     leer_config_json,
-    limpiar_carpeta_drive,
-    limpiar_nombre_remote,
     normalizar_campos_agenda_drive,
     obtener_estado_rclone,
+    subir_respaldo_existente,
 )
 
 logger = logging.getLogger(__name__)
@@ -101,7 +101,9 @@ def guardar_configuracion_respaldos_bd(datos: dict) -> dict:
     return guardar_config_json(CONFIG_BD_PATH, actualizado)
 
 
-def resolver_archivo_respaldo_bd(respaldo: RespaldoBaseDatos) -> tuple[str, str]:
+def resolver_archivo_respaldo_bd(
+    respaldo: RespaldoBaseDatos, _tipo: str | None = None
+) -> tuple[str, str]:
     """Valida y devuelve la ruta segura en disco de un archivo de respaldo."""
     nombre = respaldo.archivo
     if not nombre:
@@ -322,39 +324,23 @@ async def _intentar_subida_drive_bd(respaldo: RespaldoBaseDatos, cfg: dict) -> N
     )
 
 
+def _ids_ultimo_exitoso(todos) -> set[int]:
+    """Conserva el respaldo exitoso más reciente de la base de datos."""
+    ultimo_bueno_id = next((x.id for x in todos if x.estado == "ok"), None)
+    return {ultimo_bueno_id} if ultimo_bueno_id is not None else set()
+
+
 async def aplicar_retencion_bd_local(db: AsyncSession, dias_retencion: int) -> int:
     """Borra respaldos locales más antiguos que la retención, conservando siempre el último exitoso."""
-    if dias_retencion <= 0:
-        return 0
-    limite = datetime.now(timezone.utc) - timedelta(days=dias_retencion)
-    res = await db.execute(
-        select(RespaldoBaseDatos).order_by(RespaldoBaseDatos.creado_en.desc(), RespaldoBaseDatos.id.desc())
+    return await aplicar_retencion(
+        db,
+        RespaldoBaseDatos,
+        dias_retencion,
+        conservar_fn=_ids_ultimo_exitoso,
+        resolver_fn=resolver_archivo_respaldo_bd,
+        tipos=("sql",),
+        etiqueta="respaldo BD",
     )
-    todos = res.scalars().all()
-
-    ultimo_bueno_id: Optional[int] = next((x.id for x in todos if x.estado == "ok"), None)
-    eliminados = 0
-    for item in todos:
-        if item.id == ultimo_bueno_id:
-            continue
-        fecha = item.creado_en
-        if fecha.tzinfo is None:
-            fecha = fecha.replace(tzinfo=timezone.utc)
-        if fecha >= limite:
-            continue
-        try:
-            ruta, _ = resolver_archivo_respaldo_bd(item)
-            os.remove(ruta)
-        except FileNotFoundError:
-            pass
-        except Exception as exc:
-            logger.warning("No se pudo eliminar archivo antiguo de respaldo BD %s: %s", item.id, exc)
-        await db.delete(item)
-        eliminados += 1
-
-    if eliminados:
-        await db.flush()
-    return eliminados
 
 
 async def ejecutar_respaldo_bd(
@@ -425,19 +411,19 @@ async def subir_respaldo_bd_existente_a_drive(
 ) -> RespaldoBaseDatos:
     """Reintenta la subida a Google Drive de un respaldo local ya generado."""
     cfg = cfg or obtener_configuracion_respaldos_bd()
-    cfg_forzado = {**cfg, "drive_habilitado": True}
-    await _intentar_subida_drive_bd(respaldo, cfg_forzado)
-    await db.flush()
-    await db.refresh(respaldo)
-    return respaldo
+    return await subir_respaldo_existente(
+        respaldo,
+        db,
+        cfg=cfg,
+        intentar_fn=_intentar_subida_drive_bd,
+    )
 
 
 async def eliminar_respaldo_bd(respaldo: RespaldoBaseDatos, db: AsyncSession) -> None:
     """Elimina del disco y de la base de datos un respaldo específico."""
-    try:
-        ruta, _ = resolver_archivo_respaldo_bd(respaldo)
-        os.remove(ruta)
-    except FileNotFoundError:
-        pass
-    await db.delete(respaldo)
-    await db.flush()
+    await eliminar_respaldo_con_archivos(
+        respaldo,
+        db,
+        resolver_fn=resolver_archivo_respaldo_bd,
+        tipos=("sql",),
+    )

@@ -5,7 +5,6 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import AdminActual
@@ -15,7 +14,14 @@ from app.core.scheduler import (
 )
 from app.database import get_db
 from app.models.routers import RespaldoMikrotik, Router
-from app.models.usuarios import LogAuditoria
+from app.routers.respaldos_comun import (
+    eliminar_respaldo_auditado,
+    estado_respaldos,
+    guardar_configuracion_auditada,
+    listar_historial,
+    obtener_respaldo_o_404,
+    subir_a_drive_o_502,
+)
 from app.schemas.routers import RespaldoMikrotikConfigSchema, RespaldoMikrotikRead
 from app.services import respaldo_service
 
@@ -30,18 +36,11 @@ class EjecutarRespaldoRequest(BaseModel):
 
 async def _estado_payload_async(cfg: dict) -> dict:
     """Arma el resumen de configuración, estado de rclone y próxima ejecución."""
-    rclone_estado, dir_local = await asyncio.to_thread(
-        lambda: (
-            respaldo_service.obtener_estado_rclone(cfg.get("rclone_remote")),
-            respaldo_service.obtener_directorio_respaldos(),
-        )
+    return await estado_respaldos(
+        cfg,
+        directorio_fn=respaldo_service.obtener_directorio_respaldos,
+        proxima_fn=obtener_proxima_ejecucion_respaldos,
     )
-    return {
-        "config": cfg,
-        "rclone": rclone_estado,
-        "proxima_ejecucion": obtener_proxima_ejecucion_respaldos(),
-        "directorio_local": dir_local,
-    }
 
 
 @router.get("/config")
@@ -58,24 +57,17 @@ async def actualizar_configuracion(
     db: AsyncSession = Depends(get_db),
 ):
     """Guarda la configuración de respaldos MikroTik y reprograma el horario automático."""
-    anteriores = await asyncio.to_thread(respaldo_service.obtener_configuracion_respaldos)
-    try:
-        actualizado = await asyncio.to_thread(respaldo_service.guardar_configuracion_respaldos, payload.model_dump())
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-    reprogramar_respaldos_mikrotik(actualizado)
-
-    db.add(LogAuditoria(
-        usuario_id=current_admin.id,
+    actualizado = await guardar_configuracion_auditada(
+        db,
+        current_admin,
+        payload,
+        obtener_fn=respaldo_service.obtener_configuracion_respaldos,
+        guardar_fn=respaldo_service.guardar_configuracion_respaldos,
+        reprogramar_fn=reprogramar_respaldos_mikrotik,
         accion="actualizar_config_respaldos",
         modulo="respaldos_mikrotik",
         referencia_tabla="routers",
-        referencia_id=0,
-        datos_anteriores=anteriores,
-        datos_nuevos=actualizado,
-    ))
-    await db.flush()
+    )
     return await _estado_payload_async(actualizado)
 
 
@@ -97,21 +89,10 @@ async def listar_respaldos(
     limite: int = Query(default=50, ge=1, le=200),
 ):
     """Lista los respaldos de routers registrados, con filtro opcional por router."""
-    consulta = select(RespaldoMikrotik).order_by(
-        RespaldoMikrotik.creado_en.desc(), RespaldoMikrotik.id.desc()
+    filtro = RespaldoMikrotik.router_id == router_id if router_id is not None else None
+    return await listar_historial(
+        db, RespaldoMikrotik, RespaldoMikrotikRead, limite, filtro
     )
-    if router_id is not None:
-        consulta = consulta.where(RespaldoMikrotik.router_id == router_id)
-
-    items = (await db.execute(consulta.limit(limite))).scalars().all()
-    count_q = select(func.count(RespaldoMikrotik.id))
-    if router_id is not None:
-        count_q = count_q.where(RespaldoMikrotik.router_id == router_id)
-    total = int((await db.execute(count_q)).scalar() or 0)
-    return {
-        "total": total,
-        "items": [RespaldoMikrotikRead.model_validate(item) for item in items],
-    }
 
 
 @router.post("/ejecutar")
@@ -167,17 +148,15 @@ async def reintentar_subida_drive(
     db: AsyncSession = Depends(get_db),
 ):
     """Reintenta subir a Google Drive un respaldo local ya generado."""
-    respaldo = await db.get(RespaldoMikrotik, respaldo_id)
-    if not respaldo:
-        raise HTTPException(status_code=404, detail="Respaldo no encontrado.")
-
-    actualizado = await respaldo_service.subir_respaldo_existente_a_drive(respaldo, db)
-    if actualizado.drive_estado == "error":
-        raise HTTPException(
-            status_code=502,
-            detail=actualizado.drive_error or "No se pudo subir el respaldo a Google Drive vía rclone.",
-        )
-    return RespaldoMikrotikRead.model_validate(actualizado)
+    respaldo = await obtener_respaldo_o_404(
+        db, RespaldoMikrotik, respaldo_id, "Respaldo no encontrado."
+    )
+    return await subir_a_drive_o_502(
+        db,
+        respaldo,
+        subir_fn=respaldo_service.subir_respaldo_existente_a_drive,
+        schema=RespaldoMikrotikRead,
+    )
 
 
 @router.get("/{respaldo_id}/descargar/{tipo}")
@@ -210,19 +189,16 @@ async def borrar_respaldo(
     db: AsyncSession = Depends(get_db),
 ):
     """Elimina un respaldo de router de disco y de base de datos."""
-    respaldo = await db.get(RespaldoMikrotik, respaldo_id)
-    if not respaldo:
-        raise HTTPException(status_code=404, detail="Respaldo no encontrado.")
-
-    nombre_router = respaldo.router_nombre
-    await respaldo_service.eliminar_respaldo(respaldo, db)
-    db.add(LogAuditoria(
-        usuario_id=current_admin.id,
+    respaldo = await obtener_respaldo_o_404(
+        db, RespaldoMikrotik, respaldo_id, "Respaldo no encontrado."
+    )
+    return await eliminar_respaldo_auditado(
+        db,
+        respaldo,
+        eliminar_fn=respaldo_service.eliminar_respaldo,
+        current_admin=current_admin,
         accion="eliminar_respaldo_mikrotik",
         modulo="respaldos_mikrotik",
         referencia_tabla="respaldos_mikrotik",
-        referencia_id=respaldo_id,
-        datos_anteriores={"router_nombre": nombre_router},
-    ))
-    await db.flush()
-    return {"mensaje": "Respaldo eliminado correctamente."}
+        datos_anteriores={"router_nombre": respaldo.router_nombre},
+    )

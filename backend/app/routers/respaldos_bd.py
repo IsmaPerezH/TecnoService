@@ -4,7 +4,6 @@ import asyncio
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
-from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import AdminActual
@@ -14,7 +13,14 @@ from app.core.scheduler import (
 )
 from app.database import get_db
 from app.models.respaldos import RespaldoBaseDatos
-from app.models.usuarios import LogAuditoria
+from app.routers.respaldos_comun import (
+    eliminar_respaldo_auditado,
+    estado_respaldos,
+    guardar_configuracion_auditada,
+    listar_historial,
+    obtener_respaldo_o_404,
+    subir_a_drive_o_502,
+)
 from app.schemas.respaldos_bd import RespaldoBDConfigSchema, RespaldoBDRead
 from app.services import respaldo_bd_service
 
@@ -23,20 +29,12 @@ router = APIRouter(prefix="/respaldos-bd", tags=["Respaldos Base de Datos"])
 
 async def _estado_payload_async(cfg: dict) -> dict:
     """Arma el resumen de configuración, herramienta de respaldo, rclone y próximo horario."""
-    herramienta, rclone_estado, dir_local = await asyncio.to_thread(
-        lambda: (
-            respaldo_bd_service.obtener_estado_herramienta_bd(),
-            respaldo_bd_service.obtener_estado_rclone(cfg.get("rclone_remote")),
-            respaldo_bd_service.obtener_directorio_respaldos_bd(),
-        )
+    return await estado_respaldos(
+        cfg,
+        herramienta_fn=respaldo_bd_service.obtener_estado_herramienta_bd,
+        directorio_fn=respaldo_bd_service.obtener_directorio_respaldos_bd,
+        proxima_fn=obtener_proxima_ejecucion_respaldos_bd,
     )
-    return {
-        "config": cfg,
-        "herramienta": herramienta,
-        "rclone": rclone_estado,
-        "proxima_ejecucion": obtener_proxima_ejecucion_respaldos_bd(),
-        "directorio_local": dir_local,
-    }
 
 
 @router.get("/config")
@@ -53,24 +51,17 @@ async def actualizar_configuracion(
     db: AsyncSession = Depends(get_db),
 ):
     """Guarda la configuración de respaldos de base de datos y reprograma el horario."""
-    anteriores = await asyncio.to_thread(respaldo_bd_service.obtener_configuracion_respaldos_bd)
-    try:
-        actualizado = await asyncio.to_thread(respaldo_bd_service.guardar_configuracion_respaldos_bd, payload.model_dump())
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
-
-    reprogramar_respaldos_bd(actualizado)
-
-    db.add(LogAuditoria(
-        usuario_id=current_admin.id,
+    actualizado = await guardar_configuracion_auditada(
+        db,
+        current_admin,
+        payload,
+        obtener_fn=respaldo_bd_service.obtener_configuracion_respaldos_bd,
+        guardar_fn=respaldo_bd_service.guardar_configuracion_respaldos_bd,
+        reprogramar_fn=reprogramar_respaldos_bd,
         accion="actualizar_config_respaldos_bd",
         modulo="RESPALDOS_BD",
         referencia_tabla="respaldos_bd",
-        referencia_id=0,
-        datos_anteriores=anteriores,
-        datos_nuevos=actualizado,
-    ))
-    await db.flush()
+    )
     return await _estado_payload_async(actualizado)
 
 
@@ -91,15 +82,7 @@ async def listar_respaldos_bd(
     limite: int = Query(default=50, ge=1, le=200),
 ):
     """Lista los respaldos de base de datos ordenados del más reciente al más antiguo."""
-    consulta = select(RespaldoBaseDatos).order_by(
-        RespaldoBaseDatos.creado_en.desc(), RespaldoBaseDatos.id.desc()
-    )
-    items = (await db.execute(consulta.limit(limite))).scalars().all()
-    total = int((await db.execute(select(func.count(RespaldoBaseDatos.id)))).scalar() or 0)
-    return {
-        "total": total,
-        "items": [RespaldoBDRead.model_validate(item) for item in items],
-    }
+    return await listar_historial(db, RespaldoBaseDatos, RespaldoBDRead, limite)
 
 
 @router.post("/ejecutar")
@@ -144,17 +127,15 @@ async def reintentar_subida_drive(
     db: AsyncSession = Depends(get_db),
 ):
     """Reintenta subir a Google Drive un respaldo de base de datos existente."""
-    respaldo = await db.get(RespaldoBaseDatos, respaldo_id)
-    if not respaldo:
-        raise HTTPException(status_code=404, detail="Respaldo de base de datos no encontrado.")
-
-    actualizado = await respaldo_bd_service.subir_respaldo_bd_existente_a_drive(respaldo, db)
-    if actualizado.drive_estado == "error":
-        raise HTTPException(
-            status_code=502,
-            detail=actualizado.drive_error or "No se pudo subir el respaldo a Google Drive vía rclone.",
-        )
-    return RespaldoBDRead.model_validate(actualizado)
+    respaldo = await obtener_respaldo_o_404(
+        db, RespaldoBaseDatos, respaldo_id, "Respaldo de base de datos no encontrado."
+    )
+    return await subir_a_drive_o_502(
+        db,
+        respaldo,
+        subir_fn=respaldo_bd_service.subir_respaldo_bd_existente_a_drive,
+        schema=RespaldoBDRead,
+    )
 
 
 @router.get("/{respaldo_id}/descargar")
@@ -184,19 +165,16 @@ async def borrar_respaldo_bd(
     db: AsyncSession = Depends(get_db),
 ):
     """Elimina un respaldo de base de datos del disco y del historial."""
-    respaldo = await db.get(RespaldoBaseDatos, respaldo_id)
-    if not respaldo:
-        raise HTTPException(status_code=404, detail="Respaldo de base de datos no encontrado.")
-
-    archivo = respaldo.archivo
-    await respaldo_bd_service.eliminar_respaldo_bd(respaldo, db)
-    db.add(LogAuditoria(
-        usuario_id=current_admin.id,
+    respaldo = await obtener_respaldo_o_404(
+        db, RespaldoBaseDatos, respaldo_id, "Respaldo de base de datos no encontrado."
+    )
+    return await eliminar_respaldo_auditado(
+        db,
+        respaldo,
+        eliminar_fn=respaldo_bd_service.eliminar_respaldo_bd,
+        current_admin=current_admin,
         accion="eliminar_respaldo_bd",
         modulo="RESPALDOS_BD",
         referencia_tabla="respaldos_bd",
-        referencia_id=respaldo_id,
-        datos_anteriores={"archivo": archivo},
-    ))
-    await db.flush()
-    return {"mensaje": "Respaldo eliminado correctamente."}
+        datos_anteriores={"archivo": respaldo.archivo},
+    )

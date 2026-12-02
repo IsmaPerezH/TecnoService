@@ -1,282 +1,108 @@
-// Configuracion, ejecucion y descarga de respaldos de routers MikroTik.
-import React, { useState, useEffect } from 'react';
-import api from '../../services/api';
+// Configuración, ejecución y descarga de respaldos de routers MikroTik.
+import React, { useState } from 'react';
 import {
   HardDrive,
   CloudUpload,
   Download,
-  RefreshCw,
   Trash2,
-  Save,
-  Play,
-  CheckCircle2,
-  AlertTriangle,
-  Clock,
   Loader2,
+  Play,
 } from 'lucide-react';
 import { ActionButton, ToastNotification, ConfirmModal, EmptyState, SkeletonTableRows } from '../ui';
 import { formatearFechaHora } from '../../utils/fechas';
+import { useRespaldos } from '../respaldos/useRespaldos';
+import ResumenRespaldos from '../respaldos/ResumenRespaldos';
+import FormularioRespaldos from '../respaldos/FormularioRespaldos';
+import { formatearTamano } from '../respaldos/utils';
 
-const DIAS_SEMANA = [
-  { value: 0, label: 'Lunes' },
-  { value: 1, label: 'Martes' },
-  { value: 2, label: 'Miércoles' },
-  { value: 3, label: 'Jueves' },
-  { value: 4, label: 'Viernes' },
-  { value: 5, label: 'Sábado' },
-  { value: 6, label: 'Domingo' },
-];
+const CONFIG_INICIAL = {
+  habilitado: true,
+  frecuencia: 'diario',
+  hora_ejecucion: '02:30',
+  dia_semana: 6,
+  incluir_binario: true,
+  incluir_sensibles: true,
+  retencion_dias: 30,
+  drive_habilitado: false,
+  rclone_remote: 'gdrive',
+  rclone_carpeta: 'Respaldos-MikroTik',
+};
 
-// Convierte un tamaño en bytes a texto legible en B, KB o MB.
-function formatearTamano(bytes) {
-  if (!bytes && bytes !== 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+const TEXTOS = {
+  errorCarga: 'No se pudo cargar la información de respaldos.',
+  errorEjecutar: 'Error al ejecutar respaldo de routers.',
+};
+
+// Interpreta la respuesta del respaldo manual de routers.
+async function ejecutarRespaldoMikrotik({ api, config, routerId }) {
+  const routerObjetivo = routerId ? parseInt(routerId, 10) : null;
+  const res = await api.post('/respaldos-mikrotik/ejecutar', {
+    router_id: routerObjetivo,
+  });
+  const data = res.data;
+  if (data.total_routers === 0) {
+    return { type: 'warning', text: 'No hay routers activos registrados para respaldar.' };
+  }
+  if (data.errores > 0) {
+    return {
+      type: 'warning',
+      text: `Respaldos: ${data.exitosos}/${data.total_routers} correctos, ${data.errores} con error.`,
+    };
+  }
+  const extraDrive = config.drive_habilitado ? ` · ${data.subidos_drive} subidos a Drive` : '';
+  return {
+    type: 'success',
+    text: `Respaldo completado (${data.exitosos}/${data.total_routers} routers${extraDrive}).`,
+  };
 }
 
 // Panel para programar respaldos .rsc y .backup de routers MikroTik, subir a Drive y descargarlos.
 export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 0 }) {
-  const [config, setConfig] = useState({
-    habilitado: true,
-    frecuencia: 'diario',
-    hora_ejecucion: '02:30',
-    dia_semana: 6,
-    incluir_binario: true,
-    incluir_sensibles: true,
-    retencion_dias: 30,
-    drive_habilitado: false,
-    rclone_remote: 'gdrive',
-    rclone_carpeta: 'Respaldos-MikroTik',
-  });
-  const [rclone, setRclone] = useState(null);
-  const [proximaEjecucion, setProximaEjecucion] = useState(null);
-  const [directorioLocal, setDirectorioLocal] = useState('');
-  const [respaldos, setRespaldos] = useState([]);
   const [filtroRouterId, setFiltroRouterId] = useState('');
-  const [cargando, setCargando] = useState(true);
-  const [guardandoConfig, setGuardandoConfig] = useState(false);
-  const [verificandoRclone, setVerificandoRclone] = useState(false);
-  const [ejecutando, setEjecutando] = useState(false);
-  const [subiendoId, setSubiendoId] = useState(null);
-  const [descargandoKey, setDescargandoKey] = useState('');
-  const [respaldoAEliminar, setRespaldoAEliminar] = useState(null);
-  const [eliminando, setEliminando] = useState(false);
-  const [msg, setMsg] = useState(null);
-
-  const cargarTodo = async (routerFiltro = filtroRouterId) => {
-    try {
-      const params = routerFiltro ? { router_id: routerFiltro, limite: 50 } : { limite: 50 };
-      const [cfgRes, listRes] = await Promise.all([
-        api.get('/respaldos-mikrotik/config'),
-        api.get('/respaldos-mikrotik', { params }),
-      ]);
-      if (cfgRes.data?.config) setConfig(cfgRes.data.config);
-      setRclone(cfgRes.data?.rclone || null);
-      setProximaEjecucion(cfgRes.data?.proxima_ejecucion || null);
-      setDirectorioLocal(cfgRes.data?.directorio_local || '');
-      setRespaldos(listRes.data?.items || []);
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'No se pudo cargar la información de respaldos.',
-      });
-    } finally {
-      setCargando(false);
-    }
-  };
-
-  useEffect(() => {
-    let activo = true;
-    const params = filtroRouterId ? { router_id: filtroRouterId, limite: 50 } : { limite: 50 };
-    Promise.all([
-      api.get('/respaldos-mikrotik/config'),
-      api.get('/respaldos-mikrotik', { params }),
-    ])
-      .then(([cfgRes, listRes]) => {
-        if (!activo) return;
-        if (cfgRes.data?.config) setConfig(cfgRes.data.config);
-        setRclone(cfgRes.data?.rclone || null);
-        setProximaEjecucion(cfgRes.data?.proxima_ejecucion || null);
-        setDirectorioLocal(cfgRes.data?.directorio_local || '');
-        setRespaldos(listRes.data?.items || []);
-      })
-      .catch((err) => {
-        if (!activo) return;
-        setMsg({
-          type: 'error',
-          text: err.response?.data?.detail || 'No se pudo cargar la información de respaldos.',
-        });
-      })
-      .finally(() => {
-        if (activo) setCargando(false);
-      });
-    return () => {
-      activo = false;
-    };
-  }, [filtroRouterId, refrescarTrigger]);
-
-  // Guarda la programación, opciones de exportación y destino de Google Drive en el servidor.
-  const guardarConfig = async (e) => {
-    e.preventDefault();
-    setGuardandoConfig(true);
-    setMsg(null);
-    try {
-      const res = await api.put('/respaldos-mikrotik/config', {
-        ...config,
-        dia_semana: parseInt(config.dia_semana, 10),
-        retencion_dias: parseInt(config.retencion_dias, 10) || 30,
-      });
-      if (res.data?.config) setConfig(res.data.config);
-      setRclone(res.data?.rclone || null);
-      setProximaEjecucion(res.data?.proxima_ejecucion || null);
-      setMsg({ type: 'success', text: 'Configuración de respaldos guardada.' });
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'No se pudo guardar la configuración.',
-      });
-    } finally {
-      setGuardandoConfig(false);
-    }
-  };
-
-  // Comprueba si rclone está disponible y conectado con el remoto de Google Drive.
-  const verificarRclone = async () => {
-    setVerificandoRclone(true);
-    setMsg(null);
-    try {
-      const res = await api.get('/respaldos-mikrotik/rclone-estado', {
-        params: { remote: config.rclone_remote },
-      });
-      setRclone(res.data);
-      if (res.data?.instalado && res.data?.remoto_configurado_ok) {
-        setMsg({
-          type: 'success',
-          text: `rclone conectado correctamente con el remoto "${config.rclone_remote}".`,
-        });
-      } else if (res.data?.instalado) {
-        setMsg({
-          type: 'warning',
-          text: res.data.detalle_error || 'rclone detectado, pero falta configurar el remoto de Google Drive.',
-        });
-      } else {
-        setMsg({
-          type: 'warning',
-          text: res.data?.detalle_error || 'rclone no está instalado en el servidor.',
-        });
-      }
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'Error al verificar rclone.',
-      });
-    } finally {
-      setVerificandoRclone(false);
-    }
-  };
-
-  // Ejecuta un respaldo manual para el router filtrado o para todos los routers activos.
-  const ejecutarRespaldo = async () => {
-    setEjecutando(true);
-    setMsg(null);
-    try {
-      const routerObjetivo = filtroRouterId ? parseInt(filtroRouterId, 10) : null;
-      const res = await api.post('/respaldos-mikrotik/ejecutar', {
-        router_id: routerObjetivo,
-      });
-      const data = res.data;
-      if (data.total_routers === 0) {
-        setMsg({ type: 'warning', text: 'No hay routers activos registrados para respaldar.' });
-      } else if (data.errores > 0) {
-        setMsg({
-          type: 'warning',
-          text: `Respaldos: ${data.exitosos}/${data.total_routers} correctos, ${data.errores} con error.`,
-        });
-      } else {
-        const extraDrive = config.drive_habilitado ? ` · ${data.subidos_drive} subidos a Drive` : '';
-        setMsg({
-          type: 'success',
-          text: `Respaldo completado (${data.exitosos}/${data.total_routers} routers${extraDrive}).`,
-        });
-      }
-      await cargarTodo(filtroRouterId);
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'Error al ejecutar respaldo de routers.',
-      });
-    } finally {
-      setEjecutando(false);
-    }
-  };
-
-  // Sube o reintenta enviar un respaldo de router a Google Drive.
-  const subirDrive = async (item) => {
-    setSubiendoId(item.id);
-    setMsg(null);
-    try {
-      await api.post(`/respaldos-mikrotik/${item.id}/subir-drive`);
-      setMsg({ type: 'success', text: `Respaldo de ${item.router_nombre} subido a Google Drive.` });
-      await cargarTodo(filtroRouterId);
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'No se pudo subir el respaldo a Drive.',
-      });
-      await cargarTodo(filtroRouterId);
-    } finally {
-      setSubiendoId(null);
-    }
-  };
+  const {
+    config,
+    setConfig,
+    rclone,
+    proximaEjecucion,
+    directorioLocal,
+    respaldos,
+    cargando,
+    guardandoConfig,
+    verificandoRclone,
+    ejecutando,
+    subiendoId,
+    descargandoKey,
+    respaldoAEliminar,
+    setRespaldoAEliminar,
+    eliminando,
+    msg,
+    setMsg,
+    guardarConfig,
+    verificarRclone,
+    ejecutarRespaldo,
+    subirDrive,
+    descargarArchivo,
+    confirmarEliminar,
+    driveListo,
+  } = useRespaldos({
+    endpoint: '/respaldos-mikrotik',
+    configInicial: CONFIG_INICIAL,
+    routerId: filtroRouterId,
+    refrescarTrigger,
+    textos: TEXTOS,
+    onEjecutar: ejecutarRespaldoMikrotik,
+    etiquetaSubida: (item) => item.router_nombre,
+  });
 
   // Descarga el archivo .rsc o .backup de un respaldo al equipo del usuario.
-  const handleDescargar = async (item, tipo, nombreSugerido) => {
-    const key = `${item.id}-${tipo}`;
-    setDescargandoKey(key);
-    try {
-      const res = await api.get(`/respaldos-mikrotik/${item.id}/descargar/${tipo}`, {
-        responseType: 'blob',
-      });
-      const url = window.URL.createObjectURL(res.data);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = nombreSugerido || `respaldo_${item.router_nombre}.${tipo}`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch (err) {
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || `No se pudo descargar el archivo .${tipo}.`,
-      });
-    } finally {
-      setDescargandoKey('');
-    }
+  const handleDescargar = (item, tipo, nombreSugerido) => {
+    descargarArchivo({
+      url: `/respaldos-mikrotik/${item.id}/descargar/${tipo}`,
+      filename: nombreSugerido || `respaldo_${item.router_nombre}.${tipo}`,
+      key: `${item.id}-${tipo}`,
+      errorMsg: `No se pudo descargar el archivo .${tipo}.`,
+    });
   };
-
-  // Elimina el registro y los archivos locales del respaldo seleccionado.
-  const confirmarEliminar = async () => {
-    if (!respaldoAEliminar) return;
-    setEliminando(true);
-    try {
-      await api.delete(`/respaldos-mikrotik/${respaldoAEliminar.id}`);
-      setRespaldoAEliminar(null);
-      setMsg({ type: 'success', text: 'Respaldo eliminado.' });
-      await cargarTodo(filtroRouterId);
-    } catch (err) {
-      setRespaldoAEliminar(null);
-      setMsg({
-        type: 'error',
-        text: err.response?.data?.detail || 'No se pudo eliminar el respaldo.',
-      });
-    } finally {
-      setEliminando(false);
-    }
-  };
-
-  const driveListo = Boolean(rclone?.instalado && rclone?.remoto_configurado_ok);
 
   return (
     <div className="space-y-5">
@@ -288,24 +114,13 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
         />
       )}
 
-      {/* Resumen operativo */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="card p-4 flex items-start gap-3">
-          <Clock className="w-4 h-4 text-ink-400 mt-0.5 shrink-0" />
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-ink-500">Programación automática</div>
-            <div className="text-sm font-semibold text-ink-900 mt-0.5 tabular">
-              {config.habilitado ? `Activo (${config.hora_ejecucion} hrs)` : 'Pausado'}
-            </div>
-            <div className="text-[11px] text-ink-500 mt-0.5 tabular truncate">
-              {proximaEjecucion ? `Próximo: ${formatearFechaHora(proximaEjecucion)}` : 'Sin ejecución programada'}
-            </div>
-          </div>
-        </div>
-
-        <div className="card p-4 flex items-start gap-3">
-          <HardDrive className="w-4 h-4 text-ink-400 mt-0.5 shrink-0" />
-          <div className="min-w-0">
+      <ResumenRespaldos
+        config={config}
+        proximaEjecucion={proximaEjecucion}
+        rclone={rclone}
+        driveListo={driveListo}
+        servidor={
+          <>
             <div className="text-[11px] font-medium text-ink-500">Copias locales</div>
             <div className="text-sm font-semibold text-ink-900 mt-0.5 tabular">
               Retención de {config.retencion_dias} días
@@ -313,241 +128,64 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
             <div className="text-[11px] font-mono text-ink-500 mt-0.5 truncate" title={directorioLocal}>
               {directorioLocal || 'backups/mikrotik'}
             </div>
+          </>
+        }
+      />
+
+      <FormularioRespaldos
+        config={config}
+        setConfig={setConfig}
+        onSubmit={guardarConfig}
+        onVerificarRclone={verificarRclone}
+        guardandoConfig={guardandoConfig}
+        verificandoRclone={verificandoRclone}
+        rclone={rclone}
+        driveListo={driveListo}
+        titulo="Configuración de respaldos y Google Drive"
+        etiquetaServidor="Respaldo al servidor (SSH / SFTP)"
+        placeholderCarpeta="Respaldos-MikroTik"
+        ayudaDrive={
+          <div className="p-3 rounded-lg border border-ink-200 bg-white text-[11px] text-ink-600 space-y-1.5">
+            <div className="font-semibold text-ink-800">
+              Pasos únicos en el servidor Windows para vincular Drive:
+            </div>
+            <div>
+              1. Instalar:{' '}
+              <code className="font-mono bg-ink-100 px-1 py-0.5 rounded">
+                winget install Rclone.Rclone
+              </code>
+            </div>
+            <div>
+              2. Vincular cuenta:{' '}
+              <code className="font-mono bg-ink-100 px-1 py-0.5 rounded">rclone config</code> (nuevo
+              remoto <code className="font-mono">{config.rclone_remote || 'gdrive'}</code> tipo Google
+              Drive)
+            </div>
+            <div>3. Activar <strong>Subir a Drive</strong> y pulsar <strong>Verificar rclone</strong>.</div>
           </div>
+        }
+      >
+        <div className="flex flex-wrap gap-4 pt-1">
+          <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700">
+            <input
+              type="checkbox"
+              checked={config.incluir_binario}
+              onChange={(e) => setConfig({ ...config, incluir_binario: e.target.checked })}
+              className="rounded border-ink-300 text-brand-600"
+            />
+            Incluir archivo binario (.backup)
+          </label>
+          <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700">
+            <input
+              type="checkbox"
+              checked={config.incluir_sensibles}
+              onChange={(e) => setConfig({ ...config, incluir_sensibles: e.target.checked })}
+              className="rounded border-ink-300 text-brand-600"
+            />
+            Incluir contraseñas en .rsc (show-sensitive)
+          </label>
         </div>
-
-        <div className="card p-4 flex items-start gap-3">
-          <CloudUpload className="w-4 h-4 text-ink-400 mt-0.5 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <div className="text-[11px] font-medium text-ink-500">Google Drive (rclone)</div>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              {driveListo ? (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span className="text-sm font-semibold text-ink-900 truncate">
-                    Listo ({config.rclone_remote}:)
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                  <span className="text-sm font-semibold text-ink-900 truncate">
-                    {rclone?.instalado ? 'Falta configurar remoto' : 'rclone no detectado'}
-                  </span>
-                </>
-              )}
-            </div>
-            <div className="text-[11px] text-ink-500 mt-0.5 truncate">
-              {config.drive_habilitado
-                ? `Subida automática a ${config.rclone_carpeta || 'raíz'}`
-                : 'Subida automática desactivada'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Configuración */}
-      <form onSubmit={guardarConfig} className="card p-5 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-ink-200">
-          <h3 className="text-sm font-semibold text-ink-900">
-            Configuración de respaldos y Google Drive
-          </h3>
-          <div className="flex items-center gap-2">
-            <ActionButton
-              variant="secondary"
-              icon={verificandoRclone ? Loader2 : RefreshCw}
-              onClick={verificarRclone}
-              disabled={verificandoRclone}
-            >
-              Verificar rclone
-            </ActionButton>
-            <ActionButton
-              type="submit"
-              variant="primary"
-              icon={guardandoConfig ? Loader2 : Save}
-              disabled={guardandoConfig}
-            >
-              Guardar configuración
-            </ActionButton>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-ink-100 text-xs">
-          {/* Bloque Servidor Local */}
-          <div className="space-y-3.5 pb-5 lg:pb-0 lg:pr-6">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink-900">Respaldo al servidor (SSH / SFTP)</span>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700 font-medium">
-                <input
-                  type="checkbox"
-                  checked={config.habilitado}
-                  onChange={(e) => setConfig({ ...config, habilitado: e.target.checked })}
-                  className="rounded border-ink-300 text-brand-600"
-                />
-                Automático activo
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="label">Frecuencia</label>
-                <select
-                  className="input bg-white"
-                  value={config.frecuencia}
-                  onChange={(e) => setConfig({ ...config, frecuencia: e.target.value })}
-                >
-                  <option value="diario">Diario</option>
-                  <option value="cada_12h">Cada 12 horas</option>
-                  <option value="semanal">Semanal</option>
-                </select>
-              </div>
-              <div>
-                <label className="label">Hora (24 h)</label>
-                <input
-                  type="time"
-                  className="input bg-white tabular"
-                  value={config.hora_ejecucion}
-                  onChange={(e) => setConfig({ ...config, hora_ejecucion: e.target.value })}
-                />
-              </div>
-              {config.frecuencia === 'semanal' ? (
-                <div>
-                  <label className="label">Día semanal</label>
-                  <select
-                    className="input bg-white"
-                    value={config.dia_semana}
-                    onChange={(e) => setConfig({ ...config, dia_semana: parseInt(e.target.value, 10) })}
-                  >
-                    {DIAS_SEMANA.map((d) => (
-                      <option key={d.value} value={d.value}>{d.label}</option>
-                    ))}
-                  </select>
-                </div>
-              ) : (
-                <div>
-                  <label className="label">Retención (días)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    className="input bg-white tabular"
-                    value={config.retencion_dias}
-                    onChange={(e) => setConfig({ ...config, retencion_dias: e.target.value })}
-                  />
-                </div>
-              )}
-            </div>
-
-            {config.frecuencia === 'semanal' && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="label">Retención (días)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    className="input bg-white tabular"
-                    value={config.retencion_dias}
-                    onChange={(e) => setConfig({ ...config, retencion_dias: e.target.value })}
-                  />
-                </div>
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-4 pt-1">
-              <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700">
-                <input
-                  type="checkbox"
-                  checked={config.incluir_binario}
-                  onChange={(e) => setConfig({ ...config, incluir_binario: e.target.checked })}
-                  className="rounded border-ink-300 text-brand-600"
-                />
-                Incluir archivo binario (.backup)
-              </label>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700">
-                <input
-                  type="checkbox"
-                  checked={config.incluir_sensibles}
-                  onChange={(e) => setConfig({ ...config, incluir_sensibles: e.target.checked })}
-                  className="rounded border-ink-300 text-brand-600"
-                />
-                Incluir contraseñas en .rsc (show-sensitive)
-              </label>
-            </div>
-          </div>
-
-          {/* Bloque Google Drive rclone */}
-          <div className="space-y-3.5 pt-5 lg:pt-0 lg:pl-6">
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-ink-900">Envío automático a Google Drive (rclone)</span>
-              <label className="inline-flex items-center gap-2 cursor-pointer text-ink-700 font-medium">
-                <input
-                  type="checkbox"
-                  checked={config.drive_habilitado}
-                  onChange={(e) => setConfig({ ...config, drive_habilitado: e.target.checked })}
-                  className="rounded border-ink-300 text-brand-600"
-                />
-                Subir a Drive
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="label">Nombre del remoto rclone</label>
-                <input
-                  className="input bg-white font-mono"
-                  placeholder="gdrive"
-                  value={config.rclone_remote}
-                  onChange={(e) => setConfig({ ...config, rclone_remote: e.target.value })}
-                />
-                {rclone?.remotos?.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 mt-1.5">
-                    {rclone.remotos.map((rem) => (
-                      <button
-                        key={rem}
-                        type="button"
-                        onClick={() => setConfig({ ...config, rclone_remote: rem })}
-                        className={`px-2 py-0.5 rounded border text-[11px] font-mono cursor-pointer ${
-                          config.rclone_remote === rem
-                            ? 'border-brand-500 bg-brand-50 text-brand-700'
-                            : 'border-ink-200 bg-white text-ink-600 hover:bg-ink-100'
-                        }`}
-                      >
-                        {rem}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div>
-                <label className="label">Carpeta destino en Google Drive</label>
-                <input
-                  className="input bg-white font-mono"
-                  placeholder="Respaldos-MikroTik"
-                  value={config.rclone_carpeta}
-                  onChange={(e) => setConfig({ ...config, rclone_carpeta: e.target.value })}
-                />
-              </div>
-            </div>
-
-            {!driveListo && (
-              <div className="p-3 rounded-lg border border-ink-200 bg-white text-[11px] text-ink-600 space-y-1.5">
-                <div className="font-semibold text-ink-800">
-                  Pasos únicos en el servidor Windows para vincular Drive:
-                </div>
-                <div>
-                  1. Instalar: <code className="font-mono bg-ink-100 px-1 py-0.5 rounded">winget install Rclone.Rclone</code>
-                </div>
-                <div>
-                  2. Vincular cuenta: <code className="font-mono bg-ink-100 px-1 py-0.5 rounded">rclone config</code> (nuevo remoto <code className="font-mono">{config.rclone_remote || 'gdrive'}</code> tipo Google Drive)
-                </div>
-                <div>3. Activar <strong>Subir a Drive</strong> y pulsar <strong>Verificar rclone</strong>.</div>
-              </div>
-            )}
-          </div>
-        </div>
-      </form>
+      </FormularioRespaldos>
 
       {/* Historial de respaldos */}
       <div className="card overflow-hidden">
@@ -762,7 +400,7 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
                           >
                             <Download className="w-3 h-3" />
                             <span>.rsc</span>
-                            <span className="text-ink-400">({formatearTamano(item.tamano_rsc_bytes)})</span>
+                            <span className="text-ink-400">({formatearTamano(item.tamano_rsc_bytes, '')})</span>
                           </button>
                         )}
                         {item.archivo_backup && (
@@ -774,7 +412,7 @@ export default function TabRespaldosMikrotik({ routers = [], refrescarTrigger = 
                           >
                             <Download className="w-3 h-3" />
                             <span>.backup</span>
-                            <span className="text-ink-400">({formatearTamano(item.tamano_backup_bytes)})</span>
+                            <span className="text-ink-400">({formatearTamano(item.tamano_backup_bytes, '')})</span>
                           </button>
                         )}
                         {!item.archivo_rsc && !item.archivo_backup && (
