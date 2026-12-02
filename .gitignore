@@ -50,9 +50,9 @@ desktop.ini
 *.log
 logs/
 *.docx
-!libros/**/*.docx
 docs/*.docx
 docs/*.pdf
+libros/
 
 # Scripts batch y archivos Markdown innecesarios
 *.bat
