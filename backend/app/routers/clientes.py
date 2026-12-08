@@ -94,6 +94,7 @@ async def _sincronizar_servicio_cliente(cliente: Cliente, db: AsyncSession) -> N
 def _serializar_cliente(cliente: Cliente, usuario_actual: Usuario, es_listado: bool = False) -> ClienteRead:
     """Prepara los datos del cliente ocultando contraseñas según el rol y la vista."""
     dto = ClienteRead.model_validate(cliente)
+    dto.tiene_portal_password = bool(cliente.portal_password and str(cliente.portal_password).strip())
     dto.portal_password = None
     if es_listado or usuario_actual.rol_id == RolIdEnum.COBRANZA_VENTAS:
         dto.wifi_password = None
@@ -117,6 +118,7 @@ def _aplicar_filtros_clientes(
     solo_compradores: Optional[bool] = None,
     semaforo: Optional[str] = None,
     buscar: Optional[str] = None,
+    titular_ya_unido: bool = False,
 ):
     """Aplica los filtros de búsqueda, estado, sector y semáforo a la consulta de clientes."""
     if estado:
@@ -155,7 +157,9 @@ def _aplicar_filtros_clientes(
                 pass
         else:
             conds.append(cast(Cliente.id, SAString).ilike(termino))
-        consulta = consulta.join(Titular, Cliente.titular_id == Titular.id).where(or_(*conds))
+        if not titular_ya_unido:
+            consulta = consulta.join(Titular, Cliente.titular_id == Titular.id)
+        consulta = consulta.where(or_(*conds))
 
     return consulta
 
@@ -298,6 +302,7 @@ async def listar_clientes_mapa(
         solo_compradores=solo_compradores,
         semaforo=semaforo,
         buscar=buscar,
+        titular_ya_unido=True,
     ).order_by(Cliente.id.desc()).limit(limite)
 
     filas = (await db.execute(consulta)).all()
@@ -512,16 +517,14 @@ async def crear_cliente(
             dia_ancla = fecha_instalacion.day
             mes_gratis = True if data.mes_gratis is None else bool(data.mes_gratis)
             periodo_gratis_fin = fin_mes_gratis(fecha_instalacion) if mes_gratis else None
-            venc_auto = periodo_gratis_fin or fin_mes_gratis(fecha_instalacion)
+            venc_auto = periodo_gratis_fin if mes_gratis else (fecha_instalacion - timedelta(days=1))
             fecha_vencimiento = (data.fecha_vencimiento if es_admin and data.fecha_vencimiento else None) or venc_auto
-            dia_pago = min(dia_ancla, 28)
         else:
             mes_gratis = False
             periodo_gratis_fin = None
             venc_auto = fecha_instalacion - timedelta(days=1)
             fecha_vencimiento = (data.fecha_vencimiento if es_admin and data.fecha_vencimiento else None) or venc_auto
             dia_ancla = None
-            dia_pago = None
 
         cliente_dict.update({
             "modalidad_cobro": modalidad,
@@ -531,7 +534,6 @@ async def crear_cliente(
             "mes_gratis": mes_gratis,
             "periodo_gratis_fin": periodo_gratis_fin,
             "fecha_vencimiento": fecha_vencimiento,
-            "dia_pago": dia_pago,
             "fuera_de_horario": bool(dias_semana and date.today().isoweekday() not in dias_semana),
         })
     else:
@@ -787,9 +789,6 @@ async def actualizar_cliente(
     modalidad_efectiva = update_data.get("modalidad_cobro") or cliente.modalidad_cobro or "mensual"
     if modalidad_efectiva == "mensual" and "fecha_instalacion" in update_data and update_data["fecha_instalacion"]:
         update_data["dia_ancla"] = update_data["fecha_instalacion"].day
-        update_data["dia_pago"] = min(update_data["fecha_instalacion"].day, 28)
-    elif "dia_ancla" in update_data and update_data["dia_ancla"]:
-        update_data["dia_pago"] = min(int(update_data["dia_ancla"]), 28)
 
     recalcular_periodo = (
         ("fecha_instalacion" in update_data and update_data["fecha_instalacion"] != cliente.fecha_instalacion)
@@ -815,13 +814,12 @@ async def actualizar_cliente(
             fi = cliente.fecha_instalacion or date.today()
             if (cliente.modalidad_cobro or "mensual") == "mensual":
                 cliente.dia_ancla = fi.day
-                cliente.dia_pago = min(fi.day, 28)
                 if cliente.mes_gratis:
                     cliente.periodo_gratis_fin = fin_mes_gratis(fi)
                     cliente.fecha_vencimiento = cliente.periodo_gratis_fin
                 else:
                     cliente.periodo_gratis_fin = None
-                    cliente.fecha_vencimiento = fin_mes_gratis(fi)
+                    cliente.fecha_vencimiento = fi - timedelta(days=1)
             else:
                 cliente.mes_gratis = False
                 cliente.periodo_gratis_fin = None
@@ -856,6 +854,14 @@ async def actualizar_cliente(
             )
         else:
             await _reactivar_cliente_mikrotik(cliente, db)
+    elif cliente.estado in (EstadoClienteEnum.suspendido, EstadoClienteEnum.cancelado) and (
+        cliente.ip_asignada or cliente.pppoe_usuario
+    ):
+        await suspender_cliente_mikrotik(
+            cliente,
+            db,
+            comentario=f"Estado {cliente.estado.value}: {cliente.nombre_completo}",
+        )
 
     await db.refresh(cliente)
     return _serializar_cliente(cliente, usuario_actual, es_listado=False)

@@ -1,7 +1,7 @@
 // Edición de datos personales y cambio de contraseña del usuario conectado.
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import api from '../services/api';
+import api, { setSessionToken } from '../services/api';
 import {
   User,
   Mail,
@@ -128,6 +128,9 @@ export default function Perfil() {
         contrasena_actual: passwordActual,
         nueva_contrasena: passwordNueva,
       });
+      if (res.data?.access_token) {
+        setSessionToken(res.data.access_token);
+      }
       setModalPasswordAbierto(false);
       setAlerta({
         type: 'success',

@@ -113,14 +113,21 @@ def _clave_portal() -> str:
     return hashlib.sha256(b"tsee-portal-jwt-v1:" + settings.SECRET_KEY.encode("utf-8")).hexdigest()
 
 
-def crear_token_portal(cliente_id: int) -> str:
+def crear_token_portal(cliente_id: int, portal_password_hash: Optional[str] = None) -> str:
     """Crea un token temporal de 2 horas para que un cliente consulte su portal."""
     expira = datetime.now(timezone.utc) + timedelta(minutes=PORTAL_TOKEN_MINUTOS)
-    claims = {"sub": str(cliente_id), "tipo": _TIPO_TOKEN_PORTAL, "exp": expira}
+    claims = {
+        "sub": str(cliente_id),
+        "tipo": _TIPO_TOKEN_PORTAL,
+        "pwd_v": firma_version_password(portal_password_hash),
+        "exp": expira,
+    }
     return jwt.encode(claims, _clave_portal(), algorithm=settings.ALGORITHM)
 
 
-def verificar_token_portal(token: Optional[str]) -> Optional[int]:
+def verificar_token_portal(
+    token: Optional[str], expected_password_hash: Optional[str] = None
+) -> Optional[int]:
     """Valida el token del portal y devuelve el ID del cliente, o None si no sirve."""
     if not token:
         return None
@@ -130,6 +137,9 @@ def verificar_token_portal(token: Optional[str]) -> Optional[int]:
         return None
     if payload.get("tipo") != _TIPO_TOKEN_PORTAL:
         return None
+    if expected_password_hash is not None:
+        if payload.get("pwd_v") != firma_version_password(expected_password_hash):
+            return None
     try:
         return int(payload.get("sub"))
     except (TypeError, ValueError):

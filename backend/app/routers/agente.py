@@ -63,28 +63,35 @@ class ConfiguracionUpdateRequest(BaseModel):
         if parsed.port in (22, 2375, 2376, 5432, 6379, 8728, 8729):
             raise ValueError("Puerto reservado no permitido para evolution_url.")
 
-        def _validar_ip_ssrf(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address, es_literal: bool) -> None:
+        host_configurado = (urlparse(settings.WHATSAPP_API_URL or "").hostname or "").lower()
+        hosts_locales_permitidos = {"localhost", "host.docker.internal"}
+        if host_configurado:
+            hosts_locales_permitidos.add(host_configurado)
+
+        def _validar_ip_ssrf(ip_obj: ipaddress.IPv4Address | ipaddress.IPv6Address) -> None:
+            if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped:
+                ip_obj = ip_obj.ipv4_mapped
             if ip_obj.is_link_local or ip_obj.is_multicast or ip_obj.is_unspecified:
                 raise ValueError("Dirección IP no permitida en evolution_url.")
-            if not es_literal and host_lower not in ("localhost", "host.docker.internal") and (
+            if host_lower not in hosts_locales_permitidos and (
                 ip_obj.is_loopback or ip_obj.is_private
             ):
-                raise ValueError("El dominio de evolution_url no puede resolver a una red interna.")
+                raise ValueError("La dirección o dominio de evolution_url no puede apuntar a una red interna.")
 
         try:
             ip_literal = ipaddress.ip_address(host_lower)
-            _validar_ip_ssrf(ip_literal, es_literal=True)
+            _validar_ip_ssrf(ip_literal)
         except ValueError as exc:
-            if "no permitida" in str(exc) or "no puede resolver" in str(exc):
+            if "no permitida" in str(exc) or "no puede apuntar" in str(exc):
                 raise
-            if host_lower not in ("localhost", "host.docker.internal"):
+            if host_lower not in hosts_locales_permitidos:
                 try:
                     infos = socket.getaddrinfo(host_lower, parsed.port or 80, proto=socket.IPPROTO_TCP)
                     for info in infos:
                         ip_resuelta = ipaddress.ip_address(info[4][0])
-                        _validar_ip_ssrf(ip_resuelta, es_literal=False)
-                except socket.gaierror:
-                    pass
+                        _validar_ip_ssrf(ip_resuelta)
+                except socket.gaierror as exc_dns:
+                    raise ValueError("No se pudo resolver el dominio indicado en evolution_url.") from exc_dns
         return v.strip().rstrip("/")
 
 

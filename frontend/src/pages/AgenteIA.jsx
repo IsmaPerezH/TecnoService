@@ -137,6 +137,7 @@ export default function AgenteIA() {
 
   // Envía los avisos pendientes que siguen en cola.
   const despacharPendientes = async () => {
+    if (despachandoCola) return;
     setDespachandoCola(true);
     try {
       const res = await api.post('/agente/notificaciones/despachar');
@@ -156,6 +157,7 @@ export default function AgenteIA() {
   // Registra y envía un aviso manual a un cliente.
   const enviarNotificacionManual = async (e) => {
     e.preventDefault();
+    if (enviandoManual) return;
     if (!formEnvioManual.cliente_id) {
       mostrarToast('error', 'Selecciona un cliente.');
       return;
@@ -185,6 +187,7 @@ export default function AgenteIA() {
   // Guarda los ajustes de WhatsApp y las claves de Gemini.
   const guardarConfig = async (e) => {
     e.preventDefault();
+    if (guardandoConfig) return;
     setGuardandoConfig(true);
     try {
       const keysValidas = geminiKeys.map((k) => k.trim()).filter(Boolean);
@@ -210,6 +213,7 @@ export default function AgenteIA() {
 
   // Solicita el código QR para vincular WhatsApp en Evolution.
   const obtenerQrEvolution = async (forzar = false) => {
+    if (generandoQr) return;
     setGenerandoQr(true);
     setQrData(null);
     try {

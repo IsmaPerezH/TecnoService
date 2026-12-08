@@ -157,32 +157,48 @@ export default function AvisoCorte() {
             </div>
 
             <div className="p-5 space-y-5">
-              {data?.identificado_por_ip && data?.cliente_id ? (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
-                    <span className="text-[11px] text-ink-500 block">Cliente</span>
-                    <span className="text-xs font-semibold text-ink-900 truncate block">
-                      #{data.cliente_id} · {data.nombre_completo}
-                    </span>
+              {data?.cliente_id ? (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
+                      <span className="text-[11px] text-ink-500 block">Cliente</span>
+                      <span className="text-xs font-semibold text-ink-900 truncate block">
+                        #{data.cliente_id} · {data.nombre_completo}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
+                      <span className="text-[11px] text-ink-500 block">Plan</span>
+                      <span className="text-xs font-semibold text-ink-900 truncate block">
+                        {data.plan_nombre}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
+                      <span className="text-[11px] text-ink-500 block">Vencimiento</span>
+                      <span className="text-xs font-semibold text-amber-700 font-mono tabular">
+                        {data.fecha_vencimiento || 'Vencido'}
+                      </span>
+                    </div>
+                    <div className="p-3 rounded-lg bg-red-50 border border-red-200">
+                      <span className="text-[11px] text-red-700 block">Total a pagar</span>
+                      <span className="text-sm font-bold text-red-700 font-mono tabular">
+                        ${parseFloat(data.monto_a_pagar || 0).toFixed(2)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
-                    <span className="text-[11px] text-ink-500 block">Plan</span>
-                    <span className="text-xs font-semibold text-ink-900 truncate block">
-                      {data.plan_nombre}
-                    </span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-ink-50 border border-ink-200">
-                    <span className="text-[11px] text-ink-500 block">Vencimiento</span>
-                    <span className="text-xs font-semibold text-amber-700 font-mono tabular">
-                      {data.fecha_vencimiento || 'Vencido'}
-                    </span>
-                  </div>
-                  <div className="p-3 rounded-lg bg-red-50 border border-red-200">
-                    <span className="text-[11px] text-red-700 block">Total a pagar</span>
-                    <span className="text-sm font-bold text-red-700 font-mono tabular">
-                      ${parseFloat(data.monto_a_pagar || 0).toFixed(2)}
-                    </span>
-                  </div>
+                  {!data.identificado_por_ip && (
+                    <div className="text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIdentificadorManual('');
+                          setData((prev) => (prev ? { ...prev, cliente_id: null } : null));
+                        }}
+                        className="text-[11px] text-brand-600 hover:text-brand-800 font-medium cursor-pointer"
+                      >
+                        Consultar otro teléfono
+                      </button>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <form
@@ -197,7 +213,7 @@ export default function AvisoCorte() {
                       <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-ink-400" />
                       <input
                         type="text"
-                        placeholder="Teléfono (10 dígitos) o #ID"
+                        placeholder="Teléfono registrado (10 dígitos)"
                         value={identificadorManual}
                         onChange={(e) => setIdentificadorManual(e.target.value)}
                         className="input pl-9 text-xs font-mono tabular"

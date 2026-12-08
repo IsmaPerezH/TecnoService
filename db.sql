@@ -779,7 +779,8 @@ INSERT INTO roles (id, nombre, permisos_json, activo) VALUES
 SELECT setval('roles_id_seq', (SELECT MAX(id) FROM roles));
 
 INSERT INTO usuarios (id, nombre_usuario, nombre, apellido, correo, contrasena_hash, rol_id, activo) VALUES
-(1, 'admin', 'Administrador', 'Sistema', 'admin@tsee.local', '$2b$12$NvjUj/p/UpNliHtDYSNnDu51oLbhmdslje70WNFUSdY0rAKho11Ne', 1, TRUE);
+(1, 'admin', 'Administrador', 'Sistema', 'admin@tsee.local', '$2b$12$NvjUj/p/UpNliHtDYSNnDu51oLbhmdslje70WNFUSdY0rAKho11Ne', 1, TRUE),
+(2, 'sistema', 'Sistema', 'Automático', 'sistema@tsee.local', '$2b$12$5daao6Df8ralPESTRoJ35.NLXjm6uKWl7ZLTwIaegMBWdFJA7pW2.', 1, TRUE);
 SELECT setval('usuarios_id_seq', (SELECT MAX(id) FROM usuarios));
 
 INSERT INTO tipos_cliente (id, codigo, nombre, descripcion, campos_requeridos, activo) VALUES
@@ -826,10 +827,11 @@ CREATE TABLE consumo_clientes (
     contador_subida BIGINT NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_consumo_clientes_cliente_fecha ON consumo_clientes (cliente_id, fecha DESC);
+CREATE INDEX idx_consumo_clientes_fecha ON consumo_clientes (fecha);
 
 CREATE TABLE alembic_version (
     version_num VARCHAR(32) NOT NULL PRIMARY KEY
 );
-INSERT INTO alembic_version (version_num) VALUES ('0021');
+INSERT INTO alembic_version (version_num) VALUES ('0022');
 
 COMMIT;

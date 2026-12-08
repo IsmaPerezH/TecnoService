@@ -625,8 +625,16 @@ async def liquidar_vale_salida(
         raise HTTPException(status_code=400, detail="Este vale ya ha sido liquidado o cancelado.")
 
     map_detalles = {d.id: d for d in vale.detalles}
+    items_validados: list[tuple[DetalleValeSalida, Decimal, Decimal]] = []
+    vistas: set[int] = set()
 
     for item in data.detalles:
+        if item.detalle_id in vistas:
+            raise HTTPException(
+                status_code=400,
+                detail=f"El detalle_id {item.detalle_id} está duplicado en la liquidación.",
+            )
+        vistas.add(item.detalle_id)
         d = map_detalles.get(item.detalle_id)
         if not d:
             raise HTTPException(
@@ -635,6 +643,15 @@ async def liquidar_vale_salida(
             )
         if item.cantidad_utilizada < 0 or item.cantidad_devuelta < 0:
             raise HTTPException(status_code=400, detail="Las cantidades utilizada y devuelta no pueden ser negativas.")
+        utilizada_previa = Decimal(str(d.cantidad_utilizada or 0))
+        if item.cantidad_utilizada < utilizada_previa:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"La cantidad utilizada ({item.cantidad_utilizada}) no puede ser menor "
+                    f"a lo ya instalado en órdenes ({utilizada_previa})."
+                ),
+            )
         if item.cantidad_utilizada + item.cantidad_devuelta > d.cantidad_entregada:
             raise HTTPException(
                 status_code=400,
@@ -643,24 +660,51 @@ async def liquidar_vale_salida(
                     f"({item.cantidad_devuelta}) excede la cantidad entregada ({d.cantidad_entregada})."
                 ),
             )
-        d.cantidad_utilizada = item.cantidad_utilizada
-        d.cantidad_devuelta = item.cantidad_devuelta
+        items_validados.append((d, item.cantidad_utilizada, item.cantidad_devuelta))
 
-        if item.cantidad_devuelta > 0:
+    if len(vistas) != len(map_detalles):
+        raise HTTPException(
+            status_code=400,
+            detail="Debes incluir todos los artículos del vale al liquidarlo.",
+        )
+
+    faltantes_merma: list[dict] = []
+    for d, cant_utilizada, cant_devuelta in sorted(items_validados, key=lambda x: x[0].producto_id):
+        d.cantidad_utilizada = cant_utilizada
+        d.cantidad_devuelta = cant_devuelta
+
+        if cant_devuelta > 0:
             await registrar_movimiento_almacen(
                 db=db,
                 producto_id=d.producto_id,
                 tipo=TipoMovEnum.devolucion,
-                cantidad=item.cantidad_devuelta,
+                cantidad=cant_devuelta,
                 motivo=f"Devolución de material de campo sobrante. Vale Folio: {vale.folio}",
                 usuario=usuario_actual,
                 vale_id=vale.id,
             )
 
+        faltante = Decimal(str(d.cantidad_entregada)) - (cant_utilizada + cant_devuelta)
+        if faltante > 0:
+            faltantes_merma.append({
+                "detalle_id": d.id,
+                "producto_id": d.producto_id,
+                "cantidad_faltante": float(faltante),
+            })
+
     vale.estado = "liquidado"
     vale.fecha_liquidacion = datetime.now(timezone.utc)
     if data.notas_liquidacion:
         vale.notas_liquidacion = data.notas_liquidacion
+    if faltantes_merma:
+        db.add(LogAuditoria(
+            usuario_id=usuario_actual.id,
+            accion="LIQUIDAR_VALE_CON_FALTANTE",
+            modulo="INVENTARIO",
+            referencia_tabla="vales_salida_campo",
+            referencia_id=vale.id,
+            datos_nuevos={"folio": vale.folio, "faltantes": faltantes_merma},
+        ))
 
     await db.commit()
 

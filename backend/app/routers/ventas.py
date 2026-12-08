@@ -95,15 +95,25 @@ async def crear_venta(
 ) -> VentaRead:
     """Registra una venta en mostrador, aplica precios y descuenta existencias en bodega."""
     tipo_precio = await db.get(TipoPrecio, data.tipo_precio_id)
-    if not tipo_precio:
-        raise HTTPException(status_code=400, detail="El tipo_precio_id proporcionado no existe.")
+    if not tipo_precio or not tipo_precio.activo:
+        raise HTTPException(status_code=400, detail="La tarifa de precio seleccionada no existe o está inactiva.")
 
+    es_admin = usuario_actual.rol_id == RolIdEnum.ADMINISTRADOR
     nombre_comprador = data.nombre_comprador_snapshot or "Público en General"
+    cli = None
     if data.cliente_id:
         cli = await db.get(Cliente, data.cliente_id)
         if not cli:
             raise HTTPException(status_code=400, detail=f"El cliente_id {data.cliente_id} no existe.")
         nombre_comprador = cli.nombre_completo
+
+    if not es_admin:
+        tipo_precio_permitido = cli.tipo_precio_pred_id if (cli and cli.tipo_precio_pred_id) else 1
+        if data.tipo_precio_id != tipo_precio_permitido:
+            raise HTTPException(
+                status_code=403,
+                detail="Solo Administración puede aplicar una tarifa distinta a la asignada al cliente.",
+            )
 
     # Bloquea los productos en orden fijo por ID para evitar choques entre ventas simultáneas
     ids_productos = sorted({item.producto_id for item in data.detalles})
@@ -139,18 +149,26 @@ async def crear_venta(
     await db.flush()
     await db.refresh(nueva_venta)
 
-    es_admin = usuario_actual.rol_id == RolIdEnum.ADMINISTRADOR
     subtotal_acumulado = Decimal("0.00")
     for item in data.detalles:
         producto = productos_map[item.producto_id]
 
         precios_map = precios_por_producto.get(item.producto_id, {})
-        precio_oficial = precios_map.get(data.tipo_precio_id) or precios_map.get(1)
+        precio_oficial = (
+            precios_map[data.tipo_precio_id]
+            if data.tipo_precio_id in precios_map
+            else precios_map.get(1)
+        )
 
-        if precio_oficial is not None and not es_admin:
+        if not es_admin:
+            if precio_oficial is None or precio_oficial <= Decimal("0"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"El producto '{producto.nombre}' no tiene un precio de venta configurado.",
+                )
             precio_final = precio_oficial
         else:
-            if item.precio_unitario <= Decimal("0") and not es_admin:
+            if item.precio_unitario <= Decimal("0"):
                 raise HTTPException(status_code=400, detail=f"Precio unitario inválido para '{producto.nombre}'.")
             precio_final = item.precio_unitario
 

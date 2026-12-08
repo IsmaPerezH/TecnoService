@@ -288,6 +288,7 @@ class ClienteRead(ClienteBase):
     wifi_ssid: Optional[str] = None
     wifi_password: Optional[str] = None
     portal_password: Optional[str] = None
+    tiene_portal_password: bool = False
     antena_modelo: Optional[str] = None
     antena_ip: Optional[str] = None
     antena_mac: Optional[str] = None

@@ -121,6 +121,7 @@ export default function Usuarios() {
   // Valida los datos del formulario y registra una cuenta nueva.
   const crearUsuario = async (e) => {
     e.preventDefault();
+    if (guardandoNuevo) return;
     setErrorNuevo('');
 
     if (
@@ -198,7 +199,7 @@ export default function Usuarios() {
   // Guarda los cambios de perfil, rol o contraseña de un usuario.
   const guardarEdicion = async (e) => {
     e.preventDefault();
-    if (!usuarioSeleccionado) return;
+    if (!usuarioSeleccionado || guardandoEditar) return;
     setErrorEditar('');
 
     if (!formEditar.nombre.trim() || !formEditar.apellido.trim() || !formEditar.correo.trim()) {
@@ -247,7 +248,7 @@ export default function Usuarios() {
 
   // Activa o desactiva el acceso de la cuenta seleccionada.
   const confirmarToggleActivo = async () => {
-    if (!usuarioAToggle) return;
+    if (!usuarioAToggle || procesandoToggle) return;
     const nuevoEstado = !usuarioAToggle.activo;
     setProcesandoToggle(true);
     try {
@@ -286,7 +287,7 @@ export default function Usuarios() {
 
   // Elimina definitivamente la cuenta seleccionada.
   const confirmarEliminarUsuario = async () => {
-    if (!usuarioAEliminar) return;
+    if (!usuarioAEliminar || procesandoEliminar) return;
     setProcesandoEliminar(true);
     try {
       await api.delete(`/usuarios/${usuarioAEliminar.id}?permanente=true`);

@@ -384,9 +384,9 @@ const PublicFallback = () => <BootScreen />;
 
 // Protege rutas que requieren sesión iniciada y opcionalmente rol administrador.
 const RutaPrivada = ({ children, adminOnly = false }) => {
-  const { isAuthenticated, loading, user } = useAuth();
+  const { isAuthenticated, cargando, user } = useAuth();
 
-  if (loading) {
+  if (cargando) {
     return <BootScreen />;
   }
 
@@ -399,6 +399,8 @@ const SIDEBAR_STORAGE_KEY = 'tsee_sidebar_collapsed';
 
 // Estructura principal con menú lateral, barra superior y chat flotante.
 const LayoutProtegido = () => {
+  const { user } = useAuth();
+  const esAdmin = user?.rol_id === 1;
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [chatAbierto, setChatAbierto] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -450,7 +452,9 @@ const LayoutProtegido = () => {
               </ErrorBoundary>
             </div>
           </main>
-          <ChatFlotanteIA abierto={chatAbierto} onClose={() => setChatAbierto(false)} />
+          {esAdmin && (
+            <ChatFlotanteIA abierto={chatAbierto} onClose={() => setChatAbierto(false)} />
+          )}
         </div>
       </div>
     </RutaPrivada>

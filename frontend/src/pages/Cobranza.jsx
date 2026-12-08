@@ -239,7 +239,7 @@ export default function Cobranza() {
 
   // Registra una prórroga temporal de pago y reactiva el servicio si aplica.
   const otorgarPromesa = async (horas = 24) => {
-    if (!clienteSeleccionado) return;
+    if (otorgandoPromesa || !clienteSeleccionado) return;
     setOtorgandoPromesa(true);
     setError('');
     setMensajePromesa('');
@@ -311,9 +311,18 @@ export default function Cobranza() {
     }
   };
 
-  const abrirReciboImpresion = (pagoId, copias = 1) => {
-    const base = api.defaults.baseURL || 'http://localhost:8000/api/v1';
-    window.open(`${base}/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`, '_blank');
+  const abrirReciboImpresion = async (pagoId, copias = 1) => {
+    try {
+      const res = await api.get(
+        `/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`,
+        { responseType: 'text' }
+      );
+      const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'text/html;charset=utf-8' }));
+      window.open(blobUrl, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (err) {
+      setError(err.response?.data?.detail || 'No se pudo abrir la vista previa del recibo.');
+    }
   };
 
   // Abre WhatsApp con el comprobante de pago listo para enviar al cliente.
@@ -656,9 +665,23 @@ export default function Cobranza() {
                         step="0.01"
                         min="1"
                         required
+                        readOnly={!esAdmin && clienteSeleccionado?.modalidad_cobro !== 'diario'}
+                        title={
+                          !esAdmin && clienteSeleccionado?.modalidad_cobro !== 'diario'
+                            ? 'Solo Administración puede modificar el monto de una mensualidad'
+                            : undefined
+                        }
                         value={monto}
-                        onChange={(e) => setMonto(e.target.value)}
-                        className="input font-mono font-bold text-base text-ink-900 tabular"
+                        onChange={(e) => {
+                          if (esAdmin || clienteSeleccionado?.modalidad_cobro === 'diario') {
+                            setMonto(e.target.value);
+                          }
+                        }}
+                        className={`input font-mono font-bold text-base text-ink-900 tabular ${
+                          !esAdmin && clienteSeleccionado?.modalidad_cobro !== 'diario'
+                            ? 'bg-ink-100 cursor-not-allowed'
+                            : ''
+                        }`}
                       />
                     </div>
 

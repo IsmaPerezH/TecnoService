@@ -1912,19 +1912,12 @@ def obtener_trafico_lote_queues(
 
             encontrada = None
             if not qt_info:
-                for q in all_queues:
-                    q_target = q.get("target", "")
-                    q_name = q.get("name", "").lower()
-
-                    if clean_ip and (q_target in (f"{clean_ip}/32", clean_ip) or clean_ip in q_target):
-                        encontrada = q
-                        break
-                    if clean_ip and clean_ip.replace(".", "_") in q_name:
-                        encontrada = q
-                        break
-                    if pppoe_user and (pppoe_user in q_name or q_name == f"<{pppoe_user}>"):
-                        encontrada = q
-                        break
+                encontrada = _buscar_simple_queue(
+                    all_queues,
+                    clean_ip or None,
+                    None,
+                    pppoe_user or None,
+                )
 
             if not qt_info and not encontrada and modo != "queue_tree_cliente" and clean_ip:
                 _cargar_qt()
@@ -2015,7 +2008,7 @@ def escanear_clientes_en_router(
             {
                 "id_remoto": s.get(".id"),
                 "usuario": s.get("name"),
-                "password": s.get("password", ""),
+                "tiene_password": bool(s.get("password")),
                 "profile": s.get("profile", ""),
                 "remote_ip": s.get("remote-address") or None,
                 "comentario": s.get("comment", ""),
@@ -2023,6 +2016,7 @@ def escanear_clientes_en_router(
                 "tipo": "pppoe",
             }
             for s in list(secrets_path)
+            if (s.get("service") or "any").strip().lower() in ("pppoe", "any")
         ]
 
         address_list_encontradas = []
@@ -2118,6 +2112,24 @@ def escanear_clientes_en_router(
             "address_lists": address_list_encontradas,
             "queue_tree": queue_tree_encontradas,
         }
+    finally:
+        api.close()
+
+
+def obtener_passwords_pppoe_router(router_cfg=None, usuarios: set[str] | None = None) -> dict[str, str]:
+    """Obtiene en el servidor las contraseñas de secretos PPPoE solicitados sin exponerlas al frontend."""
+    if not usuarios:
+        return {}
+    api = obtener_conexion_mikrotik(router_cfg=router_cfg, timeout=8)
+    try:
+        resultado: dict[str, str] = {}
+        for s in list(api.path("ppp", "secret")):
+            if (s.get("service") or "any").strip().lower() not in ("pppoe", "any"):
+                continue
+            nombre = (s.get("name") or "").strip()
+            if nombre in usuarios and s.get("password"):
+                resultado[nombre] = str(s.get("password"))
+        return resultado
     finally:
         api.close()
 

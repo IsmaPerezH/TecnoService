@@ -378,7 +378,7 @@ class Cliente(Base):
 
     @dia_pago.setter
     def dia_pago(self, val: Optional[int]) -> None:
-        if val is not None and self.dia_ancla is None:
+        if val is not None:
             self.dia_ancla = int(val)
 
     # Atajos para leer y editar datos del equipo de red desde Cliente

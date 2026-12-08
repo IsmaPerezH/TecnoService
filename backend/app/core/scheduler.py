@@ -1,6 +1,7 @@
 """Configura y arranca las tareas programadas (cortes, avisos y respaldos)."""
 
 import logging
+from zoneinfo import ZoneInfo
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from app.database import AsyncSessionLocal
@@ -21,7 +22,7 @@ from app.services.consumo_service import recolectar_consumo_clientes
 from app.services.whatsapp_service import despachar_notificaciones_pendientes
 
 logger = logging.getLogger(__name__)
-scheduler = AsyncIOScheduler()
+scheduler = AsyncIOScheduler(timezone=ZoneInfo("America/Mexico_City"))
 JOB_RESPALDOS_ID = "respaldos_mikrotik_tsee"
 JOB_RESPALDOS_BD_ID = "respaldos_bd_tsee"
 

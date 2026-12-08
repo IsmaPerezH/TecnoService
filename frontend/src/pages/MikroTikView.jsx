@@ -191,7 +191,7 @@ export default function MikroTikView() {
   // Agrega una dirección IP a una lista de firewall del router.
   const suspenderSubmit = async (e) => {
     e.preventDefault();
-    if (!suspenderForm.ip || !routerSel) return;
+    if (procesando || !suspenderForm.ip || !routerSel) return;
     const listaDestino = (suspenderForm.lista || 'morosos').trim();
     setProcesando(true);
     try {
@@ -220,7 +220,7 @@ export default function MikroTikView() {
 
   // Retira una dirección IP de la lista de firewall seleccionada.
   const eliminarDeAddressList = async (entry) => {
-    if (!entry || !routerSel) return;
+    if (procesando || !entry || !routerSel) return;
     setProcesando(true);
     try {
       const res = await api.post('/mikrotik/address-lists/eliminar', {
@@ -249,7 +249,7 @@ export default function MikroTikView() {
   // Crea o actualiza una cola simple de velocidad para una IP.
   const guardarQueue = async (e) => {
     e.preventDefault();
-    if (!queueForm.ip || !queueForm.nombre || !routerSel) return;
+    if (procesando || !queueForm.ip || !queueForm.nombre || !routerSel) return;
     setProcesando(true);
     try {
       const res = await api.post('/mikrotik/configurar-queue', {

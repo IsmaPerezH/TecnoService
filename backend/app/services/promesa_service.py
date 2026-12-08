@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from fastapi import HTTPException, status
 
+from app.config import settings
 from app.models.clientes import Cliente, EstadoClienteEnum
 from app.models.promesas import PromesaPago, EstadoPromesaEnum
 from app.models.usuarios import Usuario, LogAuditoria
@@ -35,10 +36,14 @@ async def otorgar_promesa_pago(
     if not cliente:
         raise HTTPException(status_code=404, detail=f"Cliente con ID {cliente_id} no encontrado.")
 
-    if cliente.estado == EstadoClienteEnum.cancelado:
+    if (
+        cliente.estado not in (EstadoClienteEnum.activo, EstadoClienteEnum.suspendido)
+        or cliente.plan_id is None
+        or cliente.tipo_cliente_id == 3
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="No se puede otorgar promesa de pago a un cliente cancelado.",
+            detail="Solo se pueden otorgar promesas de pago a clientes con servicio de internet activo o suspendido.",
         )
 
     if (getattr(cliente, "clasificacion_cliente", None) or "").lower() == "malo":
@@ -64,6 +69,28 @@ async def otorgar_promesa_pago(
             detail=(
                 f"El cliente ya cuenta con una promesa de pago activa con vencimiento "
                 f"el {limite_str}. Debe liquidar su saldo para renovar el servicio."
+            ),
+        )
+
+    res_vencida = await db.execute(
+        select(PromesaPago)
+        .where(
+            PromesaPago.cliente_id == cliente_id,
+            PromesaPago.estado == EstadoPromesaEnum.vencida.value,
+        )
+        .order_by(PromesaPago.id.desc())
+        .limit(1)
+    )
+    ultima_vencida = res_vencida.scalar_one_or_none()
+    if ultima_vencida and (
+        cliente.ultimo_pago_fecha is None
+        or ultima_vencida.fecha_solicitud.date() >= cliente.ultimo_pago_fecha
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "El cliente ya incumplió una promesa de pago previa sin liquidar su adeudo. "
+                "Debe registrar un pago antes de otorgar otra prórroga."
             ),
         )
 
@@ -129,22 +156,36 @@ async def revertir_promesas_vencidas(db: AsyncSession) -> dict:
     hoy = date.today()
     resumen = {"revisadas": 0, "suspendidas": 0, "errores_mikrotik": 0, "detalles": []}
 
-    res = await db.execute(
-        select(PromesaPago)
+    res_ids = await db.execute(
+        select(PromesaPago.id, PromesaPago.cliente_id)
         .where(
             PromesaPago.estado == EstadoPromesaEnum.activa.value,
             PromesaPago.fecha_limite < ahora,
         )
-        .with_for_update(skip_locked=True)
+        .order_by(PromesaPago.cliente_id.asc(), PromesaPago.id.asc())
     )
-    vencidas = res.scalars().all()
-    resumen["revisadas"] = len(vencidas)
+    candidatas = res_ids.all()
+    resumen["revisadas"] = len(candidatas)
 
-    for promesa in vencidas:
+    for promesa_id, cliente_id in candidatas:
+        # Bloquear Cliente primero y PromesaPago después (mismo orden que pago_service para evitar deadlocks)
         res_cli = await db.execute(
-            select(Cliente).where(Cliente.id == promesa.cliente_id).with_for_update()
+            select(Cliente).where(Cliente.id == cliente_id).with_for_update()
         )
         cliente = res_cli.scalar_one_or_none()
+
+        res_prom = await db.execute(
+            select(PromesaPago)
+            .where(
+                PromesaPago.id == promesa_id,
+                PromesaPago.estado == EstadoPromesaEnum.activa.value,
+                PromesaPago.fecha_limite < ahora,
+            )
+            .with_for_update(skip_locked=True)
+        )
+        promesa = res_prom.scalar_one_or_none()
+        if not promesa:
+            continue
 
         if not cliente or cliente.estado == EstadoClienteEnum.cancelado:
             promesa.estado = EstadoPromesaEnum.vencida.value
@@ -155,12 +196,23 @@ async def revertir_promesas_vencidas(db: AsyncSession) -> dict:
             continue
 
         promesa.estado = EstadoPromesaEnum.vencida.value
+        es_bueno = (getattr(cliente, "clasificacion_cliente", None) or "").lower() == "bueno"
+        modalidad = cliente.modalidad_cobro or "mensual"
+        en_gracia = (
+            modalidad == "mensual"
+            and cliente.fecha_vencimiento is not None
+            and (hoy - cliente.fecha_vencimiento).days <= settings.DIAS_GRACIA
+        )
+        if es_bueno or en_gracia:
+            continue
+
         await establecer_contexto_historial_cliente(
             db,
             origen="promesa_vencida",
             motivo=f"Promesa #{promesa.id} vencida sin pago registrado",
         )
         cliente.estado = EstadoClienteEnum.suspendido
+        await db.flush()
         resumen["suspendidas"] += 1
 
         try:

@@ -37,7 +37,7 @@ async def registrar_movimiento_almacen(
     producto = res.scalar_one_or_none()
     if not producto:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Producto con ID {producto_id} no encontrado en catalogo.")
-    if not producto.activo:
+    if not producto.activo and tipo != TipoMovEnum.devolucion:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="El producto se encuentra inactivo.")
 
     es_entrada = tipo in (TipoMovEnum.entrada, TipoMovEnum.devolucion, TipoMovEnum.ajuste_entrada)

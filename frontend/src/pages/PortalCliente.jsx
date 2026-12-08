@@ -233,7 +233,7 @@ export default function PortalCliente() {
     setGuardandoPwd(true);
     setErrorPwd('');
     try {
-      await api.post(
+      const resPwd = await api.post(
         '/portal/cambiar-password',
         {
           cliente_id: cliente.id,
@@ -242,6 +242,12 @@ export default function PortalCliente() {
         },
         { headers: { 'X-Portal-Token': portalToken || '' } }
       );
+      if (resPwd.data?.portal_token) {
+        setPortalToken(resPwd.data.portal_token);
+        if (localStorage.getItem(STORAGE_TOKEN_KEY)) {
+          localStorage.setItem(STORAGE_TOKEN_KEY, resPwd.data.portal_token);
+        }
+      }
 
       setAlertaMsg({
         tipo: 'success',

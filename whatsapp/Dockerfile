@@ -9,6 +9,9 @@ RUN npm install --omit=dev
 
 COPY index.mjs ./
 
+RUN mkdir -p /app/tsee_auth_info && chown -R node:node /app
+USER node
+
 ENV PORT=8080
 ENV TZ=America/Mexico_City
 

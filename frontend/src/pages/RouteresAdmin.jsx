@@ -145,6 +145,7 @@ function ModalRouter({ router, onClose, onGuardado }) {
 
   const enviarForm = async (e) => {
     e.preventDefault();
+    if (guardando) return;
     setGuardando(true);
     setError('');
     try {

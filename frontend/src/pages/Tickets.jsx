@@ -85,6 +85,7 @@ export default function Tickets() {
   // Registra un nuevo ticket de soporte para un cliente.
   const crearTicket = async (e) => {
     e.preventDefault();
+    if (guardando) return;
     setGuardando(true);
     setErrorModal('');
 

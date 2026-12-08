@@ -73,4 +73,5 @@ export const AuthProvider = ({ children }) => {
 };
 
 // Hook para leer la sesión actual desde cualquier componente.
+// oxlint-disable-next-line react-refresh/only-export-components
 export const useAuth = () => useContext(AuthContext);

@@ -7,7 +7,7 @@ from decimal import Decimal
 from typing import Annotated, List, Optional
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, or_, desc, cast
+from sqlalchemy import select, or_, desc, cast, func
 from sqlalchemy.dialects.postgresql import INET
 
 from app.database import get_db
@@ -23,7 +23,7 @@ from app.core.security import (
     cifrar_clave_portal,
     verificar_clave_portal,
 )
-from app.models.clientes import Cliente, Pago, Plan, Sector, EstadoClienteEnum, Titular
+from app.models.clientes import Cliente, Pago, Plan, Sector, EstadoClienteEnum, EstadoPagoEnum, Titular
 from app.models.tickets import Ticket, EstadoTicketEnum, PrioridadEnum
 from app.models.usuarios import Usuario
 from app.schemas.portal import (
@@ -70,11 +70,17 @@ def _validar_titularidad_portal(
     portal_token: Optional[str],
     optional_user: Optional[Usuario],
 ) -> None:
-    """Verifica que quien consulta sea personal del sistema o el titular del portal."""
+    """Verifica que quien consulta sea personal del sistema o el titular activo del portal."""
     if optional_user is not None and getattr(optional_user, "rol_id", None) is not None:
         return
 
-    if verificar_token_portal(portal_token) == cliente.id:
+    if cliente.estado == EstadoClienteEnum.cancelado:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Esta cuenta se encuentra cancelada.",
+        )
+
+    if verificar_token_portal(portal_token, expected_password_hash=cliente.portal_password) == cliente.id:
         return
 
     raise HTTPException(
@@ -114,7 +120,10 @@ async def _construir_resumen_cliente(cliente: Cliente, db: AsyncSession) -> Port
             dias_restantes_gracia = settings.DIAS_GRACIA - dias_vencido
 
     res_pagos = await db.execute(
-        select(Pago).where(Pago.cliente_id == cliente.id).order_by(desc(Pago.fecha_pago), desc(Pago.id)).limit(12)
+        select(Pago)
+        .where(Pago.cliente_id == cliente.id, Pago.estado == EstadoPagoEnum.activo)
+        .order_by(desc(Pago.fecha_pago), desc(Pago.id))
+        .limit(12)
     )
     pagos_items = _mapear_pagos_portal(res_pagos.scalars().all())
 
@@ -180,7 +189,7 @@ async def consultar_suscriptor(
             detail="Ingrese su número de teléfono registrado o su número de cliente (#ID).",
         )
 
-    cliente: Optional[Cliente] = None
+    candidatos: list[Cliente] = []
     if len(digits) >= 10:
         termino = digits[-10:]
         await verificar_limite_clave(f"portal_login_tel:{termino}", 6, 60)
@@ -190,10 +199,15 @@ async def consultar_suscriptor(
             .where(
                 Cliente.estado != EstadoClienteEnum.cancelado,
                 Cliente.tipo_cliente_id != 3,
-                or_(Titular.telefono == termino, Titular.telefono_alternativo == termino),
+                or_(
+                    func.right(func.regexp_replace(func.coalesce(Titular.telefono, ""), "[^0-9]", "", "g"), 10) == termino,
+                    func.right(func.regexp_replace(func.coalesce(Titular.telefono_alternativo, ""), "[^0-9]", "", "g"), 10) == termino,
+                ),
             )
+            .order_by(Cliente.id.asc())
+            .limit(20)
         )
-        cliente = res.scalars().first()
+        candidatos = list(res.scalars().all())
     else:
         cliente_id = int(digits)
         await verificar_limite_clave(f"portal_login_id:{cliente_id}", 6, 60)
@@ -204,14 +218,18 @@ async def consultar_suscriptor(
                 Cliente.id == cliente_id,
             )
         )
-        cliente = res.scalars().first()
+        candidatos = list(res.scalars().all())
 
-    password_valida = await asyncio.to_thread(
-        verificar_clave_portal,
-        payload.password,
-        cliente.portal_password if cliente else None,
-    )
-    if not cliente or not cliente.portal_password or not password_valida:
+    cliente: Optional[Cliente] = None
+    for cand in candidatos:
+        if not cand.portal_password:
+            continue
+        if await asyncio.to_thread(verificar_clave_portal, payload.password, cand.portal_password):
+            cliente = cand
+            break
+
+    if not cliente:
+        await asyncio.to_thread(verificar_clave_portal, payload.password, None)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Credenciales inválidas. Verifica tus datos o solicita acceso a soporte.",
@@ -222,7 +240,7 @@ async def consultar_suscriptor(
         await db.commit()
 
     resumen = await _construir_resumen_cliente(cliente, db)
-    resumen.portal_token = crear_token_portal(cliente.id)
+    resumen.portal_token = crear_token_portal(cliente.id, cliente.portal_password)
     return resumen
 
 
@@ -261,7 +279,12 @@ async def cambiar_password_portal(
 
     cliente.portal_password = await asyncio.to_thread(cifrar_clave_portal, payload.nueva_password)
     await db.commit()
-    return {"ok": True, "mensaje": "Contraseña de acceso actualizada correctamente."}
+    nuevo_token = crear_token_portal(cliente.id, cliente.portal_password)
+    return {
+        "ok": True,
+        "mensaje": "Contraseña de acceso actualizada correctamente.",
+        "portal_token": nuevo_token,
+    }
 
 
 @router.get("/cliente/{cliente_id}/resumen", response_model=PortalClienteResumen)
@@ -350,7 +373,10 @@ async def obtener_recibos_cliente_portal(
     _validar_titularidad_portal(cliente, portal_token, optional_user)
 
     res = await db.execute(
-        select(Pago).where(Pago.cliente_id == cliente.id).order_by(desc(Pago.fecha_pago), desc(Pago.id)).limit(12)
+        select(Pago)
+        .where(Pago.cliente_id == cliente.id, Pago.estado == EstadoPagoEnum.activo)
+        .order_by(desc(Pago.fecha_pago), desc(Pago.id))
+        .limit(12)
     )
     return _mapear_pagos_portal(res.scalars().all())
 
@@ -378,13 +404,20 @@ async def identificar_cliente_aviso_corte(
             ip_valida = None
 
     if ip_valida:
-        res = await db.execute(select(Cliente).where(Cliente.ip_asignada == cast(ip_valida, INET)))
-        cliente = res.scalar_one_or_none()
+        res = await db.execute(
+            select(Cliente)
+            .where(
+                Cliente.ip_asignada == cast(ip_valida, INET),
+                Cliente.estado != EstadoClienteEnum.cancelado,
+            )
+            .order_by(Cliente.id.asc())
+        )
+        cliente = res.scalars().first()
         if cliente is not None:
             identificado_por_ip_real = True
 
     if not cliente and identificador:
-        termino = _normalizar_telefono(identificador)
+        termino = _normalizar_telefono(identificador)[-10:]
         if len(termino) >= 10:
             await verificar_limite_clave(f"portal_aviso_tel:{termino}", 6, 60)
             res_alt = await db.execute(
@@ -393,8 +426,12 @@ async def identificar_cliente_aviso_corte(
                 .where(
                     Cliente.estado != EstadoClienteEnum.cancelado,
                     Cliente.tipo_cliente_id != 3,
-                    or_(Titular.telefono == termino, Titular.telefono_alternativo == termino),
+                    or_(
+                        func.right(func.regexp_replace(func.coalesce(Titular.telefono, ""), "[^0-9]", "", "g"), 10) == termino,
+                        func.right(func.regexp_replace(func.coalesce(Titular.telefono_alternativo, ""), "[^0-9]", "", "g"), 10) == termino,
+                    ),
                 )
+                .order_by(Cliente.id.asc())
             )
             cliente = res_alt.scalars().first()
 

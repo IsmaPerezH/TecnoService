@@ -156,9 +156,11 @@ def generar_excel_corte(
     ws.row_dimensions[5].height = 6
 
     # Resumen de totales de borde a borde A6:F7
+    spei_y_otros = float(totales.get("spei_total") or 0) + float(totales.get("otros_total") or 0)
+    etiqueta_spei = "SPEI / Depósitos" if float(totales.get("otros_total") or 0) > 0 else "Transferencias SPEI"
     tarjetas = [
         ("A6:B6", "A7:B7", "A6", "A7", "Efectivo", float(totales.get("efectivo_total") or 0), False),
-        ("C6:C6", "C7:C7", "C6", "C7", "Transferencias SPEI", float(totales.get("spei_total") or 0), False),
+        ("C6:C6", "C7:C7", "C6", "C7", etiqueta_spei, spei_y_otros, False),
         ("D6:D6", "D7:D7", "D6", "D7", "Tarjetas", float(totales.get("tarjeta_total") or 0), False),
         (
             "E6:F6",
@@ -219,6 +221,10 @@ def generar_excel_corte(
             vertical="center",
         )
 
+    def _texto_seguro(val) -> str:
+        txt = str(val or "")
+        return f"'{txt}" if txt and txt[0] in ("=", "+", "-", "@", "\t", "\r") else txt
+
     fila_inicio_datos = fila_header + 1
     fila_actual = fila_inicio_datos
     for idx_mov, mov in enumerate(movimientos):
@@ -228,11 +234,11 @@ def generar_excel_corte(
             else str(mov.get("hora") or "")
         )
         valores = [
-            fecha_hora,
-            str(mov.get("folio") or ""),
-            str(mov.get("cliente") or ""),
-            str(mov.get("concepto") or ""),
-            str(mov.get("metodo") or "").capitalize(),
+            _texto_seguro(fecha_hora),
+            _texto_seguro(mov.get("folio")),
+            _texto_seguro(mov.get("cliente")),
+            _texto_seguro(mov.get("concepto")),
+            _texto_seguro(str(mov.get("metodo") or "").capitalize()),
             float(mov.get("monto") or 0),
         ]
         fondo_fila = _FILL_ZEBRA if idx_mov % 2 == 1 else _FILL_BLANCO

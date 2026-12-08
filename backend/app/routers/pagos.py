@@ -1,14 +1,17 @@
 """Cobro de mensualidades, cancelación, recibos imprimibles y corte de caja (JSON/Excel)."""
 
+import asyncio
 from typing import List, Optional
 import logging
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status, Query
 from fastapi.responses import HTMLResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from app.config import settings
 from app.models.inventario import Venta, EstadoVentaEnum
 from app.database import get_db, AsyncSessionLocal
 from app.models.clientes import Pago, Cliente, Plan, EstadoPagoEnum, Titular
@@ -25,6 +28,16 @@ from app.services.whatsapp_service import despachar_notificacion_por_id_backgrou
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/pagos", tags=["Pagos y Recibos"])
+_TZ_MX = ZoneInfo("America/Mexico_City")
+
+
+def _a_hora_mx(dt: Optional[datetime]) -> Optional[datetime]:
+    """Convierte un timestamp con zona horaria a America/Mexico_City."""
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=_TZ_MX)
+    return dt.astimezone(_TZ_MX)
 
 
 async def _sincronizar_mikrotik_pos_pago_bg(accion_mk: dict, folio: str) -> None:
@@ -208,10 +221,11 @@ async def _construir_datos_corte(
     for p, nombre_cli in pagos_dia:
         monto = Decimal(str(p.monto or 0))
         metodo = (p.metodo_pago.value if hasattr(p.metodo_pago, "value") else str(p.metodo_pago)).lower()
+        ts_pago_mx = _a_hora_mx(p.creado_en)
         _registrar_mov(
             tot_int,
             p.fecha_pago,
-            p.creado_en.strftime("%H:%M") if p.creado_en else "—",
+            ts_pago_mx.strftime("%H:%M") if ts_pago_mx else "—",
             monto,
             metodo,
             id=f"PAG-{p.id}",
@@ -225,11 +239,8 @@ async def _construir_datos_corte(
         monto = Decimal(str(v.total or 0))
         metodo = (v.metodo_pago or "efectivo").lower()
         dia_venta = v.fecha_venta.date() if hasattr(v.fecha_venta, "date") else v.fecha_venta
-        hora_venta = (
-            v.creado_en.strftime("%H:%M")
-            if getattr(v, "creado_en", None) and hasattr(v.creado_en, "strftime")
-            else "—"
-        )
+        ts_venta_mx = _a_hora_mx(getattr(v, "creado_en", None))
+        hora_venta = ts_venta_mx.strftime("%H:%M") if ts_venta_mx and hasattr(ts_venta_mx, "strftime") else "—"
         _registrar_mov(
             tot_vta,
             dia_venta,
@@ -303,7 +314,8 @@ async def exportar_corte_excel(
 ):
     """Exporta el corte de caja en formato Excel (.xlsx)."""
     corte = await _construir_datos_corte(db, fecha, fecha_desde, fecha_hasta, modulo)
-    contenido = generar_excel_corte(
+    contenido = await asyncio.to_thread(
+        generar_excel_corte,
         corte,
         titulo_documento=titulo or "Corte de Caja",
         columna_persona=columna_persona or "Cliente",
@@ -395,9 +407,12 @@ async def imprimir_recibo(
         "tarjeta": "Tarjeta de Débito / Crédito",
         "deposito": "Depósito Bancario",
     }
-    fecha_suspension = pago.periodo_fin + timedelta(days=5)
-    ts_pago = pago.creado_en or datetime.now()
-    ahora = datetime.now()
+    dias_gracia_recibo = (
+        0 if (cliente and (cliente.modalidad_cobro or "mensual") == "diario") else settings.DIAS_GRACIA
+    )
+    fecha_suspension = pago.periodo_fin + timedelta(days=dias_gracia_recibo)
+    ts_pago = _a_hora_mx(pago.creado_en) or datetime.now(_TZ_MX)
+    ahora = datetime.now(_TZ_MX)
 
     datos = {
         "folio": pago.folio,

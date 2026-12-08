@@ -101,6 +101,7 @@ export function useRespaldos({
   // Guarda la frecuencia, retención y opciones de Google Drive en el servidor.
   const guardarConfig = async (e) => {
     e.preventDefault();
+    if (guardandoConfig) return;
     setGuardandoConfig(true);
     setMsg(null);
     try {
@@ -126,6 +127,7 @@ export function useRespaldos({
 
   // Comprueba si rclone está instalado y conectado con el remoto de Google Drive.
   const verificarRclone = async () => {
+    if (verificandoRclone) return;
     setVerificandoRclone(true);
     setMsg(null);
     try {
@@ -161,6 +163,7 @@ export function useRespaldos({
 
   // Dispara el respaldo inmediato; la pestaña define cómo interpretar la respuesta.
   const ejecutarRespaldo = async () => {
+    if (ejecutando) return;
     setEjecutando(true);
     setMsg(null);
     try {
@@ -179,6 +182,7 @@ export function useRespaldos({
 
   // Sube o reintenta el envío de un respaldo local hacia Google Drive.
   const subirDrive = async (item) => {
+    if (subiendoId !== null) return;
     setSubiendoId(item.id);
     setMsg(null);
     try {
@@ -221,7 +225,7 @@ export function useRespaldos({
 
   // Borra el registro y los archivos locales del respaldo seleccionado.
   const confirmarEliminar = async () => {
-    if (!respaldoAEliminar) return;
+    if (!respaldoAEliminar || eliminando) return;
     setEliminando(true);
     try {
       await api.delete(`${endpoint}/${respaldoAEliminar.id}`);

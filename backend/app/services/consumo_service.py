@@ -5,6 +5,7 @@ import logging
 from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 from typing import Optional
 
 from sqlalchemy import delete, func, select
@@ -165,8 +166,8 @@ async def recolectar_consumo_clientes() -> dict:
                     "cliente_id": cli.id,
                     "ip": str(cli.ip_asignada) if cli.ip_asignada else None,
                     "pppoe_usuario": cli.pppoe_usuario,
-                    "bajada_plan_mbps": int(plan.velocidad_bajada_mbps) if plan else 20,
-                    "subida_plan_mbps": int(plan.velocidad_subida_mbps) if plan else 5,
+                    "bajada_mbps": int(plan.velocidad_bajada_mbps) if plan else 20,
+                    "subida_mbps": int(plan.velocidad_subida_mbps) if plan else 5,
                 }
             )
 
@@ -239,8 +240,9 @@ async def obtener_historial_consumo(
         lambda: {"etiqueta": "", "baj_list": [], "sub_list": [], "bytes_baj": 0, "bytes_sub": 0}
     )
 
+    tz_mx = ZoneInfo("America/Mexico_City")
     for m in muestras:
-        dt_local = m.fecha.astimezone()
+        dt_local = m.fecha.astimezone(tz_mx)
         if periodo_norm == "24h":
             # Bloques de 15 min
             minuto_bloque = (dt_local.minute // 15) * 15

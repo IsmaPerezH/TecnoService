@@ -207,6 +207,12 @@ export default function ClienteDetalle() {
     let fallosConsecutivos = 0;
 
     const sondearTrafico = async () => {
+      if (document.hidden) {
+        if (!cancelado) {
+          timerId = setTimeout(sondearTrafico, INTERVALOS_MS[0]);
+        }
+        return;
+      }
       try {
         const res = await api.get(`/mikrotik/clientes/${clienteIdActual}/trafico`);
         if (!cancelado) {
@@ -222,11 +228,20 @@ export default function ClienteDetalle() {
       }
     };
 
+    const alCambiarVisibilidad = () => {
+      if (!document.hidden && !cancelado) {
+        if (timerId) clearTimeout(timerId);
+        sondearTrafico();
+      }
+    };
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+
     sondearTrafico();
 
     return () => {
       cancelado = true;
       if (timerId) clearTimeout(timerId);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
     };
   }, [clienteIdActual, clienteIpActual]);
 
@@ -269,6 +284,7 @@ export default function ClienteDetalle() {
 
   // Ejecuta corte, reactivación, reinicio de sesión o sincronización de cola.
   const ejecutarAccionMikrotik = async (accion) => {
+    if (ejecutandoAccionMk) return;
     setEjecutandoAccionMk(true);
     setMensajeAccionMk({ tipo: '', texto: '' });
     try {
@@ -305,7 +321,7 @@ export default function ClienteDetalle() {
   // Fija la dirección MAC e IP del cliente en el router.
   const guardarAmarre = async (e) => {
     e.preventDefault();
-    if (!modalAmarre) return;
+    if (!modalAmarre || modalAmarre.cargando) return;
     setModalAmarre((prev) => ({ ...prev, cargando: true, error: '', exito: '' }));
     try {
       const res = await api.post(`/mikrotik/clientes/${cliente.id}/amarre-mac`, {
@@ -344,7 +360,7 @@ export default function ClienteDetalle() {
   // Crea un servicio adicional vinculado al mismo titular.
   const crearServicioAdicional = async (e) => {
     e.preventDefault();
-    if (!modalNuevoServicio) return;
+    if (!modalNuevoServicio || modalNuevoServicio.cargando) return;
     setModalNuevoServicio((prev) => ({ ...prev, cargando: true, error: '' }));
     try {
       const payload = {
@@ -457,8 +473,13 @@ export default function ClienteDetalle() {
 
   const sectorAsignado = (catalogos.sectores || []).find((s) => s.id === cliente.sector_id);
   const portalUrl = `${window.location.origin}/portal`;
+  const textoClavePortal = cliente.portal_password
+    ? cliente.portal_password
+    : cliente.tiene_portal_password
+      ? '(Configurada — usa tu contraseña asignada)'
+      : '(Sin contraseña asignada)';
   const urlWhatsApp = `https://wa.me/52${cliente.telefono}?text=${encodeURIComponent(
-    `Hola ${cliente.nombre_completo}, le compartimos sus datos de acceso al Portal de Clientes TecnoService:\n\nEnlace: ${portalUrl}\nUsuario (Teléfono): ${cliente.telefono}\nContraseña: ${cliente.portal_password || '(Sin contraseña asignada)'}\n\nDesde aquí puede consultar su fecha de corte y comprobantes de pago.`
+    `Hola ${cliente.nombre_completo}, le compartimos sus datos de acceso al Portal de Clientes TecnoService:\n\nEnlace: ${portalUrl}\nUsuario (Teléfono): ${cliente.telefono}\nContraseña: ${textoClavePortal}\n\nDesde aquí puede consultar su fecha de corte y comprobantes de pago.`
   )}`;
 
   return (
@@ -846,9 +867,11 @@ export default function ClienteDetalle() {
                       ? mostrarPass.passPortal
                         ? cliente.portal_password
                         : '••••••••'
-                      : 'Sin contraseña asignada'}
+                      : cliente.tiene_portal_password
+                        ? '••••••••'
+                        : 'Sin contraseña asignada'}
                   </span>
-                  {cliente.portal_password && (
+                  {cliente.portal_password ? (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -875,7 +898,9 @@ export default function ClienteDetalle() {
                         )}
                       </button>
                     </div>
-                  )}
+                  ) : cliente.tiene_portal_password ? (
+                    <span className="text-[11px] font-medium text-emerald-700">Configurada</span>
+                  ) : null}
                 </div>
               </div>
             </div>
@@ -886,7 +911,7 @@ export default function ClienteDetalle() {
                 onClick={() =>
                   copiarTexto(
                     'msg_wa',
-                    `Hola ${cliente.nombre_completo}, tus datos para entrar al Panel TecnoService:\nEnlace: ${portalUrl}\nUsuario: ${cliente.telefono}\nContraseña: ${cliente.portal_password || '(Sin contraseña)'}`
+                    `Hola ${cliente.nombre_completo}, tus datos para entrar al Panel TecnoService:\nEnlace: ${portalUrl}\nUsuario: ${cliente.telefono}\nContraseña: ${textoClavePortal}`
                   )
                 }
                 className="flex-1 btn btn-secondary py-2 text-xs flex items-center justify-center gap-1.5 cursor-pointer"

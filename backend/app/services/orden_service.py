@@ -85,18 +85,22 @@ async def _cargar_vales_tecnico(
 
 
 async def _cargar_stock_tecnico(
-    db: AsyncSession, tecnico_id: int | None
+    db: AsyncSession, tecnico_id: int | None, producto_ids: list[int] | None = None
 ) -> dict[int, StockTecnico]:
-    """Obtiene las existencias disponibles en la camioneta del técnico."""
+    """Obtiene las existencias disponibles en la camioneta del técnico en orden fijo por producto."""
     if not tecnico_id:
         return {}
+    consulta = select(StockTecnico).where(
+        StockTecnico.tecnico_id == tecnico_id,
+        StockTecnico.cantidad > 0,
+    )
+    if producto_ids is not None:
+        ids_unicos = sorted({int(pid) for pid in producto_ids if pid})
+        if not ids_unicos:
+            return {}
+        consulta = consulta.where(StockTecnico.producto_id.in_(ids_unicos))
     res = await db.execute(
-        select(StockTecnico)
-        .where(
-            StockTecnico.tecnico_id == tecnico_id,
-            StockTecnico.cantidad > 0,
-        )
-        .with_for_update()
+        consulta.order_by(StockTecnico.producto_id.asc()).with_for_update()
     )
     return {st.producto_id: st for st in res.scalars().all()}
 
@@ -303,11 +307,14 @@ async def crear_orden_servicio_transaccional(
 
     # Pre-bloquear productos en orden ascendente antes de StockTecnico y DetalleOrdenServicio
     # para prevenir deadlocks AB-BA y escalados FOR KEY SHARE -> FOR UPDATE.
-    productos_lock_map = await _prebloquear_productos_ordenados(
-        db, [p.producto_id for p in data.detalles if p.producto_id]
-    )
+    ids_productos_orden = [p.producto_id for p in data.detalles if p.producto_id]
+    productos_lock_map = await _prebloquear_productos_ordenados(db, ids_productos_orden)
     vales_activos = await _cargar_vales_tecnico(db, data.tecnico_id) if data.origen_material != "bodega" else []
-    stock_tecnico_map = await _cargar_stock_tecnico(db, data.tecnico_id) if data.origen_material != "bodega" else {}
+    stock_tecnico_map = (
+        await _cargar_stock_tecnico(db, data.tecnico_id, ids_productos_orden)
+        if data.origen_material != "bodega"
+        else {}
+    )
 
     for partida in data.detalles:
         subtotal_item = Decimal(partida.cantidad) * Decimal(partida.precio_unitario)
@@ -517,17 +524,16 @@ async def procesar_instalacion_wizard(
     await db.flush()
     await db.refresh(orden)
 
+    ids_productos_inst = [item["producto_id"] for item in partidas if item.get("producto_id")]
     if not es_sin_stock:
-        await _prebloquear_productos_ordenados(
-            db, [item["producto_id"] for item in partidas if item.get("producto_id")]
-        )
+        await _prebloquear_productos_ordenados(db, ids_productos_inst)
     vales_activos = (
         await _cargar_vales_tecnico(db, data.tecnico_id)
         if data.origen_material not in ("bodega", "sin_stock")
         else []
     )
     stock_tecnico_map = (
-        await _cargar_stock_tecnico(db, data.tecnico_id)
+        await _cargar_stock_tecnico(db, data.tecnico_id, ids_productos_inst)
         if data.origen_material not in ("bodega", "sin_stock")
         else {}
     )
@@ -625,7 +631,6 @@ async def procesar_instalacion_wizard(
 
         if modalidad == "mensual":
             cliente.dia_ancla = hoy_inst.day
-            cliente.dia_pago = min(hoy_inst.day, 28)
             cliente.mes_gratis = True
             cliente.periodo_gratis_fin = fin_mes_gratis(hoy_inst)
             cliente.fecha_vencimiento = cliente.periodo_gratis_fin

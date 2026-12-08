@@ -28,10 +28,17 @@ export default function TabDiagnosticoIps({ onNotificar }) {
   };
 
   useEffect(() => {
-    cargarAuditoria();
+    let activo = true;
+    queueMicrotask(() => {
+      if (activo) cargarAuditoria();
+    });
+    return () => {
+      activo = false;
+    };
   }, []);
 
   const ejecutarLimpieza = async () => {
+    if (limpiando) return;
     setLimpiando(true);
     setError('');
     try {
@@ -57,7 +64,7 @@ export default function TabDiagnosticoIps({ onNotificar }) {
   const probarHost = async (e) => {
     e.preventDefault();
     const target = hostPing.trim();
-    if (!target) return;
+    if (probandoPing || !target) return;
     setProbandoPing(true);
     setResPing(null);
     try {

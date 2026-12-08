@@ -463,10 +463,13 @@ async def verificar_notificacion_duplicada_hoy(
     cliente_id: int,
     tipo: TipoNotifEnum,
 ) -> bool:
-    """Verifica si ya se programó hoy una notificación del mismo tipo para el cliente."""
-    hoy = date.today()
-    inicio = datetime.combine(hoy, datetime.min.time(), tzinfo=timezone.utc)
-    fin = datetime.combine(hoy, datetime.max.time(), tzinfo=timezone.utc)
+    """Verifica si ya se programó hoy (hora México) una notificación del mismo tipo para el cliente."""
+    from zoneinfo import ZoneInfo
+
+    tz_mx = ZoneInfo("America/Mexico_City")
+    hoy_mx = datetime.now(tz_mx).date()
+    inicio = datetime.combine(hoy_mx, datetime.min.time(), tzinfo=tz_mx).astimezone(timezone.utc)
+    fin = datetime.combine(hoy_mx, datetime.max.time(), tzinfo=tz_mx).astimezone(timezone.utc)
     res = await db.execute(
         select(Notificacion.id)
         .where(

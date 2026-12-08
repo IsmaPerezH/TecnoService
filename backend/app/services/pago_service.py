@@ -13,6 +13,7 @@ from app.models.clientes import (
 from app.models.usuarios import Usuario, LogAuditoria
 from app.models.promesas import PromesaPago, EstadoPromesaEnum
 from app.config import settings
+from app.core.dependencies import RolIdEnum
 from app.services.whatsapp_service import encolar_notificacion, obtener_telefono_soporte
 from app.services.router_resolver import reactivar_cliente_mikrotik, suspender_cliente_mikrotik
 from app.services.facturacion import (
@@ -100,6 +101,20 @@ async def registrar_pago_transaccional(
         periodo_fin = sumar_dias_activos(periodo_inicio, dias_pagados, dias_semana)
         dias_cubiertos = dias_pagados
     else:
+        cant_meses = max(1, int(meses or 1))
+        monto_dec = Decimal(str(monto)).quantize(Decimal("0.01"))
+        monto_esperado = (Decimal(str(precio_base)) * cant_meses).quantize(Decimal("0.01"))
+        es_admin = getattr(registrado_por_usuario, "rol_id", None) == RolIdEnum.ADMINISTRADOR
+        if not es_admin and monto_dec != monto_esperado:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=(
+                    f"El monto (${monto_dec:.2f}) no coincide con la tarifa esperada "
+                    f"(${monto_esperado:.2f} por {cant_meses} mes(es)). "
+                    "Solo Administración puede registrar un monto distinto."
+                ),
+            )
+
         ancla = cliente.dia_ancla or cliente.dia_pago or (
             cliente.fecha_instalacion.day if cliente.fecha_instalacion else hoy.day
         )
@@ -111,15 +126,17 @@ async def registrar_pago_transaccional(
                 and cliente.estado == EstadoClienteEnum.activo
             )
             en_ventana = (hoy - cliente.fecha_vencimiento).days <= settings.DIAS_GRACIA or es_bueno_activo
-            periodo_inicio = cliente.fecha_vencimiento + timedelta(days=1) if en_ventana else hoy
+            if en_ventana:
+                periodo_inicio = cliente.fecha_vencimiento + timedelta(days=1)
+            else:
+                periodo_inicio = hoy
+                ancla = hoy.day
+                cliente.dia_ancla = hoy.day
 
-        cant_meses = max(1, int(meses or 1))
         cur = periodo_inicio
         periodo_fin = cur
         for _ in range(cant_meses):
             periodo_fin = fin_ciclo(cur, ancla)
-            if periodo_fin < cur:
-                periodo_fin = fin_ciclo(cur + timedelta(days=1), ancla)
             cur = periodo_fin + timedelta(days=1)
         dias_cubiertos = contar_dias_activos(periodo_inicio, periodo_fin, dias_semana)
 

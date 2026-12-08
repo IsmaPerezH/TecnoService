@@ -357,21 +357,23 @@ export default function TopBar({
           <span>{est.label}</span>
         </span>
 
-        {/* Botón de Asistente en barra superior */}
-        <button
-          type="button"
-          onClick={onToggleChat}
-          className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-            chatAbierto
-              ? 'border-brand-300 bg-brand-50 text-brand-700'
-              : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
-          }`}
-          title={chatAbierto ? 'Cerrar asistente' : 'Abrir asistente'}
-          aria-label={chatAbierto ? 'Cerrar asistente' : 'Abrir asistente'}
-        >
-          <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-          <span className="hidden sm:inline">Asistente</span>
-        </button>
+        {/* Botón de Asistente en barra superior (solo administradores) */}
+        {user?.rol_id === 1 && (
+          <button
+            type="button"
+            onClick={onToggleChat}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              chatAbierto
+                ? 'border-brand-300 bg-brand-50 text-brand-700'
+                : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50'
+            }`}
+            title={chatAbierto ? 'Cerrar asistente' : 'Abrir asistente'}
+            aria-label={chatAbierto ? 'Cerrar asistente' : 'Abrir asistente'}
+          >
+            <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">Asistente</span>
+          </button>
+        )}
 
         {/* Perfil de usuario */}
         <div className="flex items-center gap-1.5 pl-2 border-l border-ink-200">

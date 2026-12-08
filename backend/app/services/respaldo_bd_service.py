@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import uuid
 from datetime import datetime
 from typing import Optional
@@ -270,27 +271,97 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
         ]
         env = os.environ.copy()
 
+    os.makedirs(os.path.dirname(ruta_destino), exist_ok=True)
+    tmp_path = f"{ruta_destino}.{uuid.uuid4().hex[:6]}.tmp"
+    stderr_path = f"{tmp_path}.err"
+    bytes_sql = 0
+    stderr_bytes = b""
+    returncode = -1
+    excedido = False
+    proc = None
     try:
-        proc = subprocess.run(cmd, capture_output=True, env=env, timeout=300)
+        # stderr va a archivo: con PIPE, más de 64 KB de errores bloquea ambos procesos.
+        with open(stderr_path, "wb") as err_out:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err_out, env=env)
+
+            def _matar_por_timeout() -> None:
+                """Mata pg_dump si el temporizador vence mientras leemos la salida."""
+                nonlocal excedido
+                excedido = True
+                try:
+                    proc.kill()
+                except OSError:
+                    pass
+
+            temporizador = threading.Timer(300, _matar_por_timeout)
+            temporizador.start()
+            try:
+                with open(tmp_path, "wb") as raw_out:
+                    if comprimir:
+                        with gzip.GzipFile(filename="", mode="wb", compresslevel=6, fileobj=raw_out) as gz_out:
+                            while True:
+                                bloque = proc.stdout.read(65536)
+                                if not bloque:
+                                    break
+                                bytes_sql += len(bloque)
+                                gz_out.write(bloque)
+                    else:
+                        while True:
+                            bloque = proc.stdout.read(65536)
+                            if not bloque:
+                                break
+                            bytes_sql += len(bloque)
+                            raw_out.write(bloque)
+                returncode = proc.wait()
+            finally:
+                temporizador.cancel()
+                if proc.stdout:
+                    proc.stdout.close()
+
+        if excedido:
+            raise RuntimeError("pg_dump excedió el tiempo máximo de 300 segundos.")
+        with open(stderr_path, "rb") as err_in:
+            stderr_bytes = err_in.read()
+    except Exception:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+        raise
     finally:
+        try:
+            if os.path.exists(stderr_path):
+                os.remove(stderr_path)
+        except OSError:
+            pass
         if env_file_tmp:
             try:
                 os.remove(env_file_tmp)
             except OSError:
                 pass
-    if proc.returncode != 0 or len(proc.stdout or b"") < 40:
-        err_txt = (proc.stderr or b"").decode("utf-8", errors="replace").strip()
+
+    if returncode != 0 or bytes_sql < 40:
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
+        err_txt = stderr_bytes.decode("utf-8", errors="replace").strip()
         if password:
             err_txt = err_txt.replace(password, "***")
-        raise RuntimeError(f"pg_dump falló (código {proc.returncode}): {err_txt[:500]}")
+        raise RuntimeError(f"pg_dump falló (código {returncode}): {err_txt[:500]}")
 
-    sql_bytes = proc.stdout
-    datos_finales = gzip.compress(sql_bytes, compresslevel=6) if comprimir else sql_bytes
+    hasher = hashlib.sha256()
+    tamano_bytes = 0
+    with open(tmp_path, "rb") as f_in:
+        while True:
+            bloque = f_in.read(65536)
+            if not bloque:
+                break
+            tamano_bytes += len(bloque)
+            hasher.update(bloque)
 
-    os.makedirs(os.path.dirname(ruta_destino), exist_ok=True)
-    tmp_path = f"{ruta_destino}.{uuid.uuid4().hex[:6]}.tmp"
-    with open(tmp_path, "wb") as f:
-        f.write(datos_finales)
     try:
         os.chmod(tmp_path, 0o600)
     except OSError:
@@ -301,8 +372,8 @@ def _generar_dump_sync(params_db: dict, ruta_destino: str, comprimir: bool) -> d
         "metodo": metodo,
         "archivo": os.path.basename(ruta_destino),
         "ruta": ruta_destino,
-        "tamano_bytes": len(datos_finales),
-        "sha256": hashlib.sha256(datos_finales).hexdigest(),
+        "tamano_bytes": tamano_bytes,
+        "sha256": hasher.hexdigest(),
     }
 
 

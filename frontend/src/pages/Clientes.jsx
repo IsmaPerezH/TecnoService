@@ -244,8 +244,11 @@ export default function Clientes() {
 
     const idsParaMonitorear = idsMonitoreoKey.split(',').map((id) => Number(id));
     let cancelado = false;
+    let enCurso = false;
 
     const consultarTraficoLote = async () => {
+      if (enCurso || document.hidden) return;
+      enCurso = true;
       try {
         const res = await api.post('/mikrotik/trafico-lote', {
           cliente_ids: idsParaMonitorear,
@@ -255,6 +258,8 @@ export default function Clientes() {
         }
       } catch {
         // Ignorar fallo transitorio
+      } finally {
+        enCurso = false;
       }
     };
 

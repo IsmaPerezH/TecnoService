@@ -154,6 +154,7 @@ export default function CajaMostrador() {
         if (activo && res.data) {
           setTipoClienteOp('cliente');
           setClientePOS(res.data);
+          setTipoPrecioSel(res.data.tipo_precio_pred_id ? Number(res.data.tipo_precio_pred_id) : 1);
         }
       }).catch(() => {});
     }
@@ -163,10 +164,10 @@ export default function CajaMostrador() {
     };
   }, [location]);
 
-  // Obtiene el precio del producto según la lista elegida o usa el costo base.
+  // Obtiene el precio de venta configurado según la lista elegida (0 si no tiene precio asignado).
   const obtenerPrecioProductoPorTipo = (producto, tipoId) => {
     if (!producto.precios || producto.precios.length === 0) {
-      return parseFloat(producto.precio_costo) || 0;
+      return 0;
     }
     const match = producto.precios.find((p) => p.tipo_precio_id === parseInt(tipoId));
     if (match && parseFloat(match.precio) > 0) {
@@ -176,10 +177,10 @@ export default function CajaMostrador() {
     if (general && parseFloat(general.precio) > 0) {
       return parseFloat(general.precio);
     }
-    return parseFloat(producto.precio_costo) || 0;
+    return 0;
   };
 
-  // Agrega un producto al carrito validando que haya existencia disponible.
+  // Agrega un producto al carrito validando que haya existencia y precio de venta disponible.
   const agregarAlCarrito = (prod) => {
     setErrorPOS('');
     if (parseFloat(prod.stock_actual) <= 0) {
@@ -188,6 +189,12 @@ export default function CajaMostrador() {
     }
 
     const precioUnit = obtenerPrecioProductoPorTipo(prod, tipoPrecioSel);
+    if (precioUnit <= 0) {
+      setErrorPOS(
+        `El producto "${prod.nombre}" no tiene un precio de venta configurado en Inventario.`
+      );
+      return;
+    }
 
     setCarrito((prev) => {
       const existe = prev.find((item) => item.producto.id === prod.id);
@@ -239,6 +246,8 @@ export default function CajaMostrador() {
 
   const seleccionarClientePOS = (cli) => {
     setClientePOS(cli);
+    const tarifaObjetivo = cli?.tipo_precio_pred_id ? Number(cli.tipo_precio_pred_id) : 1;
+    cambiarListaPreciosPOS(tarifaObjetivo);
   };
 
   const subtotalCarrito = carrito.reduce((sum, i) => sum + i.cantidad * i.precioUnitario, 0);
@@ -312,6 +321,7 @@ export default function CajaMostrador() {
 
   const crearNuevoCompradorRapido = async (e) => {
     e.preventDefault();
+    if (guardandoComprador) return;
     setGuardandoComprador(true);
     setErrorPOS('');
 
@@ -653,8 +663,8 @@ export default function CajaMostrador() {
                           <span className={`text-[11px] font-mono ${esStockBajo ? 'text-amber-800 font-semibold' : 'text-ink-400'}`}>
                             {sinStock ? 'Agotado' : `${parseFloat(p.stock_actual)} ${p.unidad_medida || 'pz'}`}
                           </span>
-                          <span className="tabular font-bold text-sm text-ink-900 font-mono">
-                            ${precio.toFixed(2)}
+                          <span className={`tabular font-bold text-sm font-mono ${precio > 0 ? 'text-ink-900' : 'text-amber-700'}`}>
+                            {precio > 0 ? `$${precio.toFixed(2)}` : 'Sin precio'}
                           </span>
                         </div>
                       </div>
@@ -676,7 +686,7 @@ export default function CajaMostrador() {
               tipoClienteOp={tipoClienteOp}
               setTipoClienteOp={setTipoClienteOp}
               clientePOS={clientePOS}
-              setClientePOS={setClientePOS}
+              setClientePOS={seleccionarClientePOS}
               buscarClientePOS={buscarClientePOS}
               setBuscarClientePOS={setBuscarClientePOS}
               buscandoClientePOS={buscandoClientePOS}

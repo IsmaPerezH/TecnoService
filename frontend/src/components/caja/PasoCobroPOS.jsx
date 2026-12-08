@@ -343,8 +343,12 @@ export default function PasoCobroPOS({
                 <div className="w-full sm:w-[145px]">
                   <select
                     value={tipoPrecioSel}
-                    onChange={(e) => onCambiarListaPrecios(e.target.value)}
-                    className="input text-xs py-1.5 px-2 bg-white font-medium cursor-pointer w-full"
+                    disabled={!esAdmin}
+                    title={esAdmin ? 'Seleccionar tarifa' : 'Solo Administración puede cambiar la tarifa'}
+                    onChange={(e) => esAdmin && onCambiarListaPrecios(e.target.value)}
+                    className={`input text-xs py-1.5 px-2 font-medium w-full ${
+                      esAdmin ? 'bg-white cursor-pointer' : 'bg-ink-100 text-ink-500 cursor-not-allowed'
+                    }`}
                   >
                     {tiposPrecio.map((tp) => (
                       <option key={tp.id} value={tp.id}>

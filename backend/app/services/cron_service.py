@@ -146,11 +146,18 @@ async def ejecutar_barrido_nocturno_tolerancia(
                     )
                 elif dias_rest == 0:
                     tipo_prev = TipoNotifEnum.vencimiento
+                    modalidad_cli = cliente.modalidad_cobro or "mensual"
                     if es_cliente_bueno:
                         msg = (
                             f"Aviso de vencimiento Tecno Service Eben-Ezer: Estimado(a) {cliente.nombre_completo}, "
                             f"hoy ({f_str}) es su fecha de vencimiento mensual. Cuando le sea posible puede "
                             f"realizar su pago en oficina o transferencia. Soporte: {soporte}."
+                        )
+                    elif modalidad_cli == "diario":
+                        msg = (
+                            f"Aviso de vencimiento Tecno Service Eben-Ezer: Estimado(a) {cliente.nombre_completo}, "
+                            f"hoy ({f_str}) concluyen sus días pagados de internet. Realice su renovación "
+                            f"para continuar con el servicio mañana. Soporte: {soporte}."
                         )
                     else:
                         msg = (
@@ -216,6 +223,7 @@ async def ejecutar_barrido_nocturno_tolerancia(
                     motivo=f"Suspensión automática por {dias_vencido} día(s) vencido ({modalidad})",
                 )
                 cliente.estado = EstadoClienteEnum.suspendido
+                await db.flush()
                 resumen["suspendidos_por_corte"] += 1
 
                 if modalidad == "diario":

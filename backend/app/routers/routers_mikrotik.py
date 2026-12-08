@@ -17,7 +17,7 @@ from app.database import get_db
 from app.core.dependencies import UsuarioActual, AdminActual
 from app.core.crypto import encrypt_secret
 from app.models.routers import Router
-from app.models.clientes import Cliente, Plan, EstadoClienteEnum, TipoCliente, Sector
+from app.models.clientes import Cliente, Titular, Plan, EstadoClienteEnum, TipoCliente, Sector
 from app.schemas.routers import RouterCreate, RouterRead, RouterUpdate, RouterEstado
 from app.services.router_resolver import obtener_router_por_id, detalle_error_router
 from app.services import mikrotik_service
@@ -818,6 +818,24 @@ async def importar_clientes_desde_router(
     importados = 0
     ignorados = 0
     hoy = date.today()
+    ips_vistas: set[str] = set()
+    usuarios_vistos: set[str] = set()
+
+    usuarios_sin_password = {
+        item.usuario.strip()
+        for item in data.elementos
+        if item.usuario and item.usuario.strip() and not (item.password and item.password.strip())
+    }
+    passwords_router: dict[str, str] = {}
+    if usuarios_sin_password:
+        try:
+            passwords_router = await asyncio.to_thread(
+                mikrotik_service.obtener_passwords_pppoe_router,
+                db_router,
+                usuarios_sin_password,
+            )
+        except Exception:
+            passwords_router = {}
 
     for item in data.elementos:
         ip_limpia = None
@@ -830,15 +848,23 @@ async def importar_clientes_desde_router(
                 ip_limpia = None
 
         if ip_limpia:
+            if ip_limpia in ips_vistas:
+                ignorados += 1
+                continue
             res_ip = await db.execute(select(Cliente).where(Cliente.ip_asignada == cast(ip_limpia, INET)))
             if res_ip.scalar_one_or_none():
+                ips_vistas.add(ip_limpia)
                 ignorados += 1
                 continue
 
-        if item.usuario:
-            usuario_limpio = item.usuario.strip()
+        usuario_limpio = item.usuario.strip() if item.usuario and item.usuario.strip() else None
+        if usuario_limpio:
+            if usuario_limpio in usuarios_vistos:
+                ignorados += 1
+                continue
             res_u = await db.execute(select(Cliente).where(Cliente.pppoe_usuario == usuario_limpio))
             if res_u.scalar_one_or_none():
+                usuarios_vistos.add(usuario_limpio)
                 ignorados += 1
                 continue
 
@@ -892,26 +918,43 @@ async def importar_clientes_desde_router(
         else:
             tipo_conexion_final = "auto"
 
-        nuevo_cliente = Cliente(
+        titular = Titular(
             nombre_completo=nombre_limpio,
             telefono="0000000000",
+            direccion_fiscal="Importado desde WinBox / RouterOS",
+        )
+        db.add(titular)
+        await db.flush()
+
+        password_plano = (
+            item.password.strip()
+            if item.password and item.password.strip()
+            else (passwords_router.get(usuario_limpio) if usuario_limpio else None)
+        )
+
+        nuevo_cliente = Cliente(
+            titular_id=titular.id,
+            titular=titular,
             direccion="Importado desde WinBox / RouterOS",
             tipo_cliente_id=tipo_id,
             tipo_conexion=tipo_conexion_final,
             ip_asignada=ip_limpia,
-            pppoe_usuario=item.usuario.strip() if item.usuario else None,
-            pppoe_password=encrypt_secret(item.password.strip()) if item.password and item.password.strip() else None,
+            pppoe_usuario=usuario_limpio,
+            pppoe_password=password_plano or None,
             plan_id=plan_valido_id,
             precio_contratado=item.precio_contratado or 350.0,
             modalidad_cobro="mensual",
             fecha_instalacion=hoy,
-            dia_ancla=hoy.day,
-            dia_pago=dia_cobro,
+            dia_ancla=dia_cobro,
             fecha_vencimiento=proximo_venc,
             estado=EstadoClienteEnum.activo,
             sector_id=sector_valido_id,
         )
         db.add(nuevo_cliente)
+        if ip_limpia:
+            ips_vistas.add(ip_limpia)
+        if usuario_limpio:
+            usuarios_vistos.add(usuario_limpio)
         importados += 1
 
     await db.commit()

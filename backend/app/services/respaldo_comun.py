@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 _BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 _REPO_ROOT = os.path.abspath(os.path.join(_BACKEND_DIR, ".."))
 
-_REMOTE_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
+_REMOTE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 
 
 def _slug_seguro(texto: str, max_len: int = 60) -> str:
@@ -206,14 +206,15 @@ def _subir_archivos_rclone_sync(
             [
                 rclone_bin,
                 "copy",
-                archivo,
-                ruta_remota,
                 "--retries",
                 "2",
                 "--low-level-retries",
                 "3",
                 "--contimeout",
                 "15s",
+                "--",
+                archivo,
+                ruta_remota,
             ],
             capture_output=True,
             text=True,
