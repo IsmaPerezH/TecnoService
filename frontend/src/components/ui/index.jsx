@@ -164,9 +164,6 @@ export function FilterPills({ options = [], value, onChange, className = '' }) {
                 : 'text-ink-600 hover:text-ink-900'
             }`}
           >
-            {opt.dot && (
-              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${opt.dot}`} aria-hidden="true" />
-            )}
             {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
             <span>{opt.label}</span>
           </button>
@@ -196,14 +193,6 @@ export function FilterChips({ options = [], value, onChange, className = '' }) {
                 : 'border-ink-200 bg-white text-ink-700 hover:bg-ink-50 hover:text-ink-900'
             }`}
           >
-            {opt.dot && (
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                  activo ? 'bg-white' : opt.dot
-                }`}
-                aria-hidden="true"
-              />
-            )}
             {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
             <span>{opt.label}</span>
           </button>
@@ -289,7 +278,6 @@ export function StatCard({
   subtext,
   icon: Icon,
   tone = 'brand',
-  dot,
   progress,
   trend,
   trendLabel,
@@ -314,7 +302,6 @@ export function StatCard({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
-          {dot && <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} />}
           <p className="truncate text-[13px] font-medium text-ink-500">{displayLabel}</p>
         </div>
         {Icon && <Icon className="h-4 w-4 shrink-0 text-ink-400" strokeWidth={1.75} />}
@@ -414,39 +401,21 @@ export function Badge({ children, tone = 'ink', className = '' }) {
 // Etiqueta de semáforo de pago del cliente (al corriente, en gracia o suspendido).
 export function SemaforoBadge({ semaforo, label, className = '' }) {
   const map = {
-    verde: {
-      cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-      dot: 'bg-emerald-600',
-      text: 'Al corriente',
-    },
-    ambar: {
-      cls: 'bg-amber-50 text-amber-800 border-amber-200',
-      dot: 'bg-amber-500',
-      text: 'En gracia',
-    },
-    amarillo: {
-      cls: 'bg-amber-50 text-amber-800 border-amber-200',
-      dot: 'bg-amber-500',
-      text: 'En gracia',
-    },
-    rojo: {
-      cls: 'bg-red-50 text-red-800 border-red-200',
-      dot: 'bg-red-600',
-      text: 'Suspendido',
-    },
+    verde: { cls: 'text-emerald-700', text: 'Al corriente' },
+    ambar: { cls: 'text-amber-700', text: 'En gracia' },
+    amarillo: { cls: 'text-amber-700', text: 'En gracia' },
+    rojo: { cls: 'text-red-700', text: 'Suspendido' },
   };
   const cfg = map[semaforo] || {
-    cls: 'bg-ink-50 text-ink-700 border-ink-200',
-    dot: 'bg-ink-400',
+    cls: 'text-ink-600',
     text: semaforo || 'Sin servicio',
   };
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold shrink-0 ${cfg.cls} ${className}`}
+      className={`inline-flex items-center text-[12px] font-semibold shrink-0 ${cfg.cls} ${className}`}
     >
-      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`} aria-hidden="true" />
-      <span>{label || cfg.text}</span>
+      {label || cfg.text}
     </span>
   );
 }
@@ -456,17 +425,17 @@ export function ClasificacionBadge({ clasificacion }) {
   if (!clasificacion) return null;
   const map = {
     bueno: {
-      cls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      cls: 'text-emerald-700',
       text: 'Bueno',
       title: 'Solo notificación al vencer; no se corta automáticamente',
     },
     regular: {
-      cls: 'bg-amber-50 text-amber-700 border-amber-200',
+      cls: 'text-amber-700',
       text: 'Regular',
       title: 'Aplica prórroga bajo solicitud; corte tras 5 días',
     },
     malo: {
-      cls: 'bg-red-50 text-red-700 border-red-200',
+      cls: 'text-red-700',
       text: 'Malo',
       title: 'Corte automático tras 5 días de vencimiento; sin prórroga',
     },
@@ -476,7 +445,7 @@ export function ClasificacionBadge({ clasificacion }) {
   return (
     <span
       title={cfg.title}
-      className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-medium shrink-0 ${cfg.cls}`}
+      className={`inline-flex items-center text-[11px] font-semibold shrink-0 ${cfg.cls}`}
     >
       {cfg.text}
     </span>

@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.core.dependencies import UsuarioActual, AdminActual, UsuarioCobranza
-from app.models.clientes import Cliente, Plan, EstadoClienteEnum
+from app.models.clientes import Cliente, Plan, Sector, EstadoClienteEnum
 from app.models.usuarios import LogAuditoria
 from app.services import mikrotik_service, monitor_service
 from app.services.consumo_service import obtener_historial_consumo, muestrear_cliente_ahora
@@ -608,3 +609,60 @@ async def sincronizar_cola_cliente_directo(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=503, detail=detalle_error_router(e, "Error en RouterOS al sincronizar cola."))
+
+
+@router.get("/dispositivos-detectados")
+async def listar_dispositivos_detectados(
+    usuario_actual: UsuarioActual,
+    router_id: Optional[int] = Query(default=None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Lista equipos detectados en DHCP Leases y ARP del router marcando cuáles están disponibles."""
+    router_dto = await obtener_router_activo_o_primero(router_id, db)
+    if not router_dto:
+        return {"router_host": None, "dispositivos": []}
+
+    try:
+        dispositivos = await asyncio.to_thread(mikrotik_service.listar_dispositivos_router, router=router_dto)
+    except Exception as e:
+        raise HTTPException(status_code=503, detail=detalle_error_router(e))
+
+    res_cli = await db.execute(
+        select(Cliente)
+        .options(selectinload(Cliente.titular), selectinload(Cliente.equipo_red))
+        .where(Cliente.estado != EstadoClienteEnum.cancelado)
+    )
+    por_ip: dict[str, str] = {}
+    por_mac: dict[str, str] = {}
+    for c in res_cli.scalars().all():
+        if c.ip_asignada:
+            por_ip[str(c.ip_asignada).split("/")[0].strip()] = c.nombre_completo
+        if c.antena_mac:
+            por_mac[str(c.antena_mac).strip().upper()] = c.nombre_completo
+
+    res_sec = await db.execute(select(Sector.ip_antena).where(Sector.ip_antena.isnot(None)))
+    ips_sectores = {str(row[0]).split("/")[0].strip() for row in res_sec.fetchall() if row[0]}
+
+    enriquecidos = []
+    for d in dispositivos:
+        ip_d = d["ip"]
+        mac_d = d["mac"]
+        comentario = d.get("comentario") or ""
+        cliente_nombre = por_ip.get(ip_d) or por_mac.get(mac_d)
+        registrado = cliente_nombre is not None
+        es_infra = (ip_d in ips_sectores) or ("TSEE Servidor" in comentario)
+        enriquecidos.append({
+            **d,
+            "registrado": registrado,
+            "cliente_nombre": cliente_nombre,
+            "es_infraestructura": es_infra,
+        })
+
+    enriquecidos.sort(
+        key=lambda x: (
+            1 if (x["registrado"] or x["es_infraestructura"]) else 0,
+            0 if x["origen"] == "dhcp" else 1,
+            x["ip"],
+        )
+    )
+    return {"router_host": router_dto.host, "dispositivos": enriquecidos}

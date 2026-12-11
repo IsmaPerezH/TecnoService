@@ -12,7 +12,6 @@ import {
   Loader2,
   X,
   XCircle,
-  ExternalLink,
   History,
   RefreshCw,
   ChevronLeft,
@@ -308,20 +307,6 @@ export default function Cobranza() {
       }
     } finally {
       setImprimiendoRecibo(false);
-    }
-  };
-
-  const abrirReciboImpresion = async (pagoId, copias = 1) => {
-    try {
-      const res = await api.get(
-        `/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`,
-        { responseType: 'text' }
-      );
-      const blobUrl = URL.createObjectURL(new Blob([res.data], { type: 'text/html;charset=utf-8' }));
-      window.open(blobUrl, '_blank', 'noopener');
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-    } catch (err) {
-      setError(err.response?.data?.detail || 'No se pudo abrir la vista previa del recibo.');
     }
   };
 
@@ -837,18 +822,9 @@ export default function Cobranza() {
                       ) : (
                         <>
                           <Printer className="h-3.5 w-3.5" />
-                          <span>Imprimir Recibo (Directo)</span>
+                          <span>Imprimir recibo</span>
                         </>
                       )}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => abrirReciboImpresion(ultimoPago.id, 1)}
-                      className="btn btn-secondary py-2 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer"
-                      title="Abrir formato en pestaña"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      <span>Vista previa</span>
                     </button>
                     <button
                       type="button"
@@ -1159,10 +1135,7 @@ export default function Cobranza() {
               </div>
 
               {totalPaginasHistorial > 1 && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
-                  <span className="tabular">
-                    Mostrando {(paginaHistorial - 1) * FILAS_HISTORIAL + 1} a {Math.min(paginaHistorial * FILAS_HISTORIAL, pagosHistorialFiltrados.length)} de {pagosHistorialFiltrados.length} pagos
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
                   <div className="flex items-center gap-2">
                     <button
                       type="button"

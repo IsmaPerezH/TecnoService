@@ -255,12 +255,7 @@ export default function TabHistorialVentas({
           </div>
 
           {totalPaginas > 1 && (
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
-              <span className="tabular">
-                Mostrando {(pagina - 1) * FILAS_HISTORIAL + 1} a{' '}
-                {Math.min(pagina * FILAS_HISTORIAL, ventasFiltradas.length)} de{' '}
-                {ventasFiltradas.length} ventas
-              </span>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
               <div className="flex items-center gap-2">
                 <button
                   type="button"

@@ -352,8 +352,7 @@ export default function TopBar({
       {/* Derecha: Estado MikroTik + Asistente + Perfil de Usuario */}
       <div className="flex items-center gap-3 shrink-0">
         {/* Router MikroTik */}
-        <span className={`hidden md:inline-flex items-center gap-1.5 text-xs font-medium ${est.text}`}>
-          <span className={`h-1.5 w-1.5 rounded-full ${est.dot}`} aria-hidden="true" />
+        <span className={`hidden md:inline-flex items-center text-xs font-medium ${est.text}`}>
           <span>{est.label}</span>
         </span>
 

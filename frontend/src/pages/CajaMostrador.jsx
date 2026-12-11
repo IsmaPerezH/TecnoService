@@ -649,7 +649,7 @@ export default function CajaMostrador() {
                                 {cantEnCarrito} en carrito
                               </span>
                             ) : esStockBajo ? (
-                              <span className="px-1.5 py-0.2 rounded text-[9.5px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                              <span className="text-[10px] font-semibold text-amber-700">
                                 Stock bajo
                               </span>
                             ) : null}

@@ -152,7 +152,6 @@ export default function Dashboard() {
         : 'Sin incidentes abiertos';
 
   const listaGracia = resumen?.clientes_en_gracia_lista ?? [];
-  const listaTruncada = listaGracia.length < enGracia;
   const cargaInicial = cargando && !resumen;
 
   return (
@@ -637,11 +636,6 @@ export default function Dashboard() {
           </div>
 
           <div className="flex items-center gap-3 pb-2.5 sm:pb-0 self-end sm:self-auto">
-            {tabOperativa === 'gracia' && listaTruncada && (
-              <span className="text-[11px] text-ink-500 tabular">
-                Mostrando {listaGracia.length} de {enGracia}
-              </span>
-            )}
             <Link
               to={
                 tabOperativa === 'pagos'
@@ -791,10 +785,10 @@ export default function Dashboard() {
                           <div className="flex items-center justify-between gap-3 pt-1">
                             <div className="flex-1 max-w-[180px] space-y-1">
                               <span
-                                className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] ${
+                                className={`inline-flex items-center text-[11px] ${
                                   c.dias_restantes_gracia <= 1
-                                    ? 'border border-red-200 bg-red-50 font-bold text-red-700'
-                                    : 'border border-amber-200 bg-amber-50 font-semibold text-amber-800'
+                                    ? 'font-bold text-red-700'
+                                    : 'font-semibold text-amber-700'
                                 }`}
                               >
                                 {c.dias_restantes_gracia <= 1
@@ -878,10 +872,10 @@ export default function Dashboard() {
                             <td className="px-5 py-3">
                               <div className="inline-flex flex-col gap-1">
                                 <span
-                                  className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                                  className={`inline-flex items-center gap-1 text-[11px] ${
                                     c.dias_restantes_gracia <= 1
-                                      ? 'border border-red-200 bg-red-50 font-bold text-red-700'
-                                      : 'border border-amber-200 bg-amber-50 font-semibold text-amber-800'
+                                      ? 'font-bold text-red-700'
+                                      : 'font-semibold text-amber-700'
                                   }`}
                                 >
                                   {c.dias_restantes_gracia <= 1
@@ -1022,12 +1016,12 @@ export default function Dashboard() {
                             {t.asunto}
                           </Link>
                           <span
-                            className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium shrink-0 ${
+                            className={`inline-flex items-center text-[11px] font-semibold shrink-0 ${
                               t.prioridad === 'critica'
-                                ? 'bg-red-50 text-red-700 border border-red-200'
+                                ? 'text-red-700'
                                 : t.prioridad === 'alta'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-ink-50 text-ink-700 border border-ink-200'
+                                ? 'text-amber-700'
+                                : 'text-ink-600'
                             }`}
                           >
                             {ETIQUETA_PRIORIDAD[t.prioridad] || t.prioridad}
@@ -1035,26 +1029,17 @@ export default function Dashboard() {
                         </div>
                         <div className="flex items-center justify-between gap-2 text-[11px]">
                           <span className="text-ink-600 truncate">{t.cliente_nombre}</span>
-                          <span
-                            className={`inline-flex items-center gap-1 font-medium shrink-0 ${
-                              t.estado === 'resuelto' || t.estado === 'cerrado'
-                                ? 'text-emerald-700'
-                                : t.estado === 'en_proceso'
-                                ? 'text-brand-700'
-                                : 'text-amber-700'
-                            }`}
-                          >
                             <span
-                              className={`h-1.5 w-1.5 rounded-full ${
+                              className={`text-[11px] font-medium shrink-0 ${
                                 t.estado === 'resuelto' || t.estado === 'cerrado'
-                                  ? 'bg-emerald-600'
+                                  ? 'text-emerald-700'
                                   : t.estado === 'en_proceso'
-                                  ? 'bg-brand-600'
-                                  : 'bg-amber-500'
+                                  ? 'text-brand-700'
+                                  : 'text-amber-700'
                               }`}
-                            />
-                            {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
-                          </span>
+                            >
+                              {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
+                            </span>
                         </div>
                       </div>
                     ))}
@@ -1092,12 +1077,12 @@ export default function Dashboard() {
                             </td>
                             <td className="px-5 py-3">
                               <span
-                                className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                                className={`inline-flex items-center text-[11px] font-semibold ${
                                   t.prioridad === 'critica'
-                                    ? 'bg-red-50 text-red-700 border border-red-200'
+                                    ? 'text-red-700'
                                     : t.prioridad === 'alta'
-                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                    : 'bg-ink-50 text-ink-700 border border-ink-200'
+                                    ? 'text-amber-700'
+                                    : 'text-ink-600'
                                 }`}
                               >
                                 {ETIQUETA_PRIORIDAD[t.prioridad] || t.prioridad}
@@ -1105,7 +1090,7 @@ export default function Dashboard() {
                             </td>
                             <td className="px-6 py-3 text-right">
                               <span
-                                className={`inline-flex items-center gap-1 text-[11px] font-medium ${
+                                className={`text-[11px] font-medium ${
                                   t.estado === 'resuelto' || t.estado === 'cerrado'
                                     ? 'text-emerald-700'
                                     : t.estado === 'en_proceso'
@@ -1113,15 +1098,6 @@ export default function Dashboard() {
                                     : 'text-amber-700'
                                 }`}
                               >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    t.estado === 'resuelto' || t.estado === 'cerrado'
-                                      ? 'bg-emerald-600'
-                                      : t.estado === 'en_proceso'
-                                      ? 'bg-brand-600'
-                                      : 'bg-amber-500'
-                                  }`}
-                                />
                                 {ETIQUETA_ESTADO_TICKET[t.estado] || t.estado}
                               </span>
                             </td>

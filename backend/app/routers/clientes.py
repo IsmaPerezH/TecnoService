@@ -30,6 +30,7 @@ from app.core.security import cifrar_clave_portal
 from app.core.crypto import cifrar_opcional
 from app.services.router_resolver import (
     aprovisionar_servicio_mikrotik,
+    eliminar_arp_cliente_mikrotik,
     reactivar_cliente_mikrotik as _reactivar_cliente_mikrotik,
     suspender_cliente_mikrotik,
 )
@@ -799,6 +800,8 @@ async def actualizar_cliente(
         update_data.pop("fecha_vencimiento", None)
     fecha_vencimiento_explicita = "fecha_vencimiento" in update_data and update_data["fecha_vencimiento"] is not None
 
+    ip_anterior = str(cliente.ip_asignada).split("/")[0].strip() if cliente.ip_asignada else None
+
     await establecer_contexto_historial_cliente(
         db,
         origen="clientes_api",
@@ -845,6 +848,10 @@ async def actualizar_cliente(
         raise _mapear_integrity_error_cliente(exc)
 
     await _sincronizar_servicio_cliente(cliente, db)
+    ip_actual = str(cliente.ip_asignada).split("/")[0].strip() if cliente.ip_asignada else None
+    if ip_anterior and ip_anterior != ip_actual:
+        await eliminar_arp_cliente_mikrotik(ip_anterior, cliente, db)
+
     if cliente.estado == EstadoClienteEnum.activo:
         if cliente.fuera_de_horario:
             await suspender_cliente_mikrotik(
@@ -888,6 +895,8 @@ async def dar_baja_cliente(
             )
         except Exception as exc:
             logger.warning("No se pudo suspender en MikroTik al dar de baja cliente %s: %s", cliente_id, exc)
+    if cliente.ip_asignada:
+        await eliminar_arp_cliente_mikrotik(str(cliente.ip_asignada), cliente, db)
 
     if permanente:
         nombre = cliente.nombre_completo

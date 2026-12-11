@@ -40,15 +40,6 @@ export default function TabConfigWhatsApp({
         <div className="card p-5 bg-white border border-ink-200 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-ink-100 pb-3">
             <div className="flex flex-wrap items-center gap-2.5">
-              <div
-                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                  estadoConector?.conectado
-                    ? 'bg-emerald-500'
-                    : estadoConector?.estado === 'close'
-                    ? 'bg-amber-500'
-                    : 'bg-red-500'
-                }`}
-              />
               <h3 className="text-sm font-semibold text-ink-900">WhatsApp (Evolution API)</h3>
               <Badge
                 tone={
@@ -254,18 +245,35 @@ export default function TabConfigWhatsApp({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-ink-100 max-w-md">
-            <label className="label">Modelo</label>
-            <select
-              value={config.gemini_model || 'gemini-2.5-flash'}
-              onChange={(e) => setConfig({ ...config, gemini_model: e.target.value })}
-              className="input text-xs font-mono cursor-pointer"
-            >
-              <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado)</option>
-              <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
-              <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-              <option value="gemini-1.5-flash">gemini-1.5-flash</option>
-            </select>
+          <div className="pt-2 border-t border-ink-100 grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="label">Modelo</label>
+              <select
+                value={config.gemini_model || 'gemini-2.5-flash'}
+                onChange={(e) => setConfig({ ...config, gemini_model: e.target.value })}
+                className="input text-xs font-mono cursor-pointer"
+              >
+                <option value="gemini-2.5-flash">gemini-2.5-flash (Recomendado)</option>
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="gemini-1.5-flash">gemini-1.5-flash</option>
+              </select>
+            </div>
+            <div>
+              <label className="label">Redacción con IA</label>
+              <select
+                value={config.sintesis_ia || 'auto'}
+                onChange={(e) => setConfig({ ...config, sintesis_ia: e.target.value })}
+                className="input text-xs cursor-pointer"
+              >
+                <option value="auto">Automática (solo diagnóstico y resumen)</option>
+                <option value="siempre">Siempre</option>
+                <option value="nunca">Nunca (respuesta directa)</option>
+              </select>
+              <p className="text-[10px] text-ink-400 mt-1">
+                "Automática" evita esperar a Gemini en consultas de saldo y planes.
+              </p>
+            </div>
           </div>
 
         </div>

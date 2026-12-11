@@ -40,13 +40,6 @@ export async function imprimirReciboPago(pagoId, copias = 1) {
     return true;
   } catch (err) {
     console.error('Error al generar impresión de recibo:', err);
-    const base = api.defaults.baseURL || '';
-    if (base) {
-      window.open(
-        `${base}/pagos/${pagoId}/imprimir?copias=${copias}&barra=true&autoprint=false`,
-        '_blank'
-      );
-    }
     return false;
   }
 }

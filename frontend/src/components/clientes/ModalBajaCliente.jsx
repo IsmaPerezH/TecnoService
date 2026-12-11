@@ -100,11 +100,10 @@ export default function ModalBajaCliente({ cliente, onClose, onProcesado }) {
 
         <div className="grid grid-cols-1 gap-2.5">
           <div className="p-3 bg-white border border-ink-200 rounded-lg space-y-1">
-            <div className="font-bold text-ink-900 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-amber-500" />
-              <span>Dar de baja (baja lógica — recomendado)</span>
+            <div className="font-bold text-ink-900">
+              Dar de baja (baja lógica — recomendado)
             </div>
-            <p className="text-[11px] text-ink-500 leading-relaxed pl-3.5">
+            <p className="text-[11px] text-ink-500 leading-relaxed">
               Cambia el estado del cliente a <strong>Cancelado</strong>. Deja de figurar en el
               listado activo y cobranza mensual, pero{' '}
               <strong>conserva todos sus recibos y cobros pasados</strong> para auditoría y cortes
@@ -113,11 +112,10 @@ export default function ModalBajaCliente({ cliente, onClose, onProcesado }) {
           </div>
 
           <div className="p-3 bg-white border border-red-200 rounded-lg space-y-1">
-            <div className="font-bold text-red-900 flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-red-500" />
-              <span>Eliminar definitivamente (borrado físico)</span>
+            <div className="font-bold text-red-900">
+              Eliminar definitivamente (borrado físico)
             </div>
-            <p className="text-[11px] text-red-700 leading-relaxed pl-3.5">
+            <p className="text-[11px] text-red-700 leading-relaxed">
               Remueve el registro permanentemente de la base de datos.{' '}
               <strong>
                 Sólo procederá si el cliente no cuenta con cobros, ventas o tickets vinculados

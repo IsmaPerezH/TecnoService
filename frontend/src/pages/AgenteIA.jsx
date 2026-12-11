@@ -37,6 +37,7 @@ export default function AgenteIA() {
     gemini_api_key: '',
     gemini_api_key_configurada: false,
     gemini_model: 'gemini-3-flash-preview',
+    sintesis_ia: 'auto',
   });
   const [estadoConector, setEstadoConector] = useState(null);
   const [guardandoConfig, setGuardandoConfig] = useState(false);

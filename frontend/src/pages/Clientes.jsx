@@ -794,21 +794,7 @@ export default function Clientes() {
 
           {/* Paginación de 15 clientes */}
           {totalClientes > 0 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 border-t border-ink-200 text-xs text-ink-600 bg-white">
-              <span className="tabular-nums">
-                Mostrando{' '}
-                <strong className="text-ink-900 font-semibold">
-                  {Math.min(indiceInicio + 1, totalClientes)}
-                </strong>{' '}
-                a{' '}
-                <strong className="text-ink-900 font-semibold">
-                  {Math.min(indiceInicio + FILAS_POR_PAGINA, totalClientes)}
-                </strong>{' '}
-                de{' '}
-                <strong className="text-ink-900 font-semibold">{totalClientes}</strong>{' '}
-                {tabPadron === 'compradores' ? 'compradores' : 'clientes'}
-              </span>
-
+            <div className="flex flex-col sm:flex-row items-center justify-end gap-3 p-4 border-t border-ink-200 text-xs text-ink-600 bg-white">
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"

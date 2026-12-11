@@ -47,6 +47,7 @@ class ConfiguracionUpdateRequest(BaseModel):
     ai_provider: Optional[str] = Field(default=None, max_length=32)
     gemini_api_key: Optional[str] = Field(default=None, max_length=1000)
     gemini_model: Optional[str] = Field(default=None, max_length=80)
+    sintesis_ia: Optional[str] = Field(default=None, pattern=r"^(auto|siempre|nunca)$")
 
     @field_validator("evolution_url")
     @classmethod
@@ -140,6 +141,7 @@ async def chat_agente_operativo(
     data: ChatMensajeRequest,
     current_admin: AdminActual,
     db: AsyncSession = Depends(get_db),
+    _rl: None = Depends(rate_limit(30, 60, "agente_chat")),
 ):
     """Procesa una consulta o acción enviada al asistente desde el panel."""
     return await agente_service.procesar_mensaje_agente(

@@ -230,14 +230,14 @@ export default function TabTicketsCliente({ clienteId }) {
                       </td>
                       <td className="px-3 py-2.5">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-semibold uppercase ${
+                          className={`inline-block text-[11px] font-semibold uppercase ${
                             t.prioridad === 'critica'
-                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              ? 'text-red-700'
                               : t.prioridad === 'alta'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                ? 'text-amber-700'
                                 : t.prioridad === 'media'
-                                  ? 'bg-brand-50 text-brand-700 border border-brand-200'
-                                  : 'bg-ink-50 text-ink-600 border border-ink-200'
+                                  ? 'text-brand-700'
+                                  : 'text-ink-600'
                           }`}
                         >
                           {t.prioridad || 'media'}

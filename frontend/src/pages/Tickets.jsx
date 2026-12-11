@@ -40,10 +40,10 @@ const PRIORIDADES = [
 ];
 
 const ESTADOS = [
-  { valor: 'abierto', etiqueta: 'Abierto', color: 'bg-amber-50 text-amber-800 border-amber-300' },
-  { valor: 'en_proceso', etiqueta: 'En Proceso', color: 'bg-brand-50 text-brand-800 border-brand-300' },
-  { valor: 'resuelto', etiqueta: 'Resuelto', color: 'bg-emerald-50 text-emerald-800 border-emerald-300' },
-  { valor: 'cerrado', etiqueta: 'Cerrado', color: 'bg-ink-100 text-ink-700 border-ink-300' },
+  { valor: 'abierto', etiqueta: 'Abierto', color: 'bg-white text-amber-700 border-ink-200' },
+  { valor: 'en_proceso', etiqueta: 'En Proceso', color: 'bg-white text-brand-700 border-ink-200' },
+  { valor: 'resuelto', etiqueta: 'Resuelto', color: 'bg-white text-emerald-700 border-ink-200' },
+  { valor: 'cerrado', etiqueta: 'Cerrado', color: 'bg-white text-ink-600 border-ink-200' },
 ];
 
 // Permite crear tickets de falla, filtrar por estado o prioridad y registrar notas.

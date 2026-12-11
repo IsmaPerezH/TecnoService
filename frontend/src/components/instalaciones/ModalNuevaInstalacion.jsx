@@ -576,7 +576,7 @@ export default function ModalNuevaInstalacion({
                               {resumenItems || 'Sin artículos'}
                             </span>
                           </div>
-                          <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                          <span className="inline-block text-[10px] font-semibold text-amber-700 shrink-0">
                             Vale
                           </span>
                         </div>

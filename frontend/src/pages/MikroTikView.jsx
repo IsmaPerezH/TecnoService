@@ -382,12 +382,6 @@ export default function MikroTikView() {
         <Skeleton className="h-9 w-full sm:w-52 rounded-lg" />
       ) : (
         <div className="relative flex items-center flex-1 sm:flex-initial min-w-0">
-          <span
-            className={`pointer-events-none absolute left-3 h-2 w-2 rounded-full ${
-              estaConectado ? 'bg-emerald-500' : 'bg-red-500'
-            }`}
-            aria-hidden="true"
-          />
           <select
             value={routerSel || ''}
             onChange={(e) => {
@@ -395,7 +389,7 @@ export default function MikroTikView() {
               setTabActiva('estado');
             }}
             aria-label="Seleccionar router MikroTik"
-            className="input h-9 pl-7 pr-8 text-xs font-medium text-ink-900 w-full sm:min-w-[240px] cursor-pointer"
+            className="input h-9 px-3 pr-8 text-xs font-medium text-ink-900 w-full sm:min-w-[240px] cursor-pointer"
           >
             {routers.map((r) => (
               <option key={r.id} value={r.id}>

@@ -4,6 +4,7 @@ from collections import Counter
 import ipaddress
 import re
 import threading
+import time
 import librouteros
 from librouteros.query import Key
 from app.schemas.routers import RouterConexionDTO
@@ -28,6 +29,32 @@ from app.services.mikrotik_helpers import (
 _MIKROTIK_MAX_CONEXIONES_POR_ROUTER = 3
 _MIKROTIK_SEMAFOROS_LOCK = threading.Lock()
 _MIKROTIK_SEMAFOROS: dict[tuple[str, int], threading.BoundedSemaphore] = {}
+
+_ULTIMOS_BYTES_TRAFICO_LOCK = threading.Lock()
+_ULTIMOS_BYTES_TRAFICO: dict[tuple[str, str], tuple[float, int, int]] = {}
+
+
+def _calcular_bps_por_delta(
+    clave: tuple[str, str],
+    bytes_total: str,
+    fallback_up_bps: int,
+    fallback_down_bps: int,
+) -> tuple[int, int]:
+    """Calcula bps reales usando diferencia de bytes entre lecturas consecutivas."""
+    up_bytes, down_bytes = _parsear_rate_bps(bytes_total)
+    ahora = time.monotonic()
+    with _ULTIMOS_BYTES_TRAFICO_LOCK:
+        previo = _ULTIMOS_BYTES_TRAFICO.get(clave)
+        if len(_ULTIMOS_BYTES_TRAFICO) >= 500 and clave not in _ULTIMOS_BYTES_TRAFICO:
+            _ULTIMOS_BYTES_TRAFICO.clear()
+        _ULTIMOS_BYTES_TRAFICO[clave] = (ahora, up_bytes, down_bytes)
+
+    if previo:
+        t_prev, up_prev, down_prev = previo
+        dt = ahora - t_prev
+        if 0.4 <= dt <= 15.0 and up_bytes >= up_prev and down_bytes >= down_prev:
+            return int(((up_bytes - up_prev) * 8) / dt), int(((down_bytes - down_prev) * 8) / dt)
+    return fallback_up_bps, fallback_down_bps
 
 
 def _obtener_semaforo_router(host: str, puerto: int) -> threading.BoundedSemaphore:
@@ -1634,37 +1661,62 @@ def vincular_arp_mac(
     router: RouterConexionDTO | None = None,
 ) -> dict:
     """Crea o actualiza un amarre estático IP-MAC en la tabla ARP del router."""
-    clean_ip = ip.strip()
-    clean_mac = mac.strip().upper()
+    clean_ip = _limpiar_ip(ip)
+    limpia_mac = re.sub(r"[^a-fA-F0-9]", "", str(mac or ""))
+    if len(limpia_mac) != 12:
+        raise ValueError(f"Dirección MAC inválida para amarre ARP: '{mac}'")
+    clean_mac = ":".join(limpia_mac[i : i + 2] for i in range(0, 12, 2)).upper()
 
     api = obtener_conexion_mikrotik(router, timeout=3.0)
     try:
         arp_path = api.path("ip", "arp")
-        existentes = [item for item in list(arp_path) if item.get("address") == clean_ip]
+        existentes = [
+            item for item in list(arp_path)
+            if _limpiar_ip(item.get("address") or "") == clean_ip
+        ]
 
-        iface_resuelta = interfaz
+        iface_resuelta = None
+        ip_addrs = []
+        try:
+            target_ip_obj = ipaddress.ip_address(clean_ip)
+            ip_addrs = list(api.path("ip", "address"))
+            for addr_row in ip_addrs:
+                cidr = addr_row.get("address", "")
+                if "/" in cidr and not _es_disabled_ros(addr_row.get("disabled")):
+                    if target_ip_obj in ipaddress.ip_network(cidr, strict=False):
+                        iface_resuelta = addr_row.get("interface")
+                        break
+        except Exception:
+            pass
+
+        if not iface_resuelta:
+            iface_resuelta = (interfaz or "").strip() or None
+
         if not iface_resuelta:
             try:
-                target_ip_obj = ipaddress.ip_address(clean_ip)
-                ip_addrs = list(api.path("ip", "address"))
-                for addr_row in ip_addrs:
-                    cidr = addr_row.get("address", "")
-                    if "/" in cidr and not addr_row.get("disabled"):
-                        if target_ip_obj in ipaddress.ip_network(cidr, strict=False):
-                            iface_resuelta = addr_row.get("interface")
-                            break
-                if not iface_resuelta:
-                    bridges = [b.get("name") for b in list(api.path("interface", "bridge")) if not b.get("disabled")]
-                    if "LAN" in bridges:
-                        iface_resuelta = "LAN"
-                    elif bridges:
-                        iface_resuelta = bridges[0]
-                    elif ip_addrs:
-                        iface_resuelta = ip_addrs[0].get("interface", "ether2")
-                    else:
-                        iface_resuelta = "ether2"
+                bridges = [
+                    b.get("name")
+                    for b in list(api.path("interface", "bridge"))
+                    if not _es_disabled_ros(b.get("disabled"))
+                ]
+                if "LAN" in bridges:
+                    iface_resuelta = "LAN"
+                elif bridges:
+                    iface_resuelta = bridges[0]
+                elif ip_addrs:
+                    iface_resuelta = ip_addrs[0].get("interface", "ether2")
+                else:
+                    iface_resuelta = "ether2"
             except Exception:
                 iface_resuelta = "LAN"
+
+        dinamicas = [item for item in existentes if item.get("dynamic") in (True, "true", "yes")]
+        estaticas = [item for item in existentes if item.get("dynamic") not in (True, "true", "yes")]
+        for dyn_item in dinamicas:
+            try:
+                arp_path.remove(dyn_item[".id"])
+            except Exception:
+                pass
 
         datos = {
             "address": clean_ip,
@@ -1673,13 +1725,35 @@ def vincular_arp_mac(
             "comment": comentario or f"TSEE Amarre MAC - {clean_ip}",
         }
 
-        if existentes:
-            datos[".id"] = existentes[0][".id"]
+        if estaticas:
+            datos[".id"] = estaticas[0][".id"]
             arp_path.update(**datos)
             estado_res, verbo = "actualizado", "actualizada"
         else:
             arp_path.add(**datos)
             estado_res, verbo = "creado", "estática creada"
+
+        try:
+            lease_path = api.path("ip", "dhcp-server", "lease")
+            for l_row in list(lease_path):
+                l_ip = _limpiar_ip(l_row.get("address") or "")
+                l_mac = str(l_row.get("mac-address") or "").strip().upper()
+                if (l_ip == clean_ip or l_mac == clean_mac) and l_row.get("dynamic") in (True, "true", "yes"):
+                    list(lease_path("make-static", numbers=l_row[".id"]))
+                    for l_static in list(lease_path):
+                        if (
+                            _limpiar_ip(l_static.get("address") or "") == clean_ip
+                            and l_static.get("dynamic") not in (True, "true", "yes")
+                        ):
+                            lease_path.update(**{
+                                ".id": l_static[".id"],
+                                "comment": comentario or f"TSEE Amarre MAC - {clean_ip}",
+                            })
+                            break
+                    break
+        except Exception:
+            pass
+
         return {
             "resultado": estado_res,
             "ip": clean_ip,
@@ -1687,6 +1761,117 @@ def vincular_arp_mac(
             "interfaz": iface_resuelta,
             "mensaje": f"Vinculación ARP {verbo} para {clean_ip} -> {clean_mac} ({iface_resuelta})",
         }
+    finally:
+        api.close()
+
+
+def eliminar_arp_mac(
+    ip: str,
+    router: RouterConexionDTO | None = None,
+) -> dict:
+    """Elimina entradas ARP y leases DHCP estáticas de suscriptor asociadas a una IP."""
+    clean_ip = _limpiar_ip(ip)
+    if not clean_ip:
+        return {"ip": "", "eliminados": 0}
+
+    api = obtener_conexion_mikrotik(router, timeout=3.0)
+    eliminados = 0
+    try:
+        arp_path = api.path("ip", "arp")
+        for item in list(arp_path):
+            if _limpiar_ip(item.get("address") or "") == clean_ip:
+                try:
+                    arp_path.remove(item[".id"])
+                    eliminados += 1
+                except Exception:
+                    pass
+        try:
+            lease_path = api.path("ip", "dhcp-server", "lease")
+            for l_row in list(lease_path):
+                l_ip = _limpiar_ip(l_row.get("address") or "")
+                l_comment = str(l_row.get("comment") or "")
+                if (
+                    l_ip == clean_ip
+                    and l_row.get("dynamic") not in (True, "true", "yes")
+                    and (l_comment.startswith("TSEE Suscriptor") or l_comment.startswith("TSEE Amarre MAC"))
+                ):
+                    lease_path.remove(l_row[".id"])
+        except Exception:
+            pass
+        return {"ip": clean_ip, "eliminados": eliminados}
+    finally:
+        api.close()
+
+
+def listar_dispositivos_router(router: RouterConexionDTO | None = None) -> list[dict]:
+    """Lee leases DHCP y tabla ARP del router devolviendo equipos con IP y MAC detectados."""
+    api = obtener_conexion_mikrotik(router, timeout=3.5)
+    wan_iface = (getattr(router, "interfaz_wan", None) or "").strip() or "ether1"
+    try:
+        leases = []
+        arps = []
+        try:
+            leases = list(api.path("ip", "dhcp-server", "lease"))
+        except Exception:
+            leases = []
+        try:
+            arps = list(api.path("ip", "arp"))
+        except Exception:
+            arps = []
+
+        arp_estatico_por_ip: dict[str, dict] = {}
+        for a in arps:
+            ip_a = _limpiar_ip(a.get("address") or "")
+            if ip_a and a.get("dynamic") not in (True, "true", "yes"):
+                arp_estatico_por_ip[ip_a] = a
+
+        dispositivos: list[dict] = []
+        ips_vistas: set[str] = set()
+
+        for l in leases:
+            ip_l = _limpiar_ip(l.get("address") or "")
+            mac_l = str(l.get("mac-address") or "").strip().upper()
+            if not ip_l or len(re.sub(r"[^A-F0-9]", "", mac_l)) != 12:
+                continue
+            if ip_l in ips_vistas:
+                continue
+            ips_vistas.add(ip_l)
+            arp_est = arp_estatico_por_ip.get(ip_l)
+            comentario = str(l.get("comment") or (arp_est.get("comment") if arp_est else "") or "").strip()
+            dispositivos.append({
+                "ip": ip_l,
+                "mac": mac_l,
+                "hostname": str(l.get("host-name") or "").strip(),
+                "origen": "dhcp",
+                "interfaz": str(arp_est.get("interface") if arp_est else ""),
+                "servidor_dhcp": str(l.get("server") or "").strip(),
+                "dinamico_dhcp": l.get("dynamic") in (True, "true", "yes"),
+                "tiene_arp_estatico": bool(arp_est),
+                "comentario": comentario,
+            })
+
+        for a in arps:
+            ip_a = _limpiar_ip(a.get("address") or "")
+            mac_a = str(a.get("mac-address") or "").strip().upper()
+            iface_a = str(a.get("interface") or "").strip()
+            if not ip_a or len(re.sub(r"[^A-F0-9]", "", mac_a)) != 12:
+                continue
+            if iface_a == wan_iface or ip_a in ips_vistas:
+                continue
+            ips_vistas.add(ip_a)
+            dispositivos.append({
+                "ip": ip_a,
+                "mac": mac_a,
+                "hostname": "",
+                "origen": "arp",
+                "interfaz": iface_a,
+                "servidor_dhcp": "",
+                "dinamico_dhcp": False,
+                "tiene_arp_estatico": a.get("dynamic") not in (True, "true", "yes"),
+                "comentario": str(a.get("comment") or "").strip(),
+            })
+
+        return dispositivos
     finally:
         api.close()
 
@@ -1762,6 +1947,8 @@ def obtener_trafico_cola_cliente(
 
     api = obtener_conexion_mikrotik(router, timeout=2.0)
 
+    clave_delta = (str(getattr(router, "host", "") or ""), str(clean_ip or pppoe_usuario or queue_name or ""))
+
     def _intentar_queue_tree() -> dict | None:
         if not clean_ip:
             return None
@@ -1774,10 +1961,16 @@ def obtener_trafico_cola_cliente(
                 parent_up=parent_up,
             )
             if qt_info:
+                up_bps, down_bps = _calcular_bps_por_delta(
+                    clave_delta,
+                    qt_info["bytes_total"],
+                    qt_info["subida_bps"],
+                    qt_info["bajada_bps"],
+                )
                 return _aplicar_metricas_trafico(
                     resultado,
-                    qt_info["bajada_bps"],
-                    qt_info["subida_bps"],
+                    down_bps,
+                    up_bps,
                     qt_info["bytes_total"],
                     qt_info["limite_max"],
                 )
@@ -1803,12 +1996,14 @@ def obtener_trafico_cola_cliente(
         if not encontrada and (queue_name or pppoe_usuario):
             encontrada = _buscar_simple_queue(list(simple_path), clean_ip, queue_name, pppoe_usuario)
         if encontrada:
-            up_bps, down_bps = _parsear_rate_bps(encontrada.get("rate", "0/0"))
+            up_rate, down_rate = _parsear_rate_bps(encontrada.get("rate", "0/0"))
+            bytes_str = encontrada.get("bytes", "0/0")
+            up_bps, down_bps = _calcular_bps_por_delta(clave_delta, bytes_str, up_rate, down_rate)
             return _aplicar_metricas_trafico(
                 resultado,
                 down_bps,
                 up_bps,
-                encontrada.get("bytes", "0/0"),
+                bytes_str,
                 encontrada.get("max-limit", "N/A"),
             )
 

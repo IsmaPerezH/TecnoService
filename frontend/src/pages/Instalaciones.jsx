@@ -309,18 +309,11 @@ export default function Instalaciones() {
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-semibold shrink-0 ${
-                        ord.estado === 'completada'
-                          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                      className={`text-[11px] font-semibold shrink-0 ${
+                        ord.estado === 'completada' ? 'text-emerald-700' : 'text-amber-700'
                       }`}
                     >
-                      <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          ord.estado === 'completada' ? 'bg-emerald-600' : 'bg-amber-500'
-                        }`}
-                      />
-                      <span>{ord.estado === 'completada' ? 'Completada' : 'Pendiente'}</span>
+                      {ord.estado === 'completada' ? 'Completada' : 'Pendiente'}
                     </span>
                   </div>
 
@@ -465,12 +458,7 @@ export default function Instalaciones() {
             </div>
 
             {totalPaginas > 1 && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
-                <span className="tabular">
-                  Mostrando {indiceInicio + 1} a{' '}
-                  {Math.min(indiceInicio + FILAS_POR_PAGINA, ordenesFiltradas.length)} de{' '}
-                  {ordenesFiltradas.length} órdenes
-                </span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 border-t border-ink-100 pt-3 text-xs text-ink-500">
                 <div className="flex items-center gap-2">
                   <button
                     type="button"

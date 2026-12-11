@@ -39,7 +39,10 @@ DEFAULT_CONFIG = {
     "ai_provider": "gemini",
     "gemini_api_key_enc": "",
     "gemini_model": "gemini-3-flash-preview",
+    "sintesis_ia": "auto",
 }
+
+MODOS_SINTESIS = ("auto", "siempre", "nunca")
 
 
 def _solo_digitos(telefono: str | None) -> str:
@@ -128,6 +131,9 @@ def obtener_configuracion() -> dict:
 
     inst_raw = cfg.get("evolution_instance") or "tsee_instance"
     inst_segura = inst_raw if _INSTANCE_RE.fullmatch(str(inst_raw).strip()) else "tsee_instance"
+    modo_sintesis = str(cfg.get("sintesis_ia") or "auto").strip().lower()
+    if modo_sintesis not in MODOS_SINTESIS:
+        modo_sintesis = "auto"
 
     resultado = {
         "whatsapp_provider": "evolution",
@@ -139,6 +145,7 @@ def obtener_configuracion() -> dict:
         "ai_provider": "gemini",
         "gemini_api_key": descifrar_opcional(cfg.get("gemini_api_key_enc")) or "",
         "gemini_model": cfg.get("gemini_model") or "gemini-3-flash-preview",
+        "sintesis_ia": modo_sintesis,
     }
     _CFG_CACHE = (CONFIG_PATH, mtime_ns, resultado)
     return dict(resultado)
@@ -166,7 +173,20 @@ def obtener_configuracion_publica() -> dict:
         "gemini_api_key_configurada": len(keys) > 0,
         "gemini_api_keys_count": len(keys),
         "gemini_model": cfg["gemini_model"],
+        "sintesis_ia": cfg["sintesis_ia"],
     }
+
+
+def sintesis_ia_habilitada(intencion: str) -> bool:
+    """Indica si conviene redactar la respuesta con Gemini según el modo configurado."""
+    modo = (obtener_configuracion().get("sintesis_ia") or "auto").strip().lower()
+    if modo == "nunca":
+        return False
+    if modo == "siempre":
+        return True
+    # En "auto" solo se usa el modelo donde interpretar aporta valor; las
+    # consultas de saldo y planes ya traen todos los datos en la respuesta base.
+    return intencion in ("diagnostico_cliente", "resumen_operativo")
 
 
 def guardar_configuracion(nuevos_datos: dict) -> dict:
@@ -174,13 +194,15 @@ def guardar_configuracion(nuevos_datos: dict) -> dict:
     global _CFG_CACHE
     actual = obtener_configuracion()
 
-    for campo in ("evolution_url", "evolution_instance", "whatsapp_soporte", "whatsapp_admin_numeros", "gemini_model"):
+    for campo in ("evolution_url", "evolution_instance", "whatsapp_soporte", "whatsapp_admin_numeros", "gemini_model", "sintesis_ia"):
         if campo in nuevos_datos and nuevos_datos[campo] is not None:
             actual[campo] = str(nuevos_datos[campo]).strip()
 
     actual["evolution_instance"] = _sanitizar_instancia(actual.get("evolution_instance"))
     actual["whatsapp_provider"] = "evolution"
     actual["ai_provider"] = "gemini"
+    modo_sintesis = str(actual.get("sintesis_ia") or "auto").strip().lower()
+    actual["sintesis_ia"] = modo_sintesis if modo_sintesis in MODOS_SINTESIS else "auto"
 
     if actual["evolution_url"] and not actual["evolution_url"].startswith(("http://", "https://")):
         actual["evolution_url"] = f"http://{actual['evolution_url']}"
@@ -204,6 +226,7 @@ def guardar_configuracion(nuevos_datos: dict) -> dict:
         "ai_provider": "gemini",
         "gemini_api_key_enc": cifrar_opcional(actual["gemini_api_key"]) or "",
         "gemini_model": actual["gemini_model"],
+        "sintesis_ia": actual["sintesis_ia"],
     }
 
     tmp_path = f"{CONFIG_PATH}.{uuid.uuid4().hex[:6]}.tmp"

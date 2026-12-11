@@ -49,6 +49,7 @@ from app.services.router_resolver import (
 from app.services.whatsapp_service import (
     obtener_telefono_soporte,
     registrar_y_enviar_notificacion,
+    sintesis_ia_habilitada,
 )
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,22 @@ logger = logging.getLogger(__name__)
 # Alias internos para conservar las firmas usadas por otros módulos.
 _normalizar_texto = normalizar_texto
 _extraer_horas_prorroga = extraer_horas_prorroga
+
+# Intenciones que las reglas locales ya resuelven con un patrón explícito.
+# Para estas no se gasta una segunda clasificación con Gemini.
+_INTENCIONES_LOCALES_CLARAS = {
+    "crear_ticket",
+    "promesa_pago",
+    "consultar_saldo",
+    "consultar_planes",
+    "reiniciar_sesion",
+    "suspender_servicio",
+    "reactivar_servicio",
+    "cancelar_servicio",
+    "enviar_whatsapp",
+    "whatsapp_masivo_vencidos",
+    "resumen_operativo",
+}
 
 
 def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tarjetas: list = None, **extra) -> dict:
@@ -68,6 +85,18 @@ def _respuesta_agente(intencion: str, respuesta: str, acciones: list = None, tar
         "timestamp": datetime.now().strftime("%H:%M:%S"),
         **extra,
     }
+
+
+async def _redactar(mensaje: str, intencion: str, contexto: dict, respuesta_base: str) -> str:
+    """Pule la respuesta con Gemini solo si el modo de síntesis lo permite."""
+    if not sintesis_ia_habilitada(intencion):
+        return respuesta_base
+    return await sintetizar_respuesta_con_llm(
+        mensaje_usuario=mensaje,
+        intencion=intencion,
+        contexto_datos=contexto,
+        respuesta_base=respuesta_base,
+    )
 
 
 async def buscar_clientes_rag(
@@ -589,8 +618,10 @@ async def procesar_mensaje_agente(
     if intencion == "saludo":
         return _respuesta_agente("saludo", "Hola. ¿En qué te ayudo hoy?")
 
-    if not es_pregunta_o_neg:
-        llm_res = await clasificar_intencion_con_llm(mensaje)
+    # Si la regla local ya identificó una acción concreta, no pagamos la latencia
+    # ni el costo de una segunda clasificación con Gemini.
+    if not es_pregunta_o_neg and intencion not in _INTENCIONES_LOCALES_CLARAS:
+        llm_res = await clasificar_intencion_con_llm(mensaje, historial=historial)
         if llm_res and llm_res.get("intencion") in {
             "resumen_operativo",
             "diagnostico_cliente",
@@ -905,9 +936,7 @@ async def procesar_mensaje_agente(
             + (f"por ${ficha['ultimo_pago_monto']:.2f} MXN ({ficha.get('ultimo_pago_fecha') or ''})" if ficha['ultimo_pago_monto'] else "")
             + (f"\n- **Promesa activa:** Prórroga de {datos_saldo['promesa_activa']['horas']}h hasta {datos_saldo['promesa_activa']['fecha_limite']}" if datos_saldo.get("promesa_activa") else "")
         )
-        respuesta_texto = await sintetizar_respuesta_con_llm(
-            mensaje_usuario=mensaje, intencion=intencion, contexto_datos=datos_saldo, respuesta_base=respuesta_base
-        )
+        respuesta_texto = await _redactar(mensaje, intencion, datos_saldo, respuesta_base)
 
     elif intencion == "promesa_pago":
         cli, err = await _resolver_cliente_unico(
@@ -993,12 +1022,7 @@ async def procesar_mensaje_agente(
             f"Tecno Service Eben-Ezer cuenta con **{cat['total']} planes de internet residenciales y comerciales activos**:\n\n"
             + "\n".join(lineas)
         )
-        respuesta_texto = await sintetizar_respuesta_con_llm(
-            mensaje_usuario=mensaje,
-            intencion=intencion,
-            contexto_datos=cat,
-            respuesta_base=respuesta_base,
-        )
+        respuesta_texto = await _redactar(mensaje, intencion, cat, respuesta_base)
 
     else:
         candidatos = (
@@ -1046,12 +1070,7 @@ async def procesar_mensaje_agente(
                 f"- **Evaluación del enlace:** {d_mk.get('evaluacion') or 'Normal'}\n"
                 f"- **Estado en BD:** {ficha['estado'].upper()} · Vencimiento: {ficha['fecha_vencimiento']} (Último recibo: `{ficha['ultimo_pago_folio'] or 'Sin pagos'}`)"
             )
-            respuesta_texto = await sintetizar_respuesta_con_llm(
-                mensaje_usuario=mensaje,
-                intencion=intencion,
-                contexto_datos=diag_completo,
-                respuesta_base=respuesta_base,
-            )
+            respuesta_texto = await _redactar(mensaje, intencion, diag_completo, respuesta_base)
         else:
             resumen = await tool_resumen_operativo(db)
             r_info = resumen["router"]
@@ -1073,11 +1092,6 @@ async def procesar_mensaje_agente(
                     else f"Sin conexión ({r_info.get('error', 'No accesible')})."
                 )
             )
-            respuesta_texto = await sintetizar_respuesta_con_llm(
-                mensaje_usuario=mensaje,
-                intencion=intencion,
-                contexto_datos=resumen,
-                respuesta_base=respuesta_base,
-            )
+            respuesta_texto = await _redactar(mensaje, intencion, resumen, respuesta_base)
 
     return _respuesta_agente(intencion, respuesta_texto, acciones=acciones_ejecutadas, tarjetas=tarjetas)

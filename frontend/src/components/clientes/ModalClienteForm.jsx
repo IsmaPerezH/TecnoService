@@ -18,6 +18,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Loader2,
+  RefreshCw,
 } from 'lucide-react';
 import api from '../../services/api';
 import { Modal, AlertBanner } from '../ui';
@@ -184,6 +185,10 @@ export default function ModalClienteForm({
   const [obteniendoGps, setObteniendoGps] = useState(false);
   const [gpsMensaje, setGpsMensaje] = useState('');
   const [routers, setRouters] = useState([]);
+  const [panelEquiposRouter, setPanelEquiposRouter] = useState(false);
+  const [cargandoEquiposRouter, setCargandoEquiposRouter] = useState(false);
+  const [errorEquiposRouter, setErrorEquiposRouter] = useState('');
+  const [equiposRouter, setEquiposRouter] = useState([]);
 
   useEffect(() => {
     if (!open) return;
@@ -193,6 +198,9 @@ export default function ModalClienteForm({
       setTabModal(tabInicial || 'titular');
       setErrorForm('');
       setGpsMensaje('');
+      setPanelEquiposRouter(false);
+      setErrorEquiposRouter('');
+      setEquiposRouter([]);
       setFormData(construirEstadoInicial(cliente, catalogos, tipoInicialComprador));
     });
     api
@@ -215,7 +223,27 @@ export default function ModalClienteForm({
   const planPorId = (planId) => planes.find((p) => String(p.id) === String(planId));
   const sectorSel = sectores.find((s) => String(s.id) === String(formData.sector_id));
   const routerDeSector = routers.find((r) => String(r.id) === String(sectorSel?.router_id));
+  const routerEfectivo = routerDeSector || routers.find((r) => r.activo) || routers[0];
+  const mostrarAmarreArp = Boolean(routerEfectivo?.amarre_arp);
   const modoEfectivo = resolverModoEfectivoCliente(formData.tipo_conexion, routerDeSector);
+
+  // Consulta DHCP Leases y tabla ARP del router activo para sugerir IP y MAC al operador.
+  const cargarEquiposRouter = async () => {
+    setPanelEquiposRouter(true);
+    setCargandoEquiposRouter(true);
+    setErrorEquiposRouter('');
+    try {
+      const res = await api.get('/mikrotik/dispositivos-detectados', {
+        params: routerEfectivo?.id ? { router_id: routerEfectivo.id } : {},
+      });
+      setEquiposRouter(res.data?.dispositivos || []);
+    } catch (err) {
+      setErrorEquiposRouter(err.response?.data?.detail || 'No se pudo consultar el router MikroTik.');
+      setEquiposRouter([]);
+    } finally {
+      setCargandoEquiposRouter(false);
+    }
+  };
   const mostrarCamposPppoe =
     modoEfectivo === 'pppoe' ||
     Boolean(formData.pppoe_usuario?.trim() && formData.tipo_conexion === 'auto' && !routerDeSector);
@@ -612,10 +640,10 @@ export default function ModalClienteForm({
                       }
                       className="input"
                     >
-                      <option value="">Sin especificar (Estándar — corte tras 5 días)</option>
-                      <option value="bueno">Bueno — Solo notificación, no se corta el servicio</option>
-                      <option value="regular">Regular — Aplica prórroga bajo solicitud</option>
-                      <option value="malo">Malo — Corte automático a los 5 días, sin prórroga</option>
+                      <option value="">Sin especificar</option>
+                      <option value="bueno">Bueno</option>
+                      <option value="regular">Regular</option>
+                      <option value="malo">Malo</option>
                     </select>
                   </div>
                 )}
@@ -755,10 +783,91 @@ export default function ModalClienteForm({
 
                   {(formData.estado_instalacion === 'activo' || modoEdicion) && (
                     <div className="p-3 bg-white rounded-lg border border-ink-200 space-y-3">
-                      <div className="font-semibold text-ink-800 text-[11px] flex items-center gap-1.5 pb-1 border-b border-ink-100">
-                        <Server className="w-3.5 h-3.5 text-brand-600" />
-                        <span>Parámetros de Red y MikroTik</span>
+                      <div className="flex items-center justify-between gap-2 pb-1 border-b border-ink-100">
+                        <div className="font-semibold text-ink-800 text-[11px] flex items-center gap-1.5">
+                          <Server className="w-3.5 h-3.5 text-brand-600" />
+                          <span>Parámetros de Red y MikroTik</span>
+                        </div>
+                        {!mostrarCamposPppoe && (
+                          <button
+                            type="button"
+                            onClick={cargarEquiposRouter}
+                            disabled={cargandoEquiposRouter}
+                            className="text-[11px] font-medium text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <RefreshCw className={`w-3 h-3 ${cargandoEquiposRouter ? 'animate-spin' : ''}`} />
+                            <span>Detectar en router</span>
+                          </button>
+                        )}
                       </div>
+
+                      {panelEquiposRouter && !mostrarCamposPppoe && (
+                        <div className="rounded-lg border border-ink-200 bg-ink-50/60 p-2.5 space-y-2">
+                          <div className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-medium text-ink-700">Equipos detectados en el router</span>
+                            <button
+                              type="button"
+                              onClick={() => setPanelEquiposRouter(false)}
+                              className="text-ink-500 hover:text-ink-800 font-medium cursor-pointer"
+                            >
+                              Cerrar
+                            </button>
+                          </div>
+
+                          {cargandoEquiposRouter ? (
+                            <p className="text-[11px] text-ink-500 py-1">Consultando equipos conectados...</p>
+                          ) : errorEquiposRouter ? (
+                            <p className="text-[11px] text-red-600 py-1">{errorEquiposRouter}</p>
+                          ) : equiposRouter.length === 0 ? (
+                            <p className="text-[11px] text-ink-500 py-1">No se detectaron equipos en el router.</p>
+                          ) : (
+                            <div className="max-h-44 overflow-y-auto divide-y divide-ink-200/70 bg-white rounded-md border border-ink-200">
+                              {equiposRouter.map((d) => (
+                                  <div
+                                    key={`${d.ip}-${d.mac}`}
+                                    className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px]"
+                                  >
+                                    <div className="min-w-0">
+                                      <div className="flex items-center gap-1.5">
+                                        <span className="font-medium text-ink-900 truncate">
+                                          {d.hostname || d.comentario || 'Equipo sin nombre'}
+                                        </span>
+                                        <span className="font-mono text-[10px] text-ink-500 uppercase">
+                                          {d.origen}
+                                        </span>
+                                      </div>
+                                      <div className="font-mono text-[11px] text-ink-600 tabular truncate">
+                                        {d.ip} · {d.mac}
+                                      </div>
+                                    </div>
+                                    {d.es_infraestructura ? (
+                                      <span className="text-[10px] text-ink-500 shrink-0">Infraestructura</span>
+                                    ) : d.registrado ? (
+                                      <span className="text-[10px] text-ink-500 shrink-0 truncate max-w-32">
+                                        Asignado ({d.cliente_nombre})
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setFormData((prev) => ({
+                                            ...prev,
+                                            ip_asignada: d.ip,
+                                            antena_mac: d.mac,
+                                          }));
+                                          setPanelEquiposRouter(false);
+                                        }}
+                                        className="px-2.5 py-1 rounded-md bg-side-900 hover:bg-side-800 text-white text-[11px] font-medium cursor-pointer shrink-0 transition-colors"
+                                      >
+                                        Usar
+                                      </button>
+                                    )}
+                                  </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
@@ -805,7 +914,7 @@ export default function ModalClienteForm({
                           </select>
                         </div>
 
-                        <div className={mostrarCamposPppoe ? 'sm:col-span-2' : 'sm:col-span-2'}>
+                        <div className={mostrarAmarreArp && !mostrarCamposPppoe ? '' : 'sm:col-span-2'}>
                           <label htmlFor="cli-ip" className="label">
                             {mostrarCamposPppoe
                               ? 'IP Fija Remota (opcional para PPPoE)'
@@ -826,6 +935,22 @@ export default function ModalClienteForm({
                             className="input font-mono text-xs bg-white"
                           />
                         </div>
+
+                        {mostrarAmarreArp && !mostrarCamposPppoe && (
+                          <div>
+                            <label htmlFor="cli-mac-arp" className="label">MAC del Equipo (Amarre ARP)</label>
+                            <input
+                              id="cli-mac-arp"
+                              type="text"
+                              placeholder="AA:BB:CC:DD:EE:FF"
+                              value={formData.antena_mac}
+                              onChange={(e) =>
+                                setFormData({ ...formData, antena_mac: e.target.value })
+                              }
+                              className="input font-mono text-xs uppercase bg-white"
+                            />
+                          </div>
+                        )}
 
                         {mostrarCamposPppoe && (
                           <>

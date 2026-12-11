@@ -99,10 +99,8 @@ export default function NodoClienteDiagrama({
             <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-ink-100">
               <span className="text-xs font-semibold text-ink-900 truncate">{cliente.nombre}</span>
               <span
-                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border shrink-0 ${
-                  cliente.en_linea
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-ink-50 text-ink-600 border-ink-200'
+                className={`text-[11px] font-semibold shrink-0 ${
+                  cliente.en_linea ? 'text-emerald-700' : 'text-ink-500'
                 }`}
               >
                 {cliente.en_linea ? 'En línea' : 'Sin conexión'}

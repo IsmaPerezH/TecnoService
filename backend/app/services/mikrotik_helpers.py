@@ -2,6 +2,7 @@
 
 import ipaddress
 import re
+import time
 import unicodedata
 
 from app.schemas.routers import RouterConexionDTO
@@ -235,9 +236,41 @@ def _parsear_rate_bps(rate_str: str) -> tuple[int, int]:
     return 0, 0
 
 
+def _formatear_velocidad_legible(token: str) -> str:
+    """Convierte un valor de límite de RouterOS ('3000000', '5M', '512k', '0') a etiqueta corta."""
+    s = str(token or "").strip()
+    if not s or s == "0":
+        return "∞"
+    if s[-1].upper() in ("K", "M", "G"):
+        return s.upper()
+    if s.isdigit():
+        bps = int(s)
+        if bps >= 1_000_000:
+            val = bps / 1_000_000
+            return f"{int(val) if val.is_integer() else round(val, 1)}M"
+        if bps >= 1_000:
+            val = bps / 1_000
+            return f"{int(val) if val.is_integer() else round(val, 1)}K"
+        return f"{bps}bps"
+    return s
+
+
+def _formatear_limite_max(limite_max: str | None) -> str:
+    """Convierte 'subida/bajada' de RouterOS a formato legible '↓ X / ↑ Y'."""
+    raw = str(limite_max or "").strip()
+    if not raw:
+        return "N/A"
+    partes = raw.split("/")
+    if len(partes) == 2 and all(re.match(r"^\d+(?:\.\d+)?[kKmMgG]?$", p.strip()) for p in partes):
+        up_lbl = _formatear_velocidad_legible(partes[0])
+        down_lbl = _formatear_velocidad_legible(partes[1])
+        return f"↓ {down_lbl} / ↑ {up_lbl}"
+    return raw
+
+
 def _aplicar_metricas_trafico(resultado: dict, down_bps: int, up_bps: int, bytes_total: str, limite_max: str) -> dict:
     """Llena las métricas de subida y bajada en bps, kbps y Mbps dentro del diccionario de salida."""
-    resultado["limite_max"] = limite_max or "N/A"
+    resultado["limite_max"] = _formatear_limite_max(limite_max)
     resultado["bytes_total"] = bytes_total or "0/0"
     resultado["subida_bps"] = up_bps
     resultado["bajada_bps"] = down_bps
@@ -245,6 +278,7 @@ def _aplicar_metricas_trafico(resultado: dict, down_bps: int, up_bps: int, bytes
     resultado["bajada_kbps"] = round(down_bps / 1000, 1)
     resultado["subida_mbps"] = round(up_bps / 1_000_000, 2)
     resultado["bajada_mbps"] = round(down_bps / 1_000_000, 2)
+    resultado["timestamp"] = round(time.time(), 3)
     return resultado
 
 

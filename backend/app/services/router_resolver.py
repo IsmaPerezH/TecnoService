@@ -217,6 +217,23 @@ async def suspender_cliente_mikrotik(
         return False
 
 
+async def eliminar_arp_cliente_mikrotik(
+    ip: str,
+    cliente: Cliente,
+    db: AsyncSession,
+) -> None:
+    """Elimina el amarre ARP de una IP cuando se cambia de dirección o se da de baja al cliente."""
+    clean_ip = str(ip or "").split("/")[0].strip()
+    if not clean_ip:
+        return
+    try:
+        router_dto = await obtener_router_de_cliente(cliente, db)
+        if router_dto and getattr(router_dto, "amarre_arp", False):
+            await asyncio.to_thread(mikrotik_service.eliminar_arp_mac, ip=clean_ip, router=router_dto)
+    except Exception as exc:
+        logger.warning("No se pudo limpiar ARP de %s para cliente %s: %s", clean_ip, cliente.id, exc)
+
+
 def _resolver_router_en_mapa(
     cliente: Cliente,
     sectores_router: dict[int, int],

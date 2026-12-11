@@ -1,5 +1,5 @@
 // Gráfica de historial de consumo del cliente (En vivo, 24h, 7d y 30d) con descarga y subida.
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Activity, RefreshCw, ArrowDown, ArrowUp } from 'lucide-react';
 import api from '../../services/api';
 import { FilterPills, Skeleton } from '../ui';
@@ -28,10 +28,17 @@ export default function GraficaConsumoCliente({ clienteId, traficoEnVivo }) {
   const [datos, setDatos] = useState(null);
   const [serieVivo, setSerieVivo] = useState([]);
   const [puntoActivo, setPuntoActivo] = useState(null);
+  const ultimaMuestraRef = useRef(null);
 
   // Acumula las lecturas en tiempo real mientras se observa la ficha del cliente
   useEffect(() => {
     if (!traficoEnVivo) return;
+    const firma =
+      traficoEnVivo.timestamp ??
+      `${traficoEnVivo.bytes_total}-${traficoEnVivo.bajada_mbps}-${traficoEnVivo.subida_mbps}`;
+    if (ultimaMuestraRef.current === firma) return;
+    ultimaMuestraRef.current = firma;
+
     let activo = true;
     const hora = new Date().toLocaleTimeString('es-MX', {
       hour: '2-digit',
@@ -156,11 +163,15 @@ export default function GraficaConsumoCliente({ clienteId, traficoEnVivo }) {
   }, [puntos]);
 
   const seleccionado =
-    puntoActivo != null && puntos[puntoActivo]
-      ? puntos[puntoActivo]
-      : puntos.length > 0
-      ? puntos[puntos.length - 1]
-      : null;
+    puntoActivo != null && puntos[puntoActivo] ? puntos[puntoActivo] : null;
+
+  const promBaj = serieVivo.length
+    ? serieVivo.reduce((acc, p) => acc + p.bajada_mbps, 0) / serieVivo.length
+    : 0;
+  const promSub = serieVivo.length
+    ? serieVivo.reduce((acc, p) => acc + p.subida_mbps, 0) / serieVivo.length
+    : 0;
+  const picoBaj = Math.max(0, ...serieVivo.map((p) => p.bajada_mbps));
 
   const ticksY = [0, 0.5, 1].map((frac) => ({
     y: padT + plotH - frac * plotH,
@@ -184,8 +195,7 @@ export default function GraficaConsumoCliente({ clienteId, traficoEnVivo }) {
           <Activity className="h-4 w-4 text-ink-400" />
           <h3 className="text-sm font-semibold text-ink-900">Historial de consumo</h3>
           {periodo === 'vivo' && (
-            <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            <span className="text-[11px] font-medium text-emerald-700">
               Tiempo real
             </span>
           )}
@@ -210,23 +220,17 @@ export default function GraficaConsumoCliente({ clienteId, traficoEnVivo }) {
 
       {/* Métricas de resumen */}
       {periodo === 'vivo' ? (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="rounded-lg border border-ink-200 bg-ink-50/50 px-3 py-2.5">
-            <span className="text-[11px] text-ink-500 block">Descarga actual</span>
-            <span className="font-mono text-sm font-bold text-brand-700 tabular">
-              {Number(traficoEnVivo?.bajada_mbps || 0).toFixed(2)} Mbps
-            </span>
-          </div>
-          <div className="rounded-lg border border-ink-200 bg-ink-50/50 px-3 py-2.5">
-            <span className="text-[11px] text-ink-500 block">Subida actual</span>
-            <span className="font-mono text-sm font-bold text-emerald-700 tabular">
-              {Number(traficoEnVivo?.subida_mbps || 0).toFixed(2)} Mbps
+            <span className="text-[11px] text-ink-500 block">Promedio sesión</span>
+            <span className="font-mono text-sm font-bold text-ink-900 tabular">
+              ↓ {promBaj.toFixed(2)} / ↑ {promSub.toFixed(2)} Mbps
             </span>
           </div>
           <div className="rounded-lg border border-ink-200 bg-ink-50/50 px-3 py-2.5">
             <span className="text-[11px] text-ink-500 block">Pico en sesión</span>
             <span className="font-mono text-sm font-bold text-ink-900 tabular">
-              {Math.max(0, ...serieVivo.map((p) => p.bajada_mbps)).toFixed(2)} Mbps
+              {picoBaj.toFixed(2)} Mbps
             </span>
           </div>
           <div className="rounded-lg border border-ink-200 bg-ink-50/50 px-3 py-2.5">
@@ -268,12 +272,12 @@ export default function GraficaConsumoCliente({ clienteId, traficoEnVivo }) {
       {/* Leyenda y lectura del punto seleccionado */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-500">
         <div className="flex items-center gap-4">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink-700">
-            <span className="h-2 w-2 rounded-full bg-brand-600" />
+          <span className="inline-flex items-center gap-1.5 font-medium text-brand-700">
+            <span className="h-0.5 w-3 bg-brand-600" />
             Descarga (Mbps)
           </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-600" />
+          <span className="inline-flex items-center gap-1.5 font-medium text-emerald-700">
+            <span className="h-0.5 w-3 bg-emerald-600" />
             Subida (Mbps)
           </span>
         </div>

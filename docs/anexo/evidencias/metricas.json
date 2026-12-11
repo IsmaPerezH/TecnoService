@@ -1,0 +1,17 @@
+{
+  "fecha_corte": "2026-12-09",
+  "commit": "6fe0a26",
+  "endpoints": 147,
+  "modulos_api": 21,
+  "tablas_operativas": 32,
+  "tablas_totales": 33,
+  "columnas_operativas": 404,
+  "indices": 50,
+  "restricciones": 42,
+  "triggers": 9,
+  "funciones_prueba_corte": 43,
+  "funciones_prueba_totales": 50,
+  "vistas_react": 20,
+  "lineas_python": 22008,
+  "lineas_js": 34678
+}

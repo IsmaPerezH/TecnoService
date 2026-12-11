@@ -450,8 +450,11 @@ export default function Usuarios() {
                           </span>
                         </div>
                       </div>
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-700 shrink-0">
-                        <span className={`h-1.5 w-1.5 rounded-full ${u.activo ? 'bg-emerald-500' : 'bg-ink-400'}`} />
+                      <span
+                        className={`text-[11px] font-semibold shrink-0 ${
+                          u.activo ? 'text-emerald-700' : 'text-ink-500'
+                        }`}
+                      >
                         {u.activo ? 'Activo' : 'Inactivo'}
                       </span>
                     </div>
@@ -561,12 +564,11 @@ export default function Usuarios() {
                       </td>
 
                       <td className="px-4 py-3">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-700">
-                          <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              u.activo ? 'bg-emerald-500' : 'bg-ink-400'
-                            }`}
-                          />
+                        <span
+                          className={`text-xs font-semibold ${
+                            u.activo ? 'text-emerald-700' : 'text-ink-500'
+                          }`}
+                        >
                           {u.activo ? 'Activo' : 'Inactivo'}
                         </span>
                       </td>

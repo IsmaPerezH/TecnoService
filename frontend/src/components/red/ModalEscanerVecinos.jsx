@@ -322,7 +322,7 @@ export default function ModalEscanerVecinos({
 
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-ink-100">
                     {v.ya_registrado ? (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">
+                      <span className="inline-flex items-center gap-1 text-emerald-700 text-[11px] font-semibold">
                         <CheckCircle2 className="w-3 h-3" />
                         {v.registrado_como === 'router' ? 'Router registrado' : 'AP registrado'}
                       </span>
@@ -396,7 +396,7 @@ export default function ModalEscanerVecinos({
                         </td>
                         <td className="py-2.5 px-4 text-right">
                           {v.ya_registrado ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-medium">
+                            <span className="inline-flex items-center gap-1 text-emerald-700 text-[11px] font-semibold">
                               <CheckCircle2 className="w-3 h-3" />
                               {v.registrado_como === 'router' ? 'Router registrado' : 'AP registrado'}
                             </span>

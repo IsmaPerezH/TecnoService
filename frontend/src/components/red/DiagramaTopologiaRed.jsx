@@ -1282,10 +1282,8 @@ export default function DiagramaTopologiaRed({ onRecargarTodo }) {
                 {apTooltip.sec.nombre}
               </span>
               <span
-                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tabular ${
-                  apTooltip.onlineSec > 0
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                    : 'bg-ink-50 text-ink-600 border-ink-200'
+                className={`text-[11px] font-semibold tabular ${
+                  apTooltip.onlineSec > 0 ? 'text-emerald-700' : 'text-ink-500'
                 }`}
               >
                 {apTooltip.onlineSec > 0 ? 'Activo' : 'Sin tráfico'}

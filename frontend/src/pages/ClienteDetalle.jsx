@@ -666,15 +666,19 @@ export default function ClienteDetalle() {
               <div className="space-y-2.5 text-xs">
                 {/* Indicador directo de Descarga y Subida en vivo */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="p-3 bg-ink-50 rounded-lg border border-ink-200 flex items-center justify-between">
-                    <span className="text-ink-500 font-medium">Descarga</span>
-                    <span className="font-mono text-sm font-bold text-ink-900 tabular-nums">
+                  <div
+                    title="Descarga"
+                    className="p-3 bg-ink-50 rounded-lg border border-ink-200 flex items-center justify-center"
+                  >
+                    <span className="font-mono text-sm font-bold text-ink-900 tabular-nums whitespace-nowrap">
                       ↓ {traficoEnVivo?.bajada_mbps ?? 0} Mbps
                     </span>
                   </div>
-                  <div className="p-3 bg-ink-50 rounded-lg border border-ink-200 flex items-center justify-between">
-                    <span className="text-ink-500 font-medium">Subida</span>
-                    <span className="font-mono text-sm font-bold text-ink-700 tabular-nums">
+                  <div
+                    title="Subida"
+                    className="p-3 bg-ink-50 rounded-lg border border-ink-200 flex items-center justify-center"
+                  >
+                    <span className="font-mono text-sm font-bold text-ink-700 tabular-nums whitespace-nowrap">
                       ↑ {traficoEnVivo?.subida_mbps ?? 0} Mbps
                     </span>
                   </div>
@@ -696,9 +700,9 @@ export default function ClienteDetalle() {
                         : 'Sin respuesta'}
                     </span>
                   </div>
-                  {(diagnostico.data?.detalle || diagnostico.error) && (
+                  {diagnostico.error && (
                     <p className="text-[11px] text-ink-500 text-right leading-snug break-words">
-                      {diagnostico.data?.detalle || diagnostico.error}
+                      {diagnostico.error}
                     </p>
                   )}
                 </div>

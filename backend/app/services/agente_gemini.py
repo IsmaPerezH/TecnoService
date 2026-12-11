@@ -2,6 +2,7 @@
 
 import json
 import logging
+import time
 from typing import Optional
 
 import httpx
@@ -9,6 +10,11 @@ import httpx
 from app.services.whatsapp_service import obtener_configuracion, obtener_gemini_api_keys
 
 logger = logging.getLogger(__name__)
+
+# El frontend corta a los 20 s. Estas cotas dejan margen para la consulta a
+# RouterOS y la base de datos sin que el operador vea un error por timeout.
+TIMEOUT_CLASIFICACION = 4.5
+TIMEOUT_SINTESIS = 6.0
 
 
 def obtener_modelos_gemini(cfg: dict) -> list[str]:
@@ -56,14 +62,20 @@ async def invocar_gemini(
         "generationConfig": gen_cfg,
     }
     modelos_unicos = obtener_modelos_gemini(cfg)
+    limite = time.monotonic() + timeout
 
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
             for idx, key in enumerate(keys):
                 headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
                 for model in modelos_unicos:
+                    restante = limite - time.monotonic()
+                    if restante <= 0.5:
+                        return None
                     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                    r = await client.post(url, headers=headers, json=payload)
+                    # El timeout es por intento, pero nunca supera el presupuesto
+                    # total: así varias claves/modelos no multiplican la espera.
+                    r = await client.post(url, headers=headers, json=payload, timeout=restante)
                     if r.status_code == 200:
                         parts = (((r.json().get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
                         texto = "".join(p.get("text", "") for p in parts).strip()
@@ -84,7 +96,33 @@ async def invocar_gemini(
     return None
 
 
-async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
+def _formatear_historial(historial: Optional[list[dict]], max_items: int = 6, max_chars: int = 1200) -> str:
+    """Resume los últimos turnos para dar contexto al clasificador sin inflar el prompt."""
+    if not historial:
+        return ""
+    lineas: list[str] = []
+    for item in historial[-max_items:]:
+        if not isinstance(item, dict):
+            continue
+        texto = str(item.get("texto") or item.get("mensaje") or "").strip()
+        if not texto:
+            continue
+        rol = str(item.get("rol") or item.get("role") or "").lower()
+        prefijo = "Operador" if rol in ("usuario", "user", "human") else "Asistente"
+        lineas.append(f"{prefijo}: {texto[:300]}")
+
+    # Se conserva lo más reciente si el contexto excede el presupuesto.
+    seleccion: list[str] = []
+    total = 0
+    for linea in reversed(lineas):
+        if total + len(linea) > max_chars:
+            break
+        seleccion.append(linea)
+        total += len(linea) + 1
+    return "\n".join(reversed(seleccion))
+
+
+async def clasificar_intencion_con_llm(mensaje: str, historial: Optional[list[dict]] = None) -> Optional[dict]:
     """Usa Gemini para identificar la intención y el cliente mencionado en el mensaje."""
     instruccion = (
         "Eres el clasificador de herramientas del Agente de Red de Tecno Service Eben-Ezer (TSEE).\n"
@@ -99,9 +137,16 @@ async def clasificar_intencion_con_llm(mensaje: str) -> Optional[dict]:
         "2. Si pide prórroga, gracia o promesa de pago, usa 'promesa_pago' (extrae 24, 48 o 72 en horas_prorroga).\n"
         "3. Si pregunta por paquetes, costos, planes o megas de internet, usa 'consultar_planes'.\n"
         "4. Si el usuario pide abrir/crear un ticket o reportar una falla, usa 'crear_ticket'.\n"
-        "5. Si es una pregunta ('¿por qué está lento...?') o tiene negación ('no suspendas'), usa 'diagnostico_cliente'."
+        "5. Si es una pregunta ('¿por qué está lento...?') o tiene negación ('no suspendas'), usa 'diagnostico_cliente'.\n"
+        "6. Usa el contexto reciente para resolver referencias ('ese cliente', 'el mismo', 'hazlo') y heredar el cliente tratado antes. El mensaje actual manda si menciona otro cliente o cambia de tema."
     )
-    raw = await invocar_gemini(instruccion, mensaje, temperature=0.0, max_tokens=300, json_mode=True, timeout=7.5)
+    contexto = _formatear_historial(historial)
+    contenido = (
+        f"Contexto reciente de la conversación:\n{contexto}\n\nMensaje actual del operador: {mensaje}"
+        if contexto
+        else mensaje
+    )
+    raw = await invocar_gemini(instruccion, contenido, temperature=0.0, max_tokens=300, json_mode=True, timeout=TIMEOUT_CLASIFICACION)
     if not raw:
         return None
     try:
@@ -134,5 +179,5 @@ async def sintetizar_respuesta_con_llm(
         f"Respuesta técnica preliminar de referencia:\n{respuesta_base}\n\n"
         "Genera la respuesta final para el operador en español, clara, profesional y lista para leer:"
     )
-    texto = await invocar_gemini(system_instruction, prompt, temperature=0.2, max_tokens=800, timeout=8.5)
+    texto = await invocar_gemini(system_instruction, prompt, temperature=0.2, max_tokens=800, timeout=TIMEOUT_SINTESIS)
     return texto or respuesta_base
